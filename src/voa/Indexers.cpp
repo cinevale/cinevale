@@ -182,6 +182,14 @@ QString Indexers::setup(const QString &url, const QString &key)
     return {};
 }
 
+QString Indexers::errorOf(QNetworkReply *reply) const
+{
+    QString text = reply->errorString();
+    if (m_key.size() >= 4)
+        text.replace(m_key, QStringLiteral("…"));
+    return text;
+}
+
 QNetworkReply *Indexers::get(const QUrl &url, bool apiKeyHeader)
 {
     QNetworkRequest request(url);
@@ -203,7 +211,7 @@ void Indexers::refresh()
         if (status == 401)
             m_problem = tr("Prowlarr didn't accept the API key.");
         else if (reply->error() != QNetworkReply::NoError || status != 200)
-            m_problem = tr("Can't reach Prowlarr at %1: %2").arg(m_base.toDisplayString(), reply->errorString());
+            m_problem = tr("Can't reach Prowlarr at %1: %2").arg(m_base.toDisplayString(), errorOf(reply));
         else
             m_problem.clear();
         if (!m_problem.isEmpty()) {
@@ -232,7 +240,7 @@ void Indexers::refresh()
                     if (i.id == id) {
                         i.caps = TorznabData::parseCaps(caps->read(MaxAnswer));
                         if (caps->error() != QNetworkReply::NoError && i.caps.error.isEmpty())
-                            i.caps.error = caps->errorString();
+                            i.caps.error = errorOf(caps);
                         i.capsKnown = true;
                     }
                 emit listChanged();
@@ -275,9 +283,15 @@ void Indexers::searchEpisode(int tmdbId, int tvdbId, const QString &title, int s
     w.season = qMax(0, season);
     w.episode = episode;
     w.aliases = cleanAliases(aliases);
+    cancel(); // shown as searching while TMDB's episodes load, not as the last search's results
+    m_releases.clear();
+    m_results.clear();
+    m_failures.clear();
+    m_pending = 1;
+    emit resultsChanged();
     QPointer<Indexers> self(this);
-    loadEpisodes(tmdbId, [self, w] { // its episodes first: anime and daily releases are placed by them
-        if (self)
+    loadEpisodes(tmdbId, [self, w, generation = m_generation] { // its episodes first: anime and daily releases are placed by them
+        if (self && self->m_generation == generation) // not if another search began meanwhile
             self->start(self->withSeries(w));
     });
 }
@@ -368,7 +382,7 @@ void Indexers::start(const Wanted &wanted)
             --m_pending;
             const QByteArray xml = reply->read(MaxAnswer);
             if (reply->error() != QNetworkReply::NoError && xml.isEmpty())
-                m_failures.append(QStringLiteral("%1: %2").arg(i.name, reply->errorString()));
+                m_failures.append(QStringLiteral("%1: %2").arg(i.name, errorOf(reply)));
             else
                 take(i, xml);
             rank();
@@ -586,7 +600,7 @@ QString Indexers::grabRelease(const TorznabData::Release &r, const Wanted &w, co
             sendToClient(title, {}, body, grab);
         else
             emit grabbed(title, tr("Prowlarr couldn't get this torrent: %1").arg(reply->error() != QNetworkReply::NoError
-                                                                                ? reply->errorString() : tr("not a torrent")));
+                                                                                ? errorOf(reply) : tr("not a torrent")));
     });
     return {};
 }

@@ -165,6 +165,8 @@ private:
     void checkStalled(const QVariantList &torrents);
     void replaceOld(const QVariantMap &grab, const QStringList &newFiles);
     void setAutomation(const QString &line);
+    // A reply's error for the user: Qt's text has the URL, and Prowlarr's URLs carry its key.
+    QString errorOf(QNetworkReply *reply) const;
     void watchDownloads();
     void checkDownloads();
     void import(qint64 grabId, const QVariantMap &grab, const QString &path);
