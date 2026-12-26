@@ -7,6 +7,9 @@
 #ifdef OPENRAVE_HOOKS
 #include "DevHooks.h"
 #endif
+#ifdef OPENRAVE_VOA
+#include "Indexers.h"
+#endif
 
 #include <QDirIterator>
 #include <QThreadPool>
@@ -55,6 +58,10 @@ int main(int argc, char *argv[])
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
                      &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.loadFromModule("OpenRave", "Main");
+#ifdef OPENRAVE_VOA
+    // Made now, not when its page first opens: VOA's RSS checks and imports run from the start, whatever is on screen.
+    engine.singletonInstance<Indexers *>("OpenRave", "Indexers");
+#endif
 
     // No working OpenGL (some VMs and remote desktops; Windows falls back to Qt's software OpenGL when it ships
     // opengl32sw.dll): the window can't draw anything, so say why instead of showing a blank window or nothing.
