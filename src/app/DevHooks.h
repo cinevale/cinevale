@@ -455,6 +455,9 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
             return reply(true, QString::fromUtf8(QJsonDocument(QJsonObject{
                 {"configured", voa->configured()}, {"problem", voa->problem()},
                 {"list", QJsonArray::fromVariantList(voa->list())}, {"automation", voa->automation()},
+#ifdef OPENRAVE_USENET
+                {"usenet", voa->usenetClient()}, {"usenetProblem", voa->usenetProblem()},
+#endif
                 {"titles", QJsonArray::fromVariantList(voa->titles())}}).toJson(QJsonDocument::Compact)));
         if (name == QLatin1String("imports")) // what was grabbed and how its import went, newest first
             return reply(true, QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(voa->imports())).toJson(QJsonDocument::Compact)));

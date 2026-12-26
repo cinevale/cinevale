@@ -4,6 +4,7 @@
 #include "VoaImport.h"
 #include "VoaAuto.h"
 #include "VoaProfiles.h"
+#include "VoaUsenet.h"
 
 #include <cstdio>
 
@@ -320,6 +321,28 @@ int main()
     expect(ReleaseParser::sameName("Sousou no Frieren | Frieren: Beyond Journey's End", "Frieren: Beyond Journey's End")
                && ReleaseParser::sameName("葬送的芙莉莲 / Sousou no Frieren", "Sousou no Frieren") && !ReleaseParser::sameName("Frieren Mini", "Frieren"),
            true, "titles split at | and /, but not loosely");
+
+    // Usenet clients must be on this computer
+    expect(VoaUsenet::isLocal(QUrl("http://localhost:8080/"), "mac") && VoaUsenet::isLocal(QUrl("http://127.0.0.1:6789/"), "mac")
+               && VoaUsenet::isLocal(QUrl("http://[::1]:8080/"), "mac") && VoaUsenet::isLocal(QUrl("http://Mac.local:8080/"), "mac")
+               && !VoaUsenet::isLocal(QUrl("http://thinkcentre-2:30880/"), "mac") && !VoaUsenet::isLocal(QUrl("http://192.168.1.5:8080/"), "mac"),
+           true, "only a client on this computer");
+    // Usenet clients' answers
+    expectText(VoaUsenet::sabAdded(R"({"status": true, "nzo_ids": ["SABnzbd_nzo_abc123"]})"), "sab:SABnzbd_nzo_abc123", "SABnzbd took it");
+    expectText(VoaUsenet::sabAdded(R"({"status": false, "error": "No file"})"), "", "SABnzbd refused");
+    const auto sab = VoaUsenet::sabHistory(R"({"history": {"slots": [
+        {"nzo_id": "SABnzbd_nzo_a", "status": "Completed", "storage": "/data/complete/Film.2020.1080p"},
+        {"nzo_id": "SABnzbd_nzo_b", "status": "Failed", "fail_message": "Out of retention - https://sabnzbd.org/not-complete"},
+        {"nzo_id": "SABnzbd_nzo_c", "status": "Extracting"}]}})");
+    expect(sab.size() == 3 && sab[0].state == "completed" && sab[0].path == "/data/complete/Film.2020.1080p" && sab[1].state == "failed"
+               && sab[1].why == "Out of retention" && sab[2].state == "queued", true, "SABnzbd's history, its help link dropped");
+    expectText(VoaUsenet::nzbgetAdded(R"({"version": "1.1", "result": 42})"), "nzbget:42", "NZBGet took it");
+    expectText(VoaUsenet::nzbgetAdded(R"({"result": 0})"), "", "NZBGet refused");
+    const auto ng = VoaUsenet::nzbgetHistory(R"({"result": [{"NZBID": 42, "Status": "SUCCESS/UNPACK", "DestDir": "/dl/Show.S01E01"},
+        {"NZBID": 43, "Status": "FAILURE/PAR"}, {"NZBID": 44, "Status": "WARNING/REPAIRABLE"}]})");
+    expect(ng.size() == 3 && ng[0].state == "completed" && ng[0].path == "/dl/Show.S01E01" && ng[1].state == "failed" && ng[2].state == "queued"
+               && ng[1].why == "it couldn't be repaired" && VoaUsenet::nzbgetWhy("FAILURE/HEALTH") == "too much of it is missing from your news server",
+           true, "NZBGet's history, its statuses in words");
 
     if (failures == 0)
         std::printf("voa: all passed\n");

@@ -5,6 +5,7 @@
 #include "VoaProfiles.h"
 
 #include <QHash>
+#include <QJsonArray>
 #include <QNetworkAccessManager>
 #include <QObject>
 #include <QDate>
@@ -52,6 +53,13 @@ class Indexers : public QObject
     Q_PROPERTY(QStringList qualities READ qualities CONSTANT)
     // What the automation did last ("RSS checked at 10:02: grabbed 2"), for the page.
     Q_PROPERTY(QString automation READ automation NOTIFY automationChanged)
+#ifdef OPENRAVE_USENET
+    // The user's Usenet client (build feature "usenet", VoaUsenet.cpp): "" none, "sabnzbd" or "nzbget"; NZB releases go to it.
+    Q_PROPERTY(QString usenetClient READ usenetClient NOTIFY setupChanged)
+    Q_PROPERTY(QString usenetUrl READ usenetUrl NOTIFY setupChanged)
+    Q_PROPERTY(QString usenetUser READ usenetUser NOTIFY setupChanged)
+    Q_PROPERTY(QString usenetProblem READ usenetProblem NOTIFY usenetChanged) // why it can't be reached; "" when it can
+#endif
 
 public:
     explicit Indexers(QObject *parent = nullptr);
@@ -89,6 +97,15 @@ public:
     Q_INVOKABLE void setOtherNames(const QString &kind, const QString &id, const QString &names);
     Q_INVOKABLE void rssSync(); // read the indexers' newest releases for anything wanted (every 15 minutes anyway)
     QString automation() const { return m_automation; }
+#ifdef OPENRAVE_USENET
+    QString usenetClient() const { return m_usenet.client; }
+    QString usenetUrl() const { return m_usenet.url.toString(); }
+    QString usenetUser() const { return m_usenet.user; }
+    QString usenetProblem() const { return m_usenet.problem; }
+    // client "" (none), "sabnzbd" (secret: its API key) or "nzbget" (user and secret: its login); secret "" keeps the
+    // saved one. "" when it can try (and it's tested at once: usenetProblem).
+    Q_INVOKABLE QString setupUsenet(const QString &client, const QString &url, const QString &user, const QString &secret);
+#endif
     Q_INVOKABLE void setFolder(const QString &kind, const QUrl &folder); // kind "movie" or "tv"
     // An existing library: what's in the Movies (kind "movie") or Series folder, by folder: [{ path, title, year,
     // files: [{ path, season, episode }] }], for the page to match to TMDB.
@@ -123,6 +140,9 @@ signals:
     void profilesChanged();
     void monitorChanged(); // a title's profile or monitoring
     void automationChanged();
+#ifdef OPENRAVE_USENET
+    void usenetChanged();
+#endif
     void grabbed(const QString &title, const QString &error); // after grab(): error "" when the client took it
 
 private:
@@ -165,7 +185,16 @@ private:
     void checkStalled(const QVariantList &torrents);
     void replaceOld(const QVariantMap &grab, const QStringList &newFiles);
     void setAutomation(const QString &line);
-    // A reply's error for the user: Qt's text has the URL, and Prowlarr's URLs carry its key.
+#ifdef OPENRAVE_USENET
+    // Usenet (VoaUsenet.cpp)
+    // SABnzbd: its api with these query items (and an .nzb to upload); NZBGet: this JSON-RPC method and params.
+    QNetworkReply *usenetCall(const QList<std::pair<QString, QString>> &sab, const QString &method, const QJsonArray &params,
+                              const QByteArray &nzb = {}, const QString &name = {});
+    void testUsenet(); // sets usenetProblem
+    void sendNzb(const QString &title, const QByteArray &nzb, const QVariantMap &grab);
+    void checkUsenet();
+#endif
+    // A reply's error for the user: Qt's text has the URL, and Prowlarr's and SABnzbd's URLs carry their keys.
     QString errorOf(QNetworkReply *reply) const;
     void watchDownloads();
     void checkDownloads();
@@ -199,6 +228,9 @@ private:
     };
     QHash<int, Series> m_series; // from TMDB, kept 12 hours
     QHash<qint64, qint64> m_stalledSince; // grab -> when its torrent last had nobody to download from
+#ifdef OPENRAVE_USENET
+    struct Usenet { QString client, user, secret, problem; QUrl url; bool checking = false; } m_usenet;
+#endif
     QTimer m_rss, m_tick; // tick: downloads checked though nothing changed (a stalled one doesn't)
     QString m_automation;
 };

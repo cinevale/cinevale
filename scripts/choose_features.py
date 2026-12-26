@@ -20,16 +20,18 @@ DESCRIPTIONS = {
     "requests": "The library's Requests section",
     "downloads": "The library's download client: torrents, built in or through your qBittorrent",
     "voa": "VOA: find movies and series on your own indexers (Prowlarr) and download them into your library (needs movies, downloads, available)",
+    "usenet": "Usenet for VOA: NZB releases from your Prowlarr, sent to your own SABnzbd or NZBGet on this computer (needs voa)",
     "extensions": "Add-ons from ~/.openrave/extensions (mpv scripts, video sources; adds the Bare runtime)",
     "hooks": "Testing and automation: lets tests and agents control the app (a local socket; the openrave:hooks skill)",
 }
 # Not for everyday builds: shown with a warning, and never ticked by "all".
-EXPERIMENTAL = {"hooks", "cast", "downloads", "voa"}
+EXPERIMENTAL = {"hooks", "cast", "downloads", "voa", "usenet"}
 WARNINGS = {
     "hooks": "EXPERIMENTAL: hooks can break things, and anything running as you can drive the app. Only for testing.",
     "cast": "EXPERIMENTAL: cast is new; it was tested against pretend TVs, barely on real ones.",
     "downloads": "EXPERIMENTAL: the download client is new; it was tested with torrents seeded on this computer.",
-    "voa": "EXPERIMENTAL: VOA is being built: for now it searches your indexers and grabs by hand.",
+    "voa": "EXPERIMENTAL: VOA is new; it was tested with pretend indexers and real ones, downloading open films.",
+    "usenet": "EXPERIMENTAL: Usenet was tested against pretend clients and a real SABnzbd and NZBGet, with no real Usenet provider.",
 }
 
 
@@ -38,7 +40,7 @@ def warning(chosen):
     return "\n".join(WARNINGS[f] for f in sorted(chosen & EXPERIMENTAL))
 # What a feature needs: a section its library; VOA the titles (movies) and the client (downloads).
 PARENT = {"movies": ["library"], "iptv": ["library"], "available": ["library"], "requests": ["library"],
-          "downloads": ["library"], "voa": ["movies", "downloads", "available"]}
+          "downloads": ["library"], "voa": ["movies", "downloads", "available"], "usenet": ["voa"]}
 
 
 def toggle(chosen, name):

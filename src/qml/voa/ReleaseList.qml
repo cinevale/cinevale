@@ -117,9 +117,9 @@ ColumnLayout {
                 FlatButton {
                     objectName: "grab:" + row.modelData.key
                     text: qsTr("Grab")
-                    enabled: row.modelData.protocol !== "usenet"
+                    enabled: row.modelData.protocol !== "usenet" || (Features.usenet && Indexers.usenetClient !== "")
                     ToolTip.visible: hovered && !enabled
-                    ToolTip.text: qsTr("Usenet downloads come later")
+                    ToolTip.text: qsTr("Set up SABnzbd or NZBGet in Settings → VOA to download Usenet releases")
                     onClicked: { // its "Sent to Downloads" comes through grabbed, possibly before this returns
                         const error = Indexers.grab(row.modelData.key, list.context)
                         if (error !== "") list.message = error

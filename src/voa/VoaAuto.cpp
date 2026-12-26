@@ -365,9 +365,14 @@ int Indexers::decide(const Found &found, const QList<VoaAuto::Item> &items, bool
             const TorznabData::Release &r = found[i].first;
             ReleaseParser::Parsed placed = parsed[i];
             VoaAuto::resolve(placed, map); // anime numbered straight through, daily shows by date
-            if (r.nzb || !VoaAuto::isFor(placed, item, rss) || blocked(r.title)) // Usenet: stage 5
+#ifdef OPENRAVE_USENET
+            const bool nzbUnusable = r.nzb && m_usenet.client.isEmpty();
+#else
+            const bool nzbUnusable = r.nzb; // never here: dropped as they come in
+#endif
+            if (nzbUnusable || !VoaAuto::isFor(placed, item, rss) || blocked(r.title))
                 continue;
-            candidates.append({i, VoaProfiles::judge(*profile, m_profiles.formats, placed, r.title, r.seeders), r.seeders, placed.proper});
+            candidates.append({i, VoaProfiles::judge(*profile, m_profiles.formats, placed, r.title, r.nzb ? -1 : r.seeders), r.seeders, placed.proper});
         }
         const int pick = VoaAuto::best(candidates, *profile, item);
         if (pick < 0)

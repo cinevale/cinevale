@@ -17,7 +17,7 @@ import sys
 import tempfile
 import time
 
-FEATURES = ["rooms", "web-video", "cast", "library", "movies", "iptv", "available", "requests", "downloads", "voa", "extensions", "hooks"]
+FEATURES = ["rooms", "web-video", "cast", "library", "movies", "iptv", "available", "requests", "downloads", "voa", "usenet", "extensions", "hooks"]
 # Feature sets to build, hooks always on (it's how this drives them): none, the shapes people pick, and no library.
 SETS = {
     "player": [],
@@ -35,7 +35,7 @@ OWNER = {
     "CastSession": "cast", "CastMenu": "cast", "CastCard": "cast",
     "Extensions": "extensions", "ExtensionLoader": "extensions",
     "Downloads": "downloads", "DownloadsPage": "downloads", "DownloadsSettings": "downloads",
-    "Indexers": "voa", "VoaPage": "voa", "VoaSettings": "voa", "ReleaseList": "voa", "VoaProfilesEditor": "voa",
+    "Indexers": "voa", "VoaPage": "voa", "VoaSettings": "voa", "ReleaseList": "voa", "VoaProfilesEditor": "voa", "VoaUsenetSettings": "usenet",
 }
 QML_TROUBLE = ("qrc:", "ReferenceError", "TypeError", "is not a type", "is not defined", "Cannot assign", "Cannot read")
 

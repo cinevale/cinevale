@@ -43,6 +43,11 @@ ColumnLayout {
             textFormat: Text.PlainText
         }
     }
+    Loader { // build feature "usenet": its client's settings, loaded by name only in builds that have it
+        active: Features.usenet
+        Layout.fillWidth: true
+        source: active ? "VoaUsenetSettings.qml" : ""
+    }
     Label { text: qsTr("Library folders"); color: Theme.textSecondary; Layout.topMargin: 16 }
     Repeater {
         model: [["movie", qsTr("Movies")], ["tv", qsTr("Series")]]
@@ -68,7 +73,7 @@ ColumnLayout {
     }
     Label {
         Layout.fillWidth: true
-        text: qsTr("Finished downloads go here, named like Movies/Title (Year)/Title (Year) WEBDL-1080p.mkv, and linked to their title so Play works. A hardlink where the disk allows, so seeding goes on with no extra space; a copy where it doesn't.")
+        text: qsTr("Finished downloads go here, named like Movies/Title (Year)/Title (Year) WEBDL-1080p.mkv, and linked to their title so Play works. A hardlink where the disk allows, so seeding goes on with no extra space; a copy where it doesn't. The download client must be on this computer: VOA can't import from one elsewhere.")
         color: Theme.textTertiary
         font.pixelSize: Theme.fontSmall
         wrapMode: Text.Wrap

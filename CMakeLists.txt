@@ -39,11 +39,12 @@ option(OPENRAVE_AVAILABLE "The library's Available section" OFF)
 option(OPENRAVE_REQUESTS "The library's Requests section" OFF)
 option(OPENRAVE_DOWNLOADS "The library's download client: torrents, built in (libtorrent) or through the user's qBittorrent" OFF)
 option(OPENRAVE_VOA "VOA: movies and series from the user's own indexers (Prowlarr), searched and sent to the download client" OFF)
+option(OPENRAVE_USENET "Usenet for VOA: NZB releases from the user's Prowlarr, sent to their own SABnzbd or NZBGet" OFF)
 option(OPENRAVE_EXTENSIONS "Extensions from <OpenRave home>/extensions, each turned on in Settings: mpv scripts and video sources (ships the Bare runtime)" OFF)
 # Testing and automation only (src/app/DevHooks.h): a local socket and environment variables that drive the app, and
 # Bare code taken from the environment. Off unless asked for, so no other build runs what the environment points at.
 option(OPENRAVE_HOOKS "Hooks: control the app from tests and agents (a local socket with a token, OPENRAVE_* variables)" OFF)
-set(OPENRAVE_FEATURES ROOMS WEB_VIDEO CAST LIBRARY MOVIES IPTV AVAILABLE REQUESTS DOWNLOADS VOA EXTENSIONS HOOKS)
+set(OPENRAVE_FEATURES ROOMS WEB_VIDEO CAST LIBRARY MOVIES IPTV AVAILABLE REQUESTS DOWNLOADS VOA USENET EXTENSIONS HOOKS)
 foreach(section IN ITEMS MOVIES IPTV AVAILABLE REQUESTS DOWNLOADS) # each a section of the library
     if(OPENRAVE_${section} AND NOT OPENRAVE_LIBRARY)
         message(FATAL_ERROR "OPENRAVE_${section} is a section of the library: turn on OPENRAVE_LIBRARY too")
@@ -52,6 +53,10 @@ endforeach()
 
 if(OPENRAVE_VOA AND NOT (OPENRAVE_MOVIES AND OPENRAVE_DOWNLOADS AND OPENRAVE_AVAILABLE))
     message(FATAL_ERROR "OPENRAVE_VOA works on TMDB's titles, hands releases to the download client and links what it imports to titles: turn on OPENRAVE_MOVIES, OPENRAVE_DOWNLOADS and OPENRAVE_AVAILABLE too")
+endif()
+
+if(OPENRAVE_USENET AND NOT OPENRAVE_VOA)
+    message(FATAL_ERROR "OPENRAVE_USENET is VOA's Usenet half: turn on OPENRAVE_VOA too")
 endif()
 
 # src/ is grouped by area; headers include each other by name, so every area is on the include path.
@@ -138,6 +143,10 @@ if(OPENRAVE_VOA)
     list(APPEND app_qml src/qml/voa/VoaPage.qml src/qml/voa/VoaSettings.qml src/qml/voa/ReleaseList.qml src/qml/voa/VoaProfilesEditor.qml)
     list(APPEND app_sources src/voa/ReleaseParser.h src/voa/TorznabData.h src/voa/VoaImport.h src/voa/VoaProfiles.h src/voa/VoaAuto.h src/voa/VoaAuto.cpp src/voa/Indexers.h src/voa/Indexers.cpp)
     list(APPEND app_icons magnifying-glass film-strip television-simple)
+endif()
+if(OPENRAVE_USENET)
+    list(APPEND app_qml src/qml/voa/VoaUsenetSettings.qml)
+    list(APPEND app_sources src/voa/VoaUsenet.h src/voa/VoaUsenet.cpp)
 endif()
 if(OPENRAVE_EXTENSIONS)
     list(APPEND app_qml src/qml/extensions/ExtensionLoader.qml)
@@ -445,6 +454,10 @@ if(NOT ANDROID AND NOT IOS)
             set_tests_properties(voa_local PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
             add_test(NAME voa_auto_local COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/voa_auto_local.py $<TARGET_FILE:openrave>)
             set_tests_properties(voa_auto_local PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+        endif()
+        if(OPENRAVE_USENET AND OPENRAVE_HOOKS) # VOA's Usenet half: a pretend Prowlarr, SABnzbd and NZBGet
+            add_test(NAME voa_usenet_local COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/voa_usenet_local.py $<TARGET_FILE:openrave>)
+            set_tests_properties(voa_usenet_local PROPERTIES TIMEOUT 300)
         endif()
         # A few feature sets built side by side (kept in feature-builds/, so later runs are quick): each holds only its
         # own parts, and starts with no QML errors.

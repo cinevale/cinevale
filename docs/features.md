@@ -147,7 +147,7 @@ film-strip button behind the header's **<** arrow). It's being built in stages (
   seeds, indexer, age and group; those that don't match are hidden, with why, until you show them. Release names are
   read with rules from Radarr and Sonarr.
 - **Grab** sends a torrent to the download client (`downloads`): its magnet, or the .torrent fetched through Prowlarr.
-  Usenet results show, but downloading them comes later.
+  Only your Prowlarr's torrent indexers are searched; its Usenet ones too in builds with `usenet` (below).
 - **Import.** Set a Movies and a Series folder in **Settings → VOA**. When something VOA grabbed has downloaded, it
   goes there, named as Radarr and Sonarr name things: `Movies/Title (Year)/Title (Year) WEBDL-1080p.mkv`,
   `Series/Title (Year)/Season 01/Title (Year) - S01E02 - Episode Name WEBDL-1080p.mkv`. A season pack is split into
@@ -178,11 +178,26 @@ film-strip button behind the header's **<** arrow). It's being built in stages (
   names** on a title's page are names releases use that TMDB doesn't know (a fansub group's romanization, say
   "Sousou no Frieren"): they count like its title in searches, RSS and imports. A name carrying two titles
   ("Romaji (English)", "A | B") matches either.
-- Not yet: Usenet downloads
-  (those results are shown as not matching, with why). With qBittorrent on another computer, imports need its
-  download folder to be reachable here under the same path.
+- **Local clients only.** VOA imports only from a download client on this
+  computer: with qBittorrent on another one (or in a container that saves under other paths), Downloads still works,
+  but imports fail with "The files aren't on this computer".
 - What you search for and download is up to you and the law where you live. Prowlarr's links carry its API key, so
   OpenRave never shows, logs or shares them; the key is kept in `config.ini`, like the TMDB key.
+
+## Usenet (`usenet`, with `voa`, experimental)
+
+Off unless asked for: without it VOA searches only torrent indexers, and none of this is in the build.
+
+- Your Prowlarr's Usenet (Newznab) indexers are searched alongside its torrent ones, and their results show as NZB.
+- **Grab** fetches the .nzb through Prowlarr and hands it to your own **SABnzbd** (its API key) or **NZBGet** (its
+  login), set up in **Settings → VOA → Usenet client**. OpenRave has no Usenet client of its own: SABnzbd or NZBGet
+  downloads the articles from your Usenet provider, repairs and unpacks them.
+- VOA reads the client's history every 15 seconds: a finished job is imported like a torrent; a failed one shows why
+  (in words, like "too much of it is missing from your news server"), is blocked and, for a monitored title, the next
+  best is searched for. Settings says when the client can't be reached or turns the key down. Automation takes Usenet
+  releases too once a client is set up.
+- The client must run on this computer (Settings and `config.ini` take only a local address), because VOA imports the
+  files it saves; there are no remote path mappings. Its key is kept in `config.ini` and never shown, even in errors.
 
 ## Rooms (`rooms`)
 

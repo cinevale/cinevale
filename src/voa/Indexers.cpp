@@ -6,6 +6,9 @@
 #include "LibraryDb.h"
 #include "MediaLinks.h"
 #include "VoaImport.h"
+#ifdef OPENRAVE_USENET
+#include "VoaUsenet.h"
+#endif
 #include "ReleaseParser.h"
 
 #include <QCryptographicHash>
@@ -17,6 +20,7 @@
 #include <QNetworkReply>
 #include <QQmlEngine>
 #include <QSaveFile>
+#include <QHostInfo>
 #include <QSettings>
 #include <QSqlError>
 #include <QSqlQuery>
@@ -82,8 +86,19 @@ Indexers::Indexers(QObject *parent)
     m_key = s.value("voa/prowlarrKey").toString();
     m_moviesFolder = s.value("voa/moviesFolder").toString();
     m_seriesFolder = s.value("voa/seriesFolder").toString();
+#ifdef OPENRAVE_USENET
+    m_usenet.client = s.value("voa/usenetClient").toString();
+    m_usenet.url = QUrl(s.value("voa/usenetUrl").toString());
+    m_usenet.user = s.value("voa/usenetUser").toString();
+    m_usenet.secret = s.value("voa/usenetSecret").toString();
+    if (!m_usenet.client.isEmpty() && !VoaUsenet::isLocal(m_usenet.url, QHostInfo::localHostName())) {
+        qWarning("voa: the Usenet client in config.ini isn't on this computer: not used");
+        m_usenet = {};
+    }
     if (configured())
         QMetaObject::invokeMethod(this, &Indexers::refresh, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(this, &Indexers::testUsenet, Qt::QueuedConnection);
+#endif
     QMetaObject::invokeMethod(this, &Indexers::watchDownloads, Qt::QueuedConnection); // imports left from last time
     // Profiles: the file, or the defaults written there to edit by hand.
     QFile file(AppHome::path() + QStringLiteral("/voa-profiles.json"));
@@ -185,8 +200,14 @@ QString Indexers::setup(const QString &url, const QString &key)
 QString Indexers::errorOf(QNetworkReply *reply) const
 {
     QString text = reply->errorString();
-    if (m_key.size() >= 4)
-        text.replace(m_key, QStringLiteral("…"));
+#ifdef OPENRAVE_USENET
+    const QStringList secrets{m_key, m_usenet.secret};
+#else
+    const QStringList secrets{m_key};
+#endif
+    for (const QString &secret : secrets)
+        if (secret.size() >= 4)
+            text.replace(secret, QStringLiteral("…"));
     return text;
 }
 
@@ -223,7 +244,12 @@ void Indexers::refresh()
             const QJsonObject o = v.toObject();
             const int id = o.value("id").toInt();
             const QString protocol = o.value("protocol").toString();
-            if (id <= 0 || !o.value("enable").toBool() || !(protocol == "torrent" || protocol == "usenet"))
+#ifdef OPENRAVE_USENET
+            const bool usable = protocol == "torrent" || protocol == "usenet";
+#else
+            const bool usable = protocol == "torrent"; // Usenet indexers only in builds with "usenet"
+#endif
+            if (id <= 0 || !o.value("enable").toBool() || !usable)
                 continue;
             m_indexers.append({id, TorznabData::capped(o.value("name").toString()), protocol, {}, false});
         }
@@ -414,6 +440,10 @@ void Indexers::take(const Indexer &indexer, const QByteArray &xml)
     for (const TorznabData::Release &r : results.items) {
         TorznabData::Release release = r;
         release.nzb = release.nzb || indexer.protocol == QLatin1String("usenet");
+#ifndef OPENRAVE_USENET
+        if (release.nzb)
+            continue;
+#endif
         const QString key = keyOf(release);
         const auto it = m_releases.constFind(key);
         if (it == m_releases.cend() || release.seeders > it->first.seeders) // the better-seeded copy of a duplicate
@@ -580,8 +610,26 @@ QString Indexers::grabRelease(const TorznabData::Release &r, const Wanted &w, co
                            {"season", w.season}, {"episode", w.episode}, {"release", r.title},
                            {"quality", quality == QLatin1String("Unknown") ? QString() : quality}, // no "Unknown" in names
                            {"episodeNames", context.value("episodeNames").toMap()}, {"info", info}};
-    if (r.nzb)
-        return tr("Usenet downloads come in a later version: pick a torrent for now.");
+#ifdef OPENRAVE_USENET
+    if (r.nzb) {
+        if (m_usenet.client.isEmpty())
+            return tr("This is a Usenet release: set up SABnzbd or NZBGet in Settings → VOA to download it.");
+        const QUrl url = TorznabData::downloadUrl(m_base, r.link);
+        if (!url.isValid())
+            return tr("This result has no link OpenRave can use.");
+        QNetworkReply *reply = get(url, false);
+        connect(reply, &QNetworkReply::finished, this, [this, reply, title = r.title, grab] {
+            reply->deleteLater();
+            const QByteArray body = reply->read(VoaUsenet::MaxNzb + 1);
+            if (reply->error() == QNetworkReply::NoError && body.size() <= VoaUsenet::MaxNzb && body.left(4096).contains("<nzb"))
+                sendNzb(title, body, grab);
+            else
+                emit grabbed(title, tr("Prowlarr couldn't get this NZB: %1").arg(reply->error() != QNetworkReply::NoError
+                                                                               ? errorOf(reply) : tr("not an NZB")));
+        });
+        return {};
+    }
+#endif
     if (const QString magnet = TorznabData::magnetFor(r); !magnet.isEmpty()) {
         sendToClient(r.title, magnet, {}, grab);
         return {};
@@ -669,6 +717,9 @@ void Indexers::watchDownloads()
 
 void Indexers::checkDownloads()
 {
+#ifdef OPENRAVE_USENET
+    checkUsenet();
+#endif
     auto *downloads = qmlEngine(this) ? qmlEngine(this)->singletonInstance<Downloads *>("OpenRave", "Downloads") : nullptr;
     if (!downloads)
         return;
@@ -713,7 +764,7 @@ void Indexers::import(qint64 grabId, const QVariantMap &grab, const QString &pat
                             movie ? tr("Downloaded. Set the Movies folder in Settings → VOA to import it.")
                                   : tr("Downloaded. Set the Series folder in Settings → VOA to import it."));
     if (!QFileInfo::exists(path))
-        return setGrabState(grabId, QStringLiteral("failed"), tr("The files aren't on this computer (%1).").arg(path));
+        return setGrabState(grabId, QStringLiteral("failed"), tr("The files aren't on this computer (%1). VOA imports only from a download client on this computer, saving where OpenRave can read.").arg(path));
     setGrabState(grabId, QStringLiteral("importing"), {});
     QPointer<Indexers> self(this);
     const VoaAuto::EpisodeMap map = movie ? VoaAuto::EpisodeMap() : episodeMap(grab.value("tmdbId").toInt());
