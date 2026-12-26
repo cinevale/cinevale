@@ -2,7 +2,8 @@
 
 Rules for anyone, person or agent, changing this repository. OpenRave is a Qt 6 / QML video player built on libmpv,
 with optional parts chosen at build time: P2P rooms (a Bare package in `p2p/`), web videos (`resolver/`), a TMDB
-library with IPTV and favourites, extensions, and hooks. `docs/development.md` has the project layout; `docs/build.md` has the
+library with IPTV, Available and favourites, casting to TVs, a torrent client (Downloads), VOA (finding and filing
+movies and series through the user's own Prowlarr, with Usenet as its own feature), extensions, and hooks. `docs/development.md` has the project layout; `docs/build.md` has the
 build; `idea.md` has the design notes.
 
 ## Workflow
@@ -21,7 +22,7 @@ build; `idea.md` has the design notes.
 ## Build features
 
 Every optional part is a build feature, off unless asked for (`make build` builds just the player with none; `make
-test` turns on all). A new optional part, torrents included, gets a feature from its first commit:
+test` turns on all). A new optional part gets a feature from its first commit:
 
 1. `src/app/Features.h`: a `BuildFeatures` constant and a property on the QML `Features` singleton.
 2. `CMakeLists.txt`: an `OPENRAVE_<NAME>` option, the name in `OPENRAVE_FEATURES`, and its C++, QML and icons in its
@@ -88,6 +89,9 @@ Check every change the way a user would see it, not just that it compiles:
 - `python3 tests/fake_cast_tv.py [--show]` and `tests/fake_dlna_tv.py` are pretend TVs on this computer: test casting
   against them (`tests/cast_fake_tv.py` does, in `make test`; `tests/cast_room.py` in a room, over the DHT), and only
   cast to someone's real TV after asking (it takes over their screen).
+- `tests/downloads_local.py` seeds torrents on this computer; `tests/voa_local.py`, `voa_auto_local.py` and
+  `voa_usenet_local.py` run VOA against a pretend Prowlarr, SABnzbd and NZBGet (all in `make test`). Never grab
+  copyrighted releases from real indexers while testing: use openly licensed films (Big Buck Bunny, Sintel).
 - Drive the running app with the `openrave:hooks` skill (`skills/hooks/SKILL.md`): open things, press keys, click,
   read `state`, take screenshots and look at them. Wait on `state` rather than fixed sleeps.
 - When a test fails, find out why before changing it. A fix you didn't see work isn't done: say what wasn't checked.

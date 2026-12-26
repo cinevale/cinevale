@@ -69,6 +69,9 @@ OpenRave is a general-purpose player and is **not affiliated with any video site
 build them in, and off until you turn them on; what you watch with them, and following the sites' terms and your local
 laws, is up to you. More in [docs/features.md](docs/features.md#web-videos-web-video).
 
+VOA comes with no indexers and suggests none: like Radarr and Sonarr, it searches only what you connect through your
+own Prowlarr, and what you download with it is up to you and the law where you live.
+
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 Live TV's channel list comes from [iptv-org](https://github.com/iptv-org/api) (CC0). The streams belong to their

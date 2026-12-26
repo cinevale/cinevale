@@ -303,8 +303,10 @@ build it only for testing. The commands are in [build.md](build.md#controlling-t
 
 Everything OpenRave saves lives in `~/.openrave` (override with `OPENRAVE_HOME`), readable only by you:
 `config.ini` for settings (and which extensions are on), `library.db` for your favourites, linked files, and VOA's list and its grabs (only with
-`library`; an older `favorites.json` is read into it once), `downloads/` for the built-in torrent client's state (each torrent's resume data, and the session; only with
-`downloads`; the files themselves go to the download folder), `node_priv_key.json` for your identity (keep it private;
+`library`; an older `favorites.json` is read into it once), `downloads/` for the built-in torrent client's state (each
+torrent's resume data, and the session; only with `downloads`; the files themselves go to the download folder; with
+the debug log on, `client.log` too), `voa-profiles.json` for VOA's quality profiles and custom formats (only with
+`voa`; Prowlarr's and the Usenet client's keys are in `config.ini`), `node_priv_key.json` for your identity (keep it private;
 deleting it makes you a new person to every room; only with rooms), `metadata/` for TMDB artwork, `video/` for recent
 web-video lookups and their session (only once web videos are on), `iptv/` for the channel list and recent stream
 checks (only with `iptv`), `extensions/` for your extensions and
@@ -317,3 +319,9 @@ members prove the code to each other without sending it: someone without the cod
 guests away. A code can still be forwarded, so getting in the first time takes a person in the room clicking
 **Allow** (only the host, if the room was created that way); join requests show a 12-character key so you can check
 who is asking. If a code gets around, the host makes a new one. Details and known limits are in [`idea.md`](../idea.md) §6.
+
+Downloads and VOA keep their keys (qBittorrent's login, Prowlarr's API key, SABnzbd's key or NZBGet's login) in
+`config.ini`, readable only by you. Prowlarr's and SABnzbd's keys travel in their URLs, so VOA never logs those URLs
+and hides the keys in any error it shows. Results from indexers are untrusted: a release can only point back at your
+own Prowlarr, and the names it brings are made safe before they become file names, so nothing can land outside your
+library folders.

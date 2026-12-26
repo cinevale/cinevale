@@ -131,7 +131,7 @@ kind. It's meant for your own machines: build it on the oldest one you'll run it
 ### Tests
 
 ```sh
-ctest --test-dir build                  # unit tests: C++ (including IPTV's list, stream pick and tile colours, VOA's release names and Torznab), extension manifests, and the feature menu (with Python)
+ctest --test-dir build                  # unit tests: C++ (including IPTV's list, stream pick and tile colours, casting, the download client's data, VOA's release names, Torznab, profiles, automation and Usenet answers), extension manifests, and the feature menu and setup (with Python)
 cd p2p && npx bare test.js --offline    # P2P core, quick checks; `npm test` runs the full one over the real DHT
 cd resolver && npm test                 # web-video stream pick, offline
 sh tests/watch_party.sh [host|free|video|request|channel|linked] build/test   # two app copies in one room (needs `make test`)
@@ -139,11 +139,14 @@ python3 tests/fake_cast_tv.py [--show] [--mkv]   # a pretend Cast TV on this com
 python3 tests/fake_dlna_tv.py [--show] [--mkv]   # a pretend DLNA TV (needs ffprobe; mpv for --show)
 python3 tests/cast_fake_tv.py build/test/openrave.app/Contents/MacOS/openrave   # casting end to end against both (make test runs it)
 python3 tests/cast_room.py build/test/openrave.app/Contents/MacOS/openrave   # casting in a room: two copies, two pretend TVs, over the DHT
-python3 tests/voa_auto_local.py build/test/openrave.app/Contents/MacOS/openrave   # VOA's automation: grab on add, RSS upgrades, the cutoff, dead downloads
-python3 tests/voa_usenet_local.py build/test/openrave.app/Contents/MacOS/openrave # VOA's Usenet (usenet): a pretend SABnzbd and NZBGet
+python3 tests/voa_auto_local.py build/test/openrave.app/Contents/MacOS/openrave   # VOA's automation: grab on add, RSS upgrades, the cutoff, dead downloads (make test runs it)
+python3 tests/voa_usenet_local.py build/test/openrave.app/Contents/MacOS/openrave # VOA's Usenet (usenet): a pretend SABnzbd and NZBGet (make test runs it)
 python3 tests/voa_local.py build/test/openrave.app/Contents/MacOS/openrave   # VOA search, grab and import, with a pretend Prowlarr (make test runs it)
 python3 tests/downloads_local.py build/test/openrave.app/Contents/MacOS/openrave   # the torrent client, seeded on this computer only (make test runs it; needs libtorrent's Python bindings)
 ```
+
+The torrent and VOA end-to-end tests need libtorrent's Python bindings (`python3 -c "import libtorrent"`); without
+them they're skipped, except `voa_usenet_local.py`, which needs no torrents.
 
 `ctest` also runs `tests/feature_builds.py`, which builds a few feature sets beside the test build (in
 `build/test/feature-builds/`) and checks that each holds only its own parts and starts without QML errors. The first run
