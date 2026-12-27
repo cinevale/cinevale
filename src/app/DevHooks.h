@@ -496,6 +496,10 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
                                a.value(5).split(QLatin1Char(';'), Qt::SkipEmptyParts));
         else if (verb == QLatin1String("rss"))
             return voa->rssSync(), reply(true, QStringLiteral("voa rss"));
+        else if (verb == QLatin1String("availability") && a.size() == 1) // availability:<tmdb id>: a movie's, and whether reached
+            return reply(true, voa->availabilityOf(a[0]) + (voa->released(a[0]) ? QStringLiteral(" released") : QStringLiteral(" waiting")));
+        else if (verb == QLatin1String("availability") && a.size() == 2) // availability:<tmdb id>|announced|cinemas|released
+            return voa->setAvailability(a[0], a[1]), reply(true, QStringLiteral("voa availability"));
         else if (verb == QLatin1String("backlog")) // one backlog step: the title searched longest ago
             return voa->backlogStep(), reply(true, QStringLiteral("voa backlog"));
         else if (verb == QLatin1String("add") && a.size() == 4) // add:<kind>|<tmdb id>|<title>|<year>, as the page's add field does

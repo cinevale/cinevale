@@ -3,6 +3,7 @@
 // profile's cutoff) is grabbed by itself. A download nobody seeds is dropped for the next best, and an upgrade's import
 // replaces the file VOA put there before. Part of Indexers, split out to keep each file to one job.
 #include "Indexers.h"
+#include "Lifetime.h"
 
 #include "Downloads.h"
 #include "LibraryDb.h"
@@ -237,6 +238,57 @@ VoaAuto::EpisodeMap Indexers::episodeMap(int tmdbId) const
     return VoaAuto::episodeMap(s.episodes, s.absolute);
 }
 
+void Indexers::loadMovie(int tmdbId, std::function<void()> then)
+{
+    if (const auto it = m_movies.constFind(tmdbId); it != m_movies.cend() && QDateTime::currentMSecsSinceEpoch() - it->at < 12 * 3600 * 1000) {
+        then();
+        return;
+    }
+    auto *tmdb = qmlEngine(this) ? qmlEngine(this)->singletonInstance<TmdbClient *>("OpenRave", "TmdbClient") : nullptr;
+    if (!tmdb) {
+        then();
+        return;
+    }
+    QPointer<Indexers> self(this);
+    tmdb->get(QStringLiteral("movie/%1/release_dates").arg(tmdbId), {}, 12, [self, tmdbId, then](const QVariant &data, const QString &error) {
+        if (!Lifetime::alive(self))
+            return;
+        if (error.isEmpty()) // a failed answer isn't kept: asked again next time, and meanwhile nothing is held back
+            self->m_movies.insert(tmdbId, {QDateTime::currentMSecsSinceEpoch(), VoaAuto::movieDates(data.toMap().value("results").toList())});
+        emit self->monitorChanged(); // released() may have changed
+        then();
+    });
+}
+
+QString Indexers::availabilityOf(const QString &id) const
+{
+    QSqlQuery q(LibraryDb::db());
+    q.prepare(QStringLiteral("SELECT availability FROM voa_monitor WHERE kind = 'movie' AND id = ?"));
+    q.addBindValue(id);
+    const QString a = q.exec() && q.next() ? q.value(0).toString() : QString();
+    return a == QLatin1String("announced") || a == QLatin1String("cinemas") ? a : QStringLiteral("released");
+}
+
+void Indexers::setAvailability(const QString &id, const QString &availability)
+{
+    if (availability != QLatin1String("announced") && availability != QLatin1String("cinemas") && availability != QLatin1String("released"))
+        return;
+    QSqlQuery q(LibraryDb::db());
+    q.prepare(QStringLiteral("INSERT INTO voa_monitor (kind, id, profile, availability) VALUES ('movie', ?, ?, ?)"
+                             " ON CONFLICT (kind, id) DO UPDATE SET availability = excluded.availability"));
+    q.addBindValue(id);
+    q.addBindValue(profileOf(QStringLiteral("movie"), id));
+    q.addBindValue(availability);
+    if (!q.exec())
+        qWarning("voa: couldn't save a movie's minimum availability");
+    emit monitorChanged();
+}
+
+bool Indexers::released(const QString &id) const
+{
+    return VoaAuto::available(availabilityOf(id), m_movies.value(id.toInt()).dates, QDate::currentDate());
+}
+
 bool Indexers::isAnime(const QString &id) const
 {
     QSqlQuery q(LibraryDb::db());
@@ -318,25 +370,35 @@ QList<VoaAuto::Item> Indexers::wantedItems(const QString &kind, const QString &i
     QList<VoaAuto::Item> out;
     const QDate today = QDate::currentDate();
     const QHash<QString, std::pair<QString, int>> imported = importedQualities(); // once for every title
+    struct Settings { bool monitored = true; QString profile, names, availability; };
+    QHash<QString, Settings> settings; // every title's in one query, not three or four each (AGENTS.md section 9)
+    QSqlQuery q(LibraryDb::db());
+    if (q.exec(QStringLiteral("SELECT kind, id, monitored, profile, names, availability FROM voa_monitor")))
+        while (q.next())
+            settings.insert(q.value(0).toString() + QLatin1Char('/') + q.value(1).toString(),
+                            {q.value(2).toBool(), q.value(3).toString(), q.value(4).toString(), q.value(5).toString()});
     for (const QVariant &v : std::as_const(m_titles)) {
         const QVariantMap t = v.toMap();
         const QString k = t.value("kind").toString(), tid = t.value("id").toString();
-        if ((!kind.isEmpty() && (k != kind || tid != id)) || !monitored(k, tid))
+        const Settings s = settings.value(k + QLatin1Char('/') + tid); // none: monitored, the first profile
+        if ((!kind.isEmpty() && (k != kind || tid != id)) || !s.monitored)
             continue;
-        const VoaProfiles::Profile *profile = m_profiles.profile(profileOf(k, tid));
+        const VoaProfiles::Profile *profile = m_profiles.profile(s.profile);
         if (!profile)
             continue;
         const QString title = (t.value("title").toString().isEmpty() ? t.value("name") : t.value("title")).toString();
         const int year = (t.value("release_date").toString().isEmpty() ? t.value("first_air_date") : t.value("release_date")).toString().left(4).toInt();
         const auto there = haveAll(k, tid.toInt(), imported);
         if (k == QLatin1String("movie")) {
+            if (!VoaAuto::available(s.availability.isEmpty() ? QStringLiteral("released") : s.availability, m_movies.value(tid.toInt()).dates, today))
+                continue; // not out yet for this title's minimum availability: waits, nothing grabbed
             const auto [quality, score] = there.value({-1, -1});
             if (VoaProfiles::wantsMore(*profile, quality, score))
-                out.append({true, tid.toInt(), year, -1, -1, title, quality, score, otherNames(k, tid).split(QLatin1Char('\n'), Qt::SkipEmptyParts)});
+                out.append({true, tid.toInt(), year, -1, -1, title, quality, score, s.names.split(QLatin1Char('\n'), Qt::SkipEmptyParts)});
             continue;
         }
         QHash<int, std::pair<int, int>> seasons; // season -> (aired episodes, of them missing)
-        const QStringList aliases = otherNames(k, tid).split(QLatin1Char('\n'), Qt::SkipEmptyParts) + m_series.value(tid.toInt()).aliases;
+        const QStringList aliases = s.names.split(QLatin1Char('\n'), Qt::SkipEmptyParts) + m_series.value(tid.toInt()).aliases;
         for (const VoaAuto::Episode &e : m_series.value(tid.toInt()).episodes) {
             if (!e.aired.isValid() || e.aired > today)
                 continue;
@@ -499,7 +561,7 @@ void Indexers::searchMissing(const QString &kind, const QString &id)
     if (kind == QLatin1String("tv"))
         loadEpisodes(id.toInt(), go);
     else
-        go();
+        loadMovie(id.toInt(), go); // its release dates, for its minimum availability
 }
 
 void Indexers::backlogStep()
@@ -581,11 +643,16 @@ void Indexers::rssSync()
             });
         }
     };
-    for (const QVariant &v : std::as_const(m_titles))
-        if (v.toMap().value("kind") == QLatin1String("tv") && monitored("tv", v.toMap().value("id").toString())) {
-            ++*left;
-            loadEpisodes(v.toMap().value("id").toInt(), [left, feeds] { if (--*left == 0) feeds(); });
-        }
+    for (const QVariant &v : std::as_const(m_titles)) {
+        const QString k = v.toMap().value("kind").toString(), i = v.toMap().value("id").toString();
+        if (!monitored(k, i))
+            continue;
+        ++*left;
+        if (k == QLatin1String("tv"))
+            loadEpisodes(i.toInt(), [left, feeds] { if (--*left == 0) feeds(); });
+        else // a movie's release dates (minimum availability); cached, so this asks TMDB twice a day at most
+            loadMovie(i.toInt(), [left, feeds] { if (--*left == 0) feeds(); });
+    }
     if (--*left == 0)
         feeds();
 }

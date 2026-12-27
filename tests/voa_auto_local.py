@@ -9,6 +9,9 @@ and the next best grabbed; and an unmonitored title is left alone.
 Needs a build with voa and hooks, and a Python with libtorrent's bindings (exits 77, skipped, without).
 """
 import http.server
+import datetime
+import hashlib
+import json
 import os
 import shutil
 import socket
@@ -54,7 +57,7 @@ def main():
                          "enable_upnp": False, "enable_natpmp": False})
     magnets = {}
     for name in ("Sintel.2010.720p.WEB-DL.x264-GRP", "Sintel.2010.1080p.BluRay.x264-GRP", "Old.Dead.2001.720p.WEB-DL.x264-ALIVE",
-                 "Late.Film.2003.720p.WEB-DL.x264-GRP"):
+                 "Late.Film.2003.720p.WEB-DL.x264-GRP", "Future.Film.2026.1080p.WEB-DL.x264-GRP"):
         top = os.path.join(seed, name)
         v.write(os.path.join(top, name + ".mkv"), 2 * 1024 * 1024)
         info = v.folder_torrent(top)
@@ -73,6 +76,16 @@ def main():
     open(os.path.join(home, "config.ini"), "w").write(
         "[voa]\nprowlarrUrl=http://127.0.0.1:%d/\nprowlarrKey=%s\nmoviesFolder=%s\n\n[downloads]\nfolder=%s\n"
         % (server.server_port, v.KEY, movies, dl))
+    # TMDB's release dates for a film in cinemas now and out at home in two months, as TMDB's cache would hold them
+    # (no key needed: a fresh cached answer is served as it is).
+    today = datetime.date.today()
+    dates = {"id": 4004, "results": [{"iso_3166_1": "US", "release_dates": [
+        {"type": 3, "release_date": (today - datetime.timedelta(days=10)).isoformat() + "T00:00:00.000Z"},
+        {"type": 4, "release_date": (today + datetime.timedelta(days=60)).isoformat() + "T00:00:00.000Z"}]}]}
+    api = os.path.join(home, "metadata", "api")
+    os.makedirs(api, exist_ok=True)
+    for url in ("https://api.themoviedb.org/3/movie/4004/release_dates", "https://api.themoviedb.org/3/movie/4004/release_dates?"):
+        open(os.path.join(api, hashlib.sha1(url.encode()).hexdigest() + ".json"), "w").write(json.dumps(dates))
     env = dict(os.environ, OPENRAVE_HOME=home, OPENRAVE_TORRENT_OFFLINE=str(app_port), OPENRAVE_VOA_STALL_SECONDS="20",
                OPENRAVE_VOA_BACKLOG_MS="3600000")  # backlog steps only when asked below; no day's wait between searches
     if os.path.exists(os.path.join(home, "hooks.json")):
@@ -142,6 +155,19 @@ def main():
         late = imported(h, "Late.Film.2003.720p.WEB-DL.x264-GRP")
         d.check(late is not None and late["state"] == "imported", "the backlog search finds it and imports it (%d steps)" % steps)
         d.check(not any(i["release"].startswith("Quiet.Film") for i in h.json("imports")), "and leaves the unmonitored title alone")
+
+        # Minimum availability: a film in cinemas, out at home in two months. A release exists, yet it waits.
+        ITEMS["movie"].append(item("Future.Film.2026.1080p.WEB-DL.x264-GRP"))
+        h("voa=add:movie|4004|Future Film|2026")
+        d.wait(lambda: h("voa=availability:4004") == "ok released waiting", 20)
+        d.check(h("voa=availability:4004") == "ok released waiting", "a film only in cinemas waits for its home release (%s)" % h("voa=availability:4004"))
+        d.wait(lambda: "nothing missing" in h.json("indexers")["automation"], 20)  # its search on add, done
+        d.check(not any(i["release"].startswith("Future.Film") for i in h.json("imports")), "and isn't grabbed, though a release is out")
+        h("voa=availability:4004|cinemas")
+        d.check(h("voa=availability:4004") == "ok cinemas released", "set to In cinemas, it may be grabbed now")
+        h("voa=missing:movie|4004")
+        future = imported(h, "Future.Film.2026.1080p.WEB-DL.x264-GRP")
+        d.check(future is not None and future["state"] == "imported", "and Search now grabs and imports it")
         h("quit")
         proc.wait(20)
     except SystemExit:

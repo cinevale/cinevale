@@ -18,9 +18,14 @@ Item {
     property string profile: "" // the chosen title's quality profile
     property bool monitored: false // and whether VOA grabs and upgrades it by itself
     property bool anime: false // a series numbered straight through (guessed from TMDB, or set)
-    Connections { // a series' TMDB data came in (its anime guess), or something was set
+    property string availability: "" // a movie's minimum availability: announced, cinemas or released
+    property bool released: true // and whether it has reached it (its release dates once in)
+    Connections { // a title's TMDB data came in (a series' anime guess, a movie's dates), or something was set
         target: Indexers
-        function onMonitorChanged() { if (page.selected && page.selected.kind === "tv") page.anime = Indexers.isAnime(page.selected.id) }
+        function onMonitorChanged() {
+            if (page.selected && page.selected.kind === "tv") page.anime = Indexers.isAnime(page.selected.id)
+            if (page.selected && page.selected.kind === "movie") page.released = Indexers.released(page.selected.id)
+        }
     }
     property var found: [] // TMDB's answers to the add field
     property var episodeNames: ({}) // the chosen season's, by number, for file names
@@ -86,7 +91,10 @@ Item {
         monitored = Indexers.monitored(t.kind, t.id)
         namesField.text = Indexers.otherNames(t.kind, t.id).split("\n").join(", ")
         anime = t.kind === "tv" && Indexers.isAnime(t.id)
+        availability = t.kind === "movie" ? Indexers.availabilityOf(t.id) : ""
+        released = t.kind !== "movie" || Indexers.released(t.id)
         if (t.kind === "tv") Indexers.prepareSeries(t.id)
+        else Indexers.prepareMovie(t.id)
         TmdbClient.get((t.kind === "movie" ? "movie/" : "tv/") + t.id, { append_to_response: "external_ids,alternative_titles" }, 24, (data) => {
             if (page.selected?.id === t.id && page.selected?.kind === t.kind) { // a var holding a map is a copy: by ID
                 page.details = data
@@ -340,6 +348,40 @@ Item {
                             rightPadding: 12
                             onClicked: { Indexers.setProfile(page.selected.kind, page.selected.id, modelData.name); page.profile = modelData.name }
                         }
+                    }
+                }
+                Flow { // a movie's minimum availability: when VOA may grab it
+                    visible: page.kind === "movie"
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Label { text: qsTr("Grab from"); color: Theme.textTertiary; height: 32; verticalAlignment: Text.AlignVCenter; rightPadding: 6 }
+                    Repeater {
+                        model: [["announced", qsTr("Announced")], ["cinemas", qsTr("In cinemas")], ["released", qsTr("Released")]]
+                        delegate: FlatButton {
+                            required property var modelData
+                            objectName: "voaAvailability:" + modelData[0]
+                            text: modelData[1]
+                            accent: page.availability === modelData[0]
+                            leftPadding: 12
+                            rightPadding: 12
+                            ToolTip.visible: hovered
+                            ToolTip.text: modelData[0] === "released" ? qsTr("Once it's out to watch at home: no cinema recordings")
+                                        : modelData[0] === "cinemas" ? qsTr("From its first day in cinemas") : qsTr("Any time, even before it's out")
+                            onClicked: {
+                                Indexers.setAvailability(page.selected.id, modelData[0])
+                                page.availability = modelData[0]
+                                page.released = Indexers.released(page.selected.id)
+                            }
+                        }
+                    }
+                    Label {
+                        visible: !page.released && page.monitored
+                        objectName: "voaWaitingRelease"
+                        text: qsTr("Waiting for its release")
+                        color: Theme.textSecondary
+                        height: 32
+                        verticalAlignment: Text.AlignVCenter
+                        leftPadding: 6
                     }
                 }
                 FlatButton {

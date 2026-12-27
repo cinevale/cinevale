@@ -185,7 +185,13 @@ film-strip button behind the header's **<** arrow). It's being built in stages; 
   before the title was added, an old season): every 10 minutes the monitored title searched longest ago is searched
   in full again, one title at a time so indexers' limits aren't spent at once, and none sooner than a day after its
   last search by any means. A big list comes round in turn (about 144 titles a day); when each title was last searched
-  is kept in `library.db`, so the round carries on after a restart. A download with nobody to download from for 30 minutes is dropped, its release
+  is kept in `library.db`, so the round carries on after a restart.
+- **Minimum availability** (movies), as in Radarr: **Grab from** on a movie's VOA page says when it may be grabbed:
+  **Released** (the default: once it's out to watch at home, digital, disc or TV, so cinema recordings aren't taken),
+  **In cinemas** or **Announced** (any time). The dates are TMDB's release dates, the earliest in any country, fetched
+  with the title and kept 12 hours. With no home date known, 90 days after the cinema date stands in; a film TMDB has
+  no dates for isn't held back. A monitored movie that hasn't reached it shows **Waiting for its release**, and is
+  grabbed by the 15-minute feed or the backlog once it has. A download with nobody to download from for 30 minutes is dropped, its release
   never grabbed again, and the next best taken. All of this runs while OpenRave is open, from the moment it starts,
   whatever is on screen: you don't need to open VOA, and it carries on while a video plays (full screen or in the
   small player). Closing the window doesn't stop it (see Downloads); it stops when OpenRave quits and picks up where it left off at the next start.

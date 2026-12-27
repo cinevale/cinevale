@@ -8,6 +8,7 @@
 #include <QList>
 #include <QString>
 #include <QStringList>
+#include <QVariant>
 #include <algorithm>
 #include <tuple>
 
@@ -69,6 +70,45 @@ inline void resolve(ReleaseParser::Parsed &p, const EpisodeMap &m)
         if (season == p.seasons.first())
             p.episodes.append(episode);
     }
+}
+
+// A movie's dates from TMDB's release_dates (every country): the first showing in cinemas (types 2 limited, 3 theatrical)
+// and the first release to watch at home (4 digital, 5 physical, 6 TV). Invalid when TMDB has none.
+struct MovieDates
+{
+    QDate cinema, home;
+};
+
+inline MovieDates movieDates(const QVariantList &results)
+{
+    MovieDates d;
+    for (const QVariant &country : results)
+        for (const QVariant &r : country.toMap().value("release_dates").toList()) {
+            const int type = r.toMap().value("type").toInt();
+            const QDate at = QDate::fromString(r.toMap().value("release_date").toString().left(10), Qt::ISODate);
+            if (!at.isValid() || type < 2 || type > 6) // 1, a premiere: not something anyone could have copied
+                continue;
+            QDate &slot = type <= 3 ? d.cinema : d.home;
+            if (!slot.isValid() || at < slot)
+                slot = at;
+        }
+    return d;
+}
+
+// Minimum availability, as Radarr has it: when a monitored movie may be grabbed. "announced": any time; "cinemas": from
+// its first showing; "released" (the default): once it's out to watch at home, so cinema recordings aren't taken. With
+// no home date known, 90 days after the cinema date stands in (Radarr's estimate); with no dates at all it's allowed,
+// or an old film TMDB knows little about would never be grabbed.
+inline bool available(const QString &availability, const MovieDates &d, const QDate &today)
+{
+    if (availability == QLatin1String("announced"))
+        return true;
+    const QDate home = d.home.isValid() ? d.home : d.cinema.isValid() ? d.cinema.addDays(90) : QDate();
+    if (availability == QLatin1String("cinemas") && d.cinema.isValid())
+        return d.cinema <= today || (home.isValid() && home <= today);
+    if (availability == QLatin1String("cinemas"))
+        return !home.isValid() || home <= today;
+    return !home.isValid() || home <= today; // "released", and anything unknown
 }
 
 // Something a monitored title still wants: a movie, a series' episode, or a whole season (episode -1, as a pack).

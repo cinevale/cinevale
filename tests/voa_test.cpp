@@ -6,6 +6,8 @@
 #include "VoaProfiles.h"
 #include "VoaUsenet.h"
 
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QTemporaryDir>
 #include <cstdio>
 
@@ -381,6 +383,28 @@ int main()
     expect(ng.size() == 3 && ng[0].state == "completed" && ng[0].path == "/dl/Show.S01E01" && ng[1].state == "failed" && ng[2].state == "queued"
                && ng[1].why == "it couldn't be repaired" && VoaUsenet::nzbgetWhy("FAILURE/HEALTH") == "too much of it is missing from your news server",
            true, "NZBGet's history, its statuses in words");
+
+    // Minimum availability: TMDB's release dates, each country's, the earliest of each kind.
+    const QVariantList rd = QJsonDocument::fromJson(R"([
+        {"iso_3166_1": "US", "release_dates": [{"type": 1, "release_date": "2026-03-01T00:00:00.000Z"},
+                                               {"type": 3, "release_date": "2026-04-10T00:00:00.000Z"},
+                                               {"type": 4, "release_date": "2026-06-20T00:00:00.000Z"}]},
+        {"iso_3166_1": "DE", "release_dates": [{"type": 3, "release_date": "2026-04-03T00:00:00.000Z"},
+                                               {"type": 5, "release_date": "2026-07-01T00:00:00.000Z"},
+                                               {"type": 4, "release_date": "bad"}]}])").array().toVariantList();
+    const VoaAuto::MovieDates md = VoaAuto::movieDates(rd);
+    expect(md.cinema, QDate(2026, 4, 3), "the first cinema date, from any country (a premiere doesn't count)");
+    expect(md.home, QDate(2026, 6, 20), "the first home release, digital or physical, from any country");
+    expect(VoaAuto::available("released", md, QDate(2026, 5, 1)), false, "released: not while it's only in cinemas");
+    expect(VoaAuto::available("released", md, QDate(2026, 6, 20)), true, "released: from its home release on");
+    expect(VoaAuto::available("cinemas", md, QDate(2026, 4, 2)), false, "in cinemas: not before it's shown");
+    expect(VoaAuto::available("cinemas", md, QDate(2026, 4, 3)), true, "in cinemas: from its first showing");
+    expect(VoaAuto::available("announced", md, QDate(2020, 1, 1)), true, "announced: any time");
+    const VoaAuto::MovieDates cinemaOnly{QDate(2026, 4, 3), {}};
+    expect(VoaAuto::available("released", cinemaOnly, QDate(2026, 7, 1)), false, "no home date: 90 days after the cinema date stands in");
+    expect(VoaAuto::available("released", cinemaOnly, QDate(2026, 7, 2)), true, "and passes then");
+    expect(VoaAuto::available("released", VoaAuto::MovieDates{}, QDate(2026, 1, 1)), true, "no dates at all: allowed, not stuck");
+    expect(VoaAuto::available("cinemas", VoaAuto::MovieDates{}, QDate(2026, 1, 1)), true, "no dates, in cinemas: allowed too");
 
     if (failures == 0)
         std::printf("voa: all passed\n");

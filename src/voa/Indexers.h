@@ -102,6 +102,12 @@ public:
     // (Animation, from Japan) once its episodes are in; prepareSeries() fetches them (monitorChanged when it has).
     Q_INVOKABLE bool isAnime(const QString &id) const;
     Q_INVOKABLE void setAnime(const QString &id, bool on);
+    // A movie's minimum availability: "announced", "cinemas" or "released" (the default), as Radarr has it
+    // (VoaAuto::available); and whether it has reached it, from TMDB's release dates once loaded.
+    Q_INVOKABLE QString availabilityOf(const QString &id) const;
+    Q_INVOKABLE void setAvailability(const QString &id, const QString &availability);
+    Q_INVOKABLE bool released(const QString &id) const;
+    Q_INVOKABLE void prepareMovie(const QString &id) { loadMovie(id.toInt(), [] {}); } // its dates (monitorChanged when in)
     Q_INVOKABLE void prepareSeries(const QString &id);
     // Names releases use that TMDB doesn't know (a fansub group's romanization), one per line: matched like its title.
     Q_INVOKABLE QString otherNames(const QString &kind, const QString &id) const;
@@ -267,6 +273,13 @@ private:
         bool animeGuess = false; // Animation, from Japan
     };
     QHash<int, Series> m_series; // from TMDB, kept 12 hours
+    struct Movie
+    {
+        qint64 at = 0; // fetched
+        VoaAuto::MovieDates dates;
+    };
+    QHash<int, Movie> m_movies; // release dates from TMDB, kept 12 hours
+    void loadMovie(int tmdbId, std::function<void()> then); // its release dates (minimum availability), then then
     QHash<qint64, qint64> m_stalledSince; // grab -> when its torrent last had nobody to download from
 #ifdef OPENRAVE_USENET
     struct Usenet { QString client, user, secret, problem; QUrl url; bool checking = false; qint64 lastCheck = 0; } m_usenet;

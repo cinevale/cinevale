@@ -154,6 +154,7 @@ Indexers::Indexers(QObject *parent)
                           " monitored INTEGER NOT NULL DEFAULT 1, anime INTEGER, PRIMARY KEY (kind, id))"));
     q.exec(QStringLiteral("ALTER TABLE voa_monitor ADD COLUMN anime INTEGER")); // a table from before anime: fails harmlessly when there
     q.exec(QStringLiteral("ALTER TABLE voa_monitor ADD COLUMN names TEXT")); // and the user's other names for a title
+    q.exec(QStringLiteral("ALTER TABLE voa_monitor ADD COLUMN availability TEXT")); // and a movie's minimum availability
     q.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS voa_grabs (id INTEGER PRIMARY KEY, ids TEXT NOT NULL, grab TEXT NOT NULL,"
                           " state TEXT NOT NULL, message TEXT NOT NULL DEFAULT '', files TEXT NOT NULL DEFAULT '', added INTEGER NOT NULL)"));
     // An import a quit or crash cut short is imported again (place() finds what already got there); left as
