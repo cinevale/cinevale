@@ -75,9 +75,12 @@ void QbtClient::login()
             v->deleteLater();
             m_stopStart = QVersionNumber::fromString(QString::fromLatin1(v->read(32))) >= QVersionNumber(2, 11);
         });
-        post(QStringLiteral("api/v2/torrents/createCategory"), {{"category", Category}})->deleteLater(); // 409 if there
+        QNetworkReply *category = post(QStringLiteral("api/v2/torrents/createCategory"), {{"category", Category}}); // 409 if there
+        connect(category, &QNetworkReply::finished, category, &QObject::deleteLater); // deleted at once, it was never sent (audit MEM-11)
         for (const auto &[magnet, file] : std::exchange(m_waiting, {}))
             addForm(magnet, file);
+        for (const auto &[path, id, more] : std::exchange(m_actions, {}))
+            action(path, id, more);
         poll();
     });
 }
@@ -109,7 +112,9 @@ void QbtClient::readList(QNetworkReply *reply)
         return;
     }
     if (reply->error() != QNetworkReply::NoError || reply->bytesAvailable() > MaxList) {
-        emit problem(tr("Can't reach qBittorrent at %1: %2").arg(m_base.toDisplayString(), reply->errorString()));
+        emit problem(reply->error() == QNetworkReply::OperationCanceledError // a timeout, or a list over MaxList (ReplyCap.h)
+                         ? tr("qBittorrent at %1 didn't answer in time, or sent a list too big to read.").arg(m_base.toDisplayString())
+                         : tr("Can't reach qBittorrent at %1: %2").arg(m_base.toDisplayString(), reply->errorString()));
         DownloadLog::write(QStringLiteral("qBittorrent list: %1").arg(reply->errorString()));
         m_loggedIn = false;
         return;
@@ -202,9 +207,14 @@ QString QbtClient::addForm(const QString &magnet, const QByteArray &file)
 void QbtClient::action(const QString &path, const QString &id, const QList<std::pair<QString, QString>> &more)
 {
     // Only our own torrents: an ID on our list, never one of the user's other torrents.
-    if (!m_loggedIn || !DownloadsData::isTorrentId(id)
-        || std::none_of(m_items.cbegin(), m_items.cend(), [&](const QVariant &t) { return t.toMap().value("id") == id; }))
+    if (!DownloadsData::isTorrentId(id) || std::none_of(m_items.cbegin(), m_items.cend(), [&](const QVariant &t) { return t.toMap().value("id") == id; }))
         return;
+    if (!m_loggedIn) { // a poll that failed logs us out: kept until we're back in, not dropped unseen (audit ERR-7)
+        if (m_actions.size() < 100)
+            m_actions.append({path, id, more});
+        login();
+        return;
+    }
     QNetworkReply *reply = post(path, QList<std::pair<QString, QString>>{{"hashes", id}} + more);
     connect(reply, &QNetworkReply::finished, this, [this, reply] {
         reply->deleteLater();

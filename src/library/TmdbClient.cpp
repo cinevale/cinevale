@@ -106,6 +106,7 @@ void TmdbClient::fromDisk(const QString &file, const QVariant &data, bool fresh,
                               : status == 401 ? tr("TMDB didn't accept the key. Check it in Settings.")
                               : status == 404 ? tr("Not found on TMDB.")
                               : status != 0 ? tr("TMDB answered %1.").arg(status)
+                              : reply->error() == QNetworkReply::OperationCanceledError ? tr("TMDB didn't answer in time.") // Qt: "Operation canceled"
                                             : reply->errorString();
         // Parsed once, and saved (QSaveFile syncs to disk), off the main thread.
         m_pool.start([this, file, body = reply->readAll(), error, stale] {

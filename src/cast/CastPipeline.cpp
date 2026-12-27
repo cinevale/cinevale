@@ -337,6 +337,7 @@ struct Transcoder {
     AVBufferRef *hwFrames = nullptr; // VA-API: the GPU frames the encoder takes
     AVFrame *hw = nullptr; // VA-API: out, uploaded
     int64_t samples = 0; // audio: what's been encoded, for timestamps
+    int inRate = 0, inFormat = -1, inChannels = 0; // audio: what swr was made for (resampler)
     int64_t firstPts = AV_NOPTS_VALUE;
     ~Transcoder()
     {
@@ -352,6 +353,25 @@ struct Transcoder {
         av_buffer_unref(&hwFrames);
     }
 };
+
+// The resampler, made (again) for sound in this layout, format and rate, to the encoder's: a live stream can change
+// them mid-stream, at an ad break from 5.1 to stereo, and swr fed what it wasn't made for reads past the frame
+// (audit MEM-6). False if it can't be made.
+bool resampler(Transcoder &t, const AVChannelLayout &layout, int format, int rate)
+{
+    swr_free(&t.swr);
+    AVChannelLayout in{}; // zeroed: av_channel_layout_copy frees what the target held
+    if (layout.order == AV_CHANNEL_ORDER_UNSPEC)
+        av_channel_layout_default(&in, layout.nb_channels);
+    else
+        av_channel_layout_copy(&in, &layout);
+    swr_alloc_set_opts2(&t.swr, &t.enc->ch_layout, AV_SAMPLE_FMT_FLTP, AudioRate, &in, AVSampleFormat(format), rate, 0, nullptr);
+    av_channel_layout_uninit(&in);
+    t.inRate = rate;
+    t.inFormat = format;
+    t.inChannels = layout.nb_channels;
+    return t.swr && swr_init(t.swr) >= 0;
+}
 
 } // namespace
 
@@ -473,6 +493,8 @@ void CastStream::run(const std::shared_ptr<State> &s)
                 // Scaled on the CPU into what the encoder takes: NV12 to upload for VA-API, 4:2:0 planes for the rest.
                 const AVPixelFormat scaled = vt.hwFrames ? AV_PIX_FMT_NV12 : AV_PIX_FMT_YUV420P;
                 vt.sws = sws_getContext(vt.dec->width, vt.dec->height, vt.dec->pix_fmt, w, h, scaled, SWS_BILINEAR, nullptr, nullptr, nullptr);
+                if (!vt.sws) // a picture format the scaler doesn't know
+                    return fail(CastStream::tr("This video can't be converted."));
                 vt.frame = av_frame_alloc();
                 vt.out = av_frame_alloc();
                 if (vt.hwFrames)
@@ -524,15 +546,7 @@ void CastStream::run(const std::shared_ptr<State> &s)
                     at.enc->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
                 if (avcodec_open2(at.enc, ec, nullptr) < 0)
                     return fail(CastStream::tr("This sound can't be converted."));
-                AVChannelLayout inLayout{}; // zeroed: av_channel_layout_copy frees what the target held
-                if (at.dec->ch_layout.order == AV_CHANNEL_ORDER_UNSPEC)
-                    av_channel_layout_default(&inLayout, at.dec->ch_layout.nb_channels);
-                else
-                    av_channel_layout_copy(&inLayout, &at.dec->ch_layout);
-                swr_alloc_set_opts2(&at.swr, &at.enc->ch_layout, AV_SAMPLE_FMT_FLTP, AudioRate, &inLayout, at.dec->sample_fmt,
-                                    at.dec->sample_rate, 0, nullptr);
-                av_channel_layout_uninit(&inLayout);
-                if (!at.swr || swr_init(at.swr) < 0)
+                if (!resampler(at, at.dec->ch_layout, at.dec->sample_fmt, at.dec->sample_rate))
                     return fail(CastStream::tr("This sound can't be converted."));
                 at.fifo = av_audio_fifo_alloc(AV_SAMPLE_FMT_FLTP, 2, at.enc->frame_size * 4);
                 at.frame = av_frame_alloc();
@@ -575,6 +589,14 @@ void CastStream::run(const std::shared_ptr<State> &s)
             const int64_t ts = vt.frame->best_effort_timestamp;
             if (ts != AV_NOPTS_VALUE && av_rescale_q(ts, in.ctx->streams[vIn]->time_base, AV_TIME_BASE_Q) < base) {
                 av_frame_unref(vt.frame); // before the spot asked for (decoded from the keyframe before it)
+                continue;
+            }
+            // Each frame's own size and format: a live stream can change them mid-stream (SD to HD, 8 to 10 bits), and a
+            // scaler made for the old ones reads past the frame (audit MEM-6). Unchanged, the same context comes back.
+            vt.sws = sws_getCachedContext(vt.sws, vt.frame->width, vt.frame->height, AVPixelFormat(vt.frame->format), vt.out->width,
+                                          vt.out->height, AVPixelFormat(vt.out->format), SWS_BILINEAR, nullptr, nullptr, nullptr);
+            if (!vt.sws) {
+                av_frame_unref(vt.frame); // a frame it can't scale: skipped
                 continue;
             }
             av_frame_make_writable(vt.out);
@@ -633,6 +655,11 @@ void CastStream::run(const std::shared_ptr<State> &s)
             }
             if (at.samples == 0 && ts != AV_NOPTS_VALUE) // the sound starts where its first frame falls after base
                 at.samples = qMax<int64_t>(0, av_rescale_q(shift(ts, tb), tb, {1, AudioRate}));
+            if ((at.frame->sample_rate != at.inRate || at.frame->format != at.inFormat || at.frame->ch_layout.nb_channels != at.inChannels)
+                && !resampler(at, at.frame->ch_layout, at.frame->format, at.frame->sample_rate)) {
+                av_frame_unref(at.frame); // sound it can't take: this frame is dropped
+                continue;
+            }
             uint8_t **converted = nullptr;
             const int max = swr_get_out_samples(at.swr, at.frame->nb_samples);
             if (max > 0 && av_samples_alloc_array_and_samples(&converted, nullptr, 2, max, AV_SAMPLE_FMT_FLTP, 0) >= 0) {

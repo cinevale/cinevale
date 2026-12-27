@@ -463,7 +463,7 @@ Item {
                                     text: !scanRow.r.match ? qsTr("No match on TMDB")
                                         : "→ " + page.nameOf(scanRow.r.match) + (page.year(scanRow.r.match) ? " (" + page.year(scanRow.r.match) + ")" : "")
                                           + (scanRow.r.sure ? "" : "  ·  " + qsTr("not sure"))
-                                          + "  ·  " + qsTr("%n file(s)", "", scanRow.r.entry.files?.length ?? 0)
+                                          + "  ·  " + ((scanRow.r.entry.files?.length ?? 0) === 1 ? qsTr("1 file") : qsTr("%1 files").arg(scanRow.r.entry.files?.length ?? 0))
                                     textFormat: Text.PlainText
                                     elide: Text.ElideRight
                                     color: scanRow.r.sure ? Theme.textTertiary : Theme.danger

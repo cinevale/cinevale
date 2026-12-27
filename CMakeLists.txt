@@ -155,7 +155,7 @@ if(OPENRAVE_TRAY)
     find_package(Qt6 REQUIRED COMPONENTS Widgets) # the tray menu on Linux comes from Qt Widgets
 endif()
 if(OPENRAVE_EXTENSIONS)
-    list(APPEND app_qml src/qml/extensions/ExtensionLoader.qml)
+    list(APPEND app_qml src/qml/extensions/ExtensionLoader.qml src/qml/extensions/ExtensionsSettings.qml)
     list(APPEND app_sources src/extensions/ExtensionManifest.h src/extensions/Extensions.h src/extensions/Extensions.cpp)
 endif()
 if(OPENRAVE_HOOKS)

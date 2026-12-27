@@ -374,6 +374,7 @@ void MpvPlayer::load(const QUrl &file)
     if (!file.isLocalFile())
         return; // shortcut: local files only until torrents (Phase 2)
     stopResolving(); // a web video still being looked up must not replace this file when it arrives
+    setError({}); // as every other open does: the same file failing again must say so again (audit ERR-6)
     m_openKind = QStringLiteral("file");
     const QString path = file.toLocalFile();
     const QFileInfo info(path);

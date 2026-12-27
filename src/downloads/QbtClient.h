@@ -1,5 +1,7 @@
 #pragma once
 
+#include <tuple>
+
 #include "DownloadBackend.h"
 
 #include <QHash>
@@ -46,5 +48,6 @@ private:
     QHash<QString, bool> m_sequential; // ours, by id: downloading in order (qBittorrent's seq_dl)
     QVariantList m_items;
     QList<std::pair<QString, QByteArray>> m_waiting; // adds made before the login: a magnet, or a .torrent's bytes
+    QList<std::tuple<QString, QString, QList<std::pair<QString, QString>>>> m_actions; // pause, remove...: the same
     QTimer m_poll;
 };

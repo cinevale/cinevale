@@ -9,6 +9,7 @@ import OpenRave
 Item {
     id: panel
     required property var bridge // P2PBridge
+    readonly property string peersLine: bridge.peerCount === 1 ? qsTr("1 peer connected") : qsTr("%1 peers connected").arg(bridge.peerCount)
     required property ListModel messages // kind: "me" | "peer" | "system", who, body
     property string error: ""
     property real sidePadding: 24 // gap after the drag handle; 0 when full width
@@ -146,8 +147,7 @@ Item {
                         }
                         Label {
                             Layout.fillWidth: true
-                            text: (panel.bridge.code !== "" ? qsTr("Share this invite code · %n peer(s) connected", "", panel.bridge.peerCount)
-                                                           : qsTr("%n peer(s) connected", "", panel.bridge.peerCount))
+                            text: (panel.bridge.code !== "" ? qsTr("Share this invite code · %1").arg(panel.peersLine) : panel.peersLine)
                                   + " · " + (panel.bridge.isHost ? qsTr("you're the host") : qsTr("host: %1").arg(panel.hostLabel))
                                   + (panel.bridge.inviteAll ? "" : " · " + qsTr("only the host lets people in"))
                                   + (panel.bridge.freePlay ? " · " + qsTr("free play") : "")

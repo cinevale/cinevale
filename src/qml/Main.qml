@@ -551,7 +551,7 @@ ApplicationWindow {
 
             Label {
                 visible: window.p2p?.state === "inRoom" && header.width >= 1200 // the room panel lists them too
-                text: qsTr("%n peer(s) connected", "", window.p2p?.peerCount ?? 0)
+                text: ((window.p2p?.peerCount ?? 0) === 1 ? qsTr("1 peer connected") : qsTr("%1 peers connected").arg(window.p2p?.peerCount ?? 0))
                 color: Theme.gray300
             }
 

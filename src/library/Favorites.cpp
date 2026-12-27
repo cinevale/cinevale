@@ -31,12 +31,19 @@ Favorites::Favorites(QObject *parent) : QObject(parent)
                           " info TEXT NOT NULL, PRIMARY KEY (kind, id))"));
     // Once: the list from before library.db (favorites.json, left where it is).
     if (q.exec(QStringLiteral("PRAGMA user_version")) && q.next() && q.value(0).toInt() == 0) {
+        // All or nothing: marked done only if every favourite went in, else tried again at the next start; marking it
+        // done after a failed insert lost those favourites for good (audit ERR-9).
         db.transaction();
+        bool ok = true;
         if (QFile f(AppHome::path() + QStringLiteral("/favorites.json")); f.open(QIODevice::ReadOnly))
             for (const QVariant &e : FavoritesData::read(f.readAll()))
-                insert(e.toMap());
-        q.exec(QStringLiteral("PRAGMA user_version = 1"));
-        db.commit();
+                ok = insert(e.toMap()) && ok;
+        if (ok && q.exec(QStringLiteral("PRAGMA user_version = 1"))) {
+            db.commit();
+        } else {
+            db.rollback();
+            qWarning("favorites: couldn't move favorites.json into library.db; trying again at the next start");
+        }
     }
     if (q.exec(QStringLiteral("SELECT info FROM favorites ORDER BY added DESC")))
         while (q.next()) // read back through FavoritesData, so what's kept is checked as when it was saved

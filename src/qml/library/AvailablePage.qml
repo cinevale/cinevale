@@ -194,10 +194,12 @@ Flickable {
     }
 
     // Deleting can't be undone: asked first, naming what goes (the title only in the plain-text body).
+    onVisibleChanged: if (!visible) confirm.close() // another page (the tray's shortcuts) mustn't keep it up (audit QML-3)
     ThemedDialog {
         id: confirm
         property var recording: null
-        function ask(r) { recording = r; open() }
+        property bool failed: false // the delete didn't work: said here, the dialog stays (audit ERR-15)
+        function ask(r) { recording = r; failed = false; open() }
         width: 400
         title: qsTr("Delete this recording?")
         closePolicy: Popup.CloseOnEscape
@@ -207,8 +209,10 @@ Flickable {
             spacing: 24
             Label {
                 Layout.fillWidth: true
-                text: confirm.recording ? qsTr("“%1” is deleted from this computer.").arg(confirm.recording.title) : ""
-                color: Theme.textSecondary
+                text: !confirm.recording ? ""
+                      : confirm.failed ? qsTr("Couldn't delete “%1”. It may be open in another app; close it and try again.").arg(confirm.recording.title)
+                                       : qsTr("“%1” is deleted from this computer.").arg(confirm.recording.title)
+                color: confirm.failed ? Theme.danger : Theme.textSecondary
                 wrapMode: Text.Wrap
                 textFormat: Text.PlainText
             }
@@ -221,7 +225,11 @@ Flickable {
                     Layout.fillWidth: true
                     accent: true
                     text: qsTr("Delete")
-                    onClicked: { Recordings.remove(confirm.recording.file); confirm.close() }
+                    onClicked: {
+                        confirm.failed = !Recordings.remove(confirm.recording.file)
+                        if (!confirm.failed)
+                            confirm.close()
+                    }
                 }
             }
         }

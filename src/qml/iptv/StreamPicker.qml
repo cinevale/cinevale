@@ -10,8 +10,20 @@ ThemedDialog {
     property string channelId
     property string channel
     property var info: ({}) // the tile's channel: { id, name, countryName, flag }, kept with a favourite
-    // Live, as checks come back (while open, so a closed picker isn't rebuilt on every check).
-    readonly property var streams: visible && channelId !== "" && IptvClient.revision >= 0 ? IptvClient.streams(channelId) : []
+    // Live, as checks come back, while open. Replaced only when this channel's streams changed: every channel's check
+    // bumps revision, and rebuilding the list each time lost focus and hover in it (audit QML-2).
+    property var streams: []
+    function refresh() {
+        const next = visible && channelId !== "" ? IptvClient.streams(channelId) : []
+        if (JSON.stringify(next) !== JSON.stringify(streams))
+            streams = next
+    }
+    onVisibleChanged: refresh()
+    onChannelIdChanged: refresh()
+    Connections {
+        target: picker.visible ? IptvClient : null
+        function onRevisionChanged() { picker.refresh() }
+    }
     signal pick(string channelId, int stream) // stream: its index in iptv-org's list
 
     function show(c) {

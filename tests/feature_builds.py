@@ -33,7 +33,7 @@ OWNER = {
     "IptvClient": "iptv", "IptvPages": "iptv", "IptvScreen": "iptv", "ChannelTile": "iptv",
     "Recordings": "available", "AvailablePage": "available", "MediaLinks": "available", "LinkMenu": "available",
     "CastSession": "cast", "CastMenu": "cast", "CastCard": "cast",
-    "Extensions": "extensions", "ExtensionLoader": "extensions",
+    "Extensions": "extensions", "ExtensionLoader": "extensions", "ExtensionsSettings": "extensions",
     "Downloads": "downloads", "DownloadsPage": "downloads", "DownloadsSettings": "downloads",
     "Indexers": "voa", "VoaPage": "voa", "VoaSettings": "voa", "ReleaseList": "voa", "VoaProfilesEditor": "voa", "VoaUsenetSettings": "usenet",
     "Tray": "tray", "TraySettings": "tray", "Autostart": "tray",

@@ -58,9 +58,10 @@ QString Indexers::setupUsenet(const QString &client, const QString &url, const Q
     s.setValue("voa/usenetUrl", base.toString());
     s.setValue("voa/usenetUser", m_usenet.user);
     s.setValue("voa/usenetSecret", m_usenet.secret); // config.ini is owner-only (AppHome), like the Prowlarr key
+    s.sync();
     emit setupChanged();
     testUsenet(); // tried at once, so Settings can say whether it's reachable
-    return {};
+    return s.status() == QSettings::NoError ? QString() : savedNot();
 }
 
 void Indexers::testUsenet()

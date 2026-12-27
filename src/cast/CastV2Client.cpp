@@ -1,5 +1,6 @@
 #include "CastV2Client.h"
 
+#include <QSignalBlocker>
 #include <QJsonArray>
 #include <QJsonDocument>
 
@@ -58,6 +59,9 @@ void CastV2Client::close()
 {
     if (m_socket.state() == QAbstractSocket::ConnectedState && !m_session.isEmpty()) {
         send(Receiver, {{"type", "STOP"}, {"sessionId", m_session}, {"requestId", ++m_request}});
+        // The wait can deliver the socket's signals here, half way through closing: a TV that answers STOP by hanging
+        // up looked lost (audit THR-11). Held off; what follows clears it all anyway.
+        const QSignalBlocker quiet(m_socket);
         m_socket.flush(); // out before the abort below, which drops what's unsent: else the TV's player stays up
         m_socket.waitForBytesWritten(300);
     }

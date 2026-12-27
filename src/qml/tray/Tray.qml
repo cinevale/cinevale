@@ -42,7 +42,7 @@ Item {
         if (!Indexers.configured) return qsTr("VOA: connect Prowlarr or Jackett in Settings")
         if (Indexers.problem !== "") return qsTr("VOA: %1").arg(Indexers.problem)
         const importing = imports.filter((g) => g.state === "importing").length
-        return "VOA: " + (importing ? qsTr("importing %n", "", importing) : Indexers.automation || qsTr("waiting for the first check"))
+        return qsTr("VOA: %1").arg(importing ? qsTr("importing %1").arg(importing) : Indexers.automation || qsTr("waiting for the first check"))
     }
 
     function open(section) {

@@ -114,7 +114,7 @@ public:
     // saved one. "" when it can try (and it's tested at once: usenetProblem).
     Q_INVOKABLE QString setupUsenet(const QString &client, const QString &url, const QString &user, const QString &secret);
 #endif
-    Q_INVOKABLE void setFolder(const QString &kind, const QUrl &folder); // kind "movie" or "tv"
+    Q_INVOKABLE QString setFolder(const QString &kind, const QUrl &folder); // kind "movie" or "tv"; "" when saved, else why not
     // An existing library: what's in the Movies (kind "movie") or Series folder, by folder: [{ path, title, year,
     // files: [{ path, season, episode }] }], for the page to match to TMDB.
     Q_INVOKABLE QVariantList scan(const QString &kind) const;
@@ -212,6 +212,8 @@ private:
 #endif
     // A reply's error for the user: Qt's text has the URL, and the manager's and SABnzbd's URLs carry their keys.
     QString errorOf(QNetworkReply *reply) const;
+    QString savedNot() const;
+    void fetchTorrent(const QUrl &url, const QString &title, const QVariantMap &grab, int hops);
     void watchDownloads();
     void checkDownloads();
     void import(qint64 grabId, const QVariantMap &grab, const QString &path);

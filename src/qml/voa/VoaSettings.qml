@@ -70,7 +70,7 @@ ColumnLayout {
         Label {
             Layout.fillWidth: true
             text: panel.message !== "" ? panel.message : !Indexers.configured ? qsTr("OpenRave comes with no indexers: it searches the ones in your %1.").arg(panel.managerName)
-                : Indexers.problem !== "" ? Indexers.problem : qsTr("Connected: %n indexer(s).", "", Indexers.list.length)
+                : Indexers.problem !== "" ? Indexers.problem : (Indexers.list.length === 1 ? qsTr("Connected: 1 indexer.") : qsTr("Connected: %1 indexers.").arg(Indexers.list.length))
             color: panel.message !== "" || (Indexers.configured && Indexers.problem !== "") ? Theme.danger : Theme.textTertiary
             font.pixelSize: Theme.fontSmall
             wrapMode: Text.Wrap
@@ -116,7 +116,7 @@ ColumnLayout {
         id: folderDialog
         property string kind: "movie"
         title: kind === "movie" ? qsTr("Choose your Movies folder") : qsTr("Choose your Series folder")
-        onAccepted: Indexers.setFolder(kind, selectedFolder)
+        onAccepted: panel.message = Indexers.setFolder(kind, selectedFolder) // "" when saved
     }
 
     VoaProfilesEditor { Layout.fillWidth: true }

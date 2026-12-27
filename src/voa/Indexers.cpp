@@ -247,14 +247,20 @@ QString Indexers::setup(const QString &url, const QString &key, const QString &m
     s.setValue("voa/manager", manager);
     s.setValue("voa/prowlarrUrl", m_base.toString());
     s.setValue("voa/prowlarrKey", m_key); // like the TMDB key: config.ini is owner-only (AppHome)
+    s.sync();
     emit setupChanged();
     refresh();
-    return {};
+    return s.status() == QSettings::NoError ? QString() : savedNot(); // works now, but forgotten at the next start (audit ERR-13)
 }
 
 QString Indexers::errorOf(QNetworkReply *reply) const
 {
-    QString text = reply->errorString();
+    // Qt's text for a timeout (or an answer cut off for its size, ReplyCap.h) is "Operation canceled": say what it was.
+    // An answer with an HTTP error is an answer, not "can't reach" (audit ERR-12).
+    const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    QString text = reply->error() == QNetworkReply::OperationCanceledError ? tr("no answer in time, or an answer too big to take")
+                   : status >= 400                                         ? tr("it answered HTTP %1").arg(status)
+                                                                           : reply->errorString();
 #ifdef OPENRAVE_USENET
     const QStringList secrets{m_key, m_usenet.secret};
 #else
@@ -296,7 +302,8 @@ void Indexers::refresh()
         if (status == 401 || status == 403 || (m_jackett && jackettError.contains(QLatin1String("API Key"), Qt::CaseInsensitive)))
             m_problem = tr("%1 didn't accept the API key.").arg(managerName());
         else if ((reply->error() != QNetworkReply::NoError && !(m_jackett && !jackettError.isEmpty())) || (!m_jackett && status != 200))
-            m_problem = tr("Can't reach %1 at %2: %3").arg(managerName(), m_base.toDisplayString(), errorOf(reply));
+            m_problem = status >= 400 ? tr("%1 at %2 answered HTTP %3: check the address.").arg(managerName(), m_base.toDisplayString()).arg(status)
+                                      : tr("Can't reach %1 at %2: %3").arg(managerName(), m_base.toDisplayString(), errorOf(reply));
         else if (!jackettError.isEmpty())
             m_problem = jackettError == QLatin1String("not a Torznab answer") ? tr("%1 didn't answer like Jackett: check the address.").arg(m_base.toDisplayString())
                                                                              : tr("Jackett says: %1").arg(jackettError);
@@ -718,20 +725,32 @@ QString Indexers::grabRelease(const TorznabData::Release &r, const Wanted &w, co
     const QUrl url = TorznabData::downloadUrl(m_base, r.link);
     if (!url.isValid())
         return tr("This result has no link OpenRave can use.");
+    fetchTorrent(url, r.title, grab, 0);
+    return {};
+}
+
+// A release's .torrent from the manager. Its answer may be a redirect: to a magnet (Prowlarr does that for magnet
+// releases), or, for an indexer set to "Redirect" in Prowlarr, to the indexer's own .torrent link, followed here by
+// hand (redirects are off, so nothing else is followed unseen), a few hops at most (audit ERR-5).
+void Indexers::fetchTorrent(const QUrl &url, const QString &title, const QVariantMap &grab, int hops)
+{
     QNetworkReply *reply = get(url, false);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, title = r.title, grab] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, url, title, grab, hops] {
         reply->deleteLater();
-        const QString location = reply->header(QNetworkRequest::LocationHeader).toUrl().toString(QUrl::FullyEncoded);
+        const QUrl to = url.resolved(reply->header(QNetworkRequest::LocationHeader).toUrl());
+        const QString location = to.toString(QUrl::FullyEncoded);
         const QByteArray body = reply->read(DownloadsData::MaxTorrentFile + 1);
-        if (DownloadsData::isMagnet(location)) // Prowlarr sends a magnet as a redirect
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (DownloadsData::isMagnet(location))
             sendToClient(title, location, {}, grab);
+        else if (status >= 300 && status < 400 && (to.scheme() == QLatin1String("https") || to.scheme() == QLatin1String("http")) && hops < 3)
+            fetchTorrent(to, title, grab, hops + 1);
         else if (reply->error() == QNetworkReply::NoError && body.startsWith('d') && body.size() <= DownloadsData::MaxTorrentFile)
             sendToClient(title, {}, body, grab);
         else
             emit grabbed(title, tr("%1 couldn't get this torrent: %2").arg(managerName()).arg(reply->error() != QNetworkReply::NoError
                                                                                 ? errorOf(reply) : tr("not a torrent")));
     });
-    return {};
 }
 
 void Indexers::sendToClient(const QString &title, const QString &magnet, const QByteArray &torrent, const QVariantMap &grab)
@@ -778,16 +797,24 @@ QVariantList Indexers::imports() const
     return out;
 }
 
-void Indexers::setFolder(const QString &kind, const QUrl &folder)
+QString Indexers::setFolder(const QString &kind, const QUrl &folder)
 {
     const QString path = folder.isLocalFile() ? folder.toLocalFile() : folder.toString();
     if (path.isEmpty() || !QDir::isAbsolutePath(path) || !(kind == QLatin1String("movie") || kind == QLatin1String("tv")))
-        return;
+        return tr("Pick a folder on this computer.");
     (kind == QLatin1String("movie") ? m_moviesFolder : m_seriesFolder) = QDir::cleanPath(path);
     QSettings s(AppHome::configFile(), QSettings::IniFormat);
     s.setValue(kind == QLatin1String("movie") ? "voa/moviesFolder" : "voa/seriesFolder", QDir::cleanPath(path));
+    s.sync();
     emit setupChanged();
     checkDownloads(); // waiting for a folder: now there is one
+    return s.status() == QSettings::NoError ? QString() : savedNot();
+}
+
+// A setting that took effect but couldn't be written to config.ini (audit ERR-13).
+QString Indexers::savedNot() const
+{
+    return tr("Set, but config.ini couldn't be saved, so it's forgotten when OpenRave quits. Check that its folder can be written.");
 }
 
 void Indexers::watchDownloads()

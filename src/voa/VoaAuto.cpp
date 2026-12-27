@@ -183,8 +183,8 @@ void Indexers::loadEpisodes(int tmdbId, std::function<void()> then)
                 series->aliases.append(t);
         if (const QString original = show.value("original_name").toString(); !original.isEmpty())
             series->aliases.append(original);
-        const bool animation = std::any_of(show.value("genres").toList().cbegin(), show.value("genres").toList().cend(),
-                                           [](const QVariant &g) { return g.toMap().value("id").toInt() == 16; });
+        const QVariantList genres = show.value("genres").toList(); // one list for begin and end (audit MEM-13)
+        const bool animation = std::any_of(genres.cbegin(), genres.cend(), [](const QVariant &g) { return g.toMap().value("id").toInt() == 16; });
         series->animeGuess = animation && show.value("origin_country").toList().contains(QStringLiteral("JP"));
         QList<int> seasons;
         for (const QVariant &v : show.value("seasons").toList())

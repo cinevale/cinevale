@@ -14,9 +14,11 @@ ColumnLayout {
     readonly property var shown: Indexers.results.filter((r) => list.showAll || r.matches)
     readonly property int hidden: Indexers.results.length - Indexers.results.filter((r) => r.matches).length
 
+    // "1 seed", "2 seeds": spelled out, since a "%n seed(s)" only reads right with a translation file (audit QML-5).
+    function count(n, one, many) { return n === 1 ? one : many.arg(n) }
     function size(bytes) { return bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : Math.max(1, Math.round(bytes / 1e6)) + " MB" }
     function facts(r) {
-        return [r.quality, size(r.size), r.protocol === "usenet" ? "NZB" : qsTr("%1 seeds, %2 peers").arg(Math.max(0, r.seeders)).arg(Math.max(0, r.peers)),
+        return [r.quality, size(r.size), r.protocol === "usenet" ? "NZB" : list.count(Math.max(0, r.seeders), qsTr("1 seed"), qsTr("%1 seeds")) + ", " + list.count(Math.max(0, r.peers), qsTr("1 peer"), qsTr("%1 peers")),
                 r.indexer, r.age >= 0 ? (r.age === 0 ? qsTr("today") : qsTr("%1 d").arg(r.age)) : "", r.group,
                 r.proper > 0 ? "PROPER" : "", r.codec,
                 r.formats.length > 0 || r.score !== 0 ? qsTr("score %1").arg(r.score) + (r.formats.length > 0 ? " (" + r.formats.join(", ") + ")" : "") : ""]
@@ -34,7 +36,7 @@ ColumnLayout {
         Label {
             Layout.fillWidth: true
             text: Indexers.pending > 0 ? qsTr("Searching… %1 indexers still to answer").arg(Indexers.pending)
-                : Indexers.results.length === 0 ? "" : qsTr("%1 releases").arg(list.shown.length)
+                : Indexers.results.length === 0 ? "" : list.count(list.shown.length, qsTr("1 release"), qsTr("%1 releases"))
             color: Theme.textTertiary
             textFormat: Text.PlainText
         }

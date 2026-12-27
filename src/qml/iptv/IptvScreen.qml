@@ -301,6 +301,7 @@ FocusScope {
         onTriggered: IptvClient.load()
     }
 
+    onVisibleChanged: if (!visible) picker.close() // another page (the tray's shortcuts) mustn't keep it up (audit QML-3)
     StreamPicker {
         id: picker
         width: Math.min(520, screen.width - 32)
