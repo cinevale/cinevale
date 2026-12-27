@@ -7,7 +7,7 @@ For people changing the code. The rules for working on it, for people and agents
 
 | Path | What |
 |---|---|
-| `src/app/` | `main.cpp`, `AppHome` (data folder), `Features` (build features), `BareRuntime` (finding Bare), `DevHooks` (test hooks) |
+| `src/app/` | `main.cpp`, `AppHome` (data folder), `Features` (build features), `BareRuntime` (finding Bare), `DevHooks` (test hooks), `Lifetime` (owner checks for objects other threads call back into), `Tsan` (marks thread-pool hand-offs for ThreadSanitizer), `ReplyCap` and `PublicHost` (network reply limits and redirect checks) |
 | `src/player/` | `MpvPlayer` (libmpv in QML, web-video lookups), `PlayerControl` (play, pause, seek as the buttons use them), `VideoLink` (video IDs from links) |
 | `src/room/` | `P2PBridge` (runs the P2P core), `SyncController` + `Drift` (a `PlayerControl` that keeps the room in step), `NodeKey` (identity file), `PeerName` (cleans names from peers) |
 | `src/library/` | `TmdbClient` (TMDB requests, cached), `ArtworkProvider` (artwork and logo cache), `IptvClient` and `IptvData` (the channel list, stream checks, tile colours), `Favorites` (starred titles and channels), `LibraryDb` (`library.db`, SQLite), `MediaLinks` (titles linked to files: Available), `Recordings`, `PublicHost` (keeps network data off local addresses) |

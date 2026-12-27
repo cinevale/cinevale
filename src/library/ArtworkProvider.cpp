@@ -13,6 +13,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QBuffer>
+#include <QCoreApplication>
 #include <QNetworkReply>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -176,6 +177,13 @@ QQuickImageResponse *ArtworkProvider::requestImageResponse(const QString &id, co
 #endif
 }
 
+ArtworkProvider::ArtworkProvider()
+{
+    // The engine shares the provider with Qt's image loader, so it may outlive main: its tasks are waited for at quit
+    // too, or one would decode during exit, after Qt's image plugins are gone.
+    QObject::connect(qApp, &QCoreApplication::aboutToQuit, this, [this] { m_pool.waitForDone(); });
+}
+
 ArtworkProvider::~ArtworkProvider()
 {
     m_pool.waitForDone(); // nothing left that could reach m_net once it's gone
@@ -225,6 +233,7 @@ void ArtworkProvider::fetch(QQuickImageResponse *r, const QString &dir, const QS
     response->setOnCancel(nullptr);
     const QString file = dir + QLatin1Char('/') + name;
     m_pool.start([this, response, file, dir, url, requestedSize, quiet, name, radius] {
+        Lifetime::check(this, "ArtworkProvider");
         QFile cached(file);
         if (cached.open(QIODevice::ReadOnly)) {
             const QImage image = decode(cached.readAll(), requestedSize, quiet, radius);

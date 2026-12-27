@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Lifetime.h"
 #include <QHash>
 #include <QNetworkAccessManager>
 #include <QThreadPool>
@@ -12,7 +13,9 @@
 // path, so a picture is fetched once however many titles show it.
 class ArtworkProvider : public QQuickAsyncImageProvider
 {
+    Lifetime::Tracked m_tracked{this}; // first member, so it goes last: tasks check it (Lifetime.h)
 public:
+    ArtworkProvider();
     ~ArtworkProvider() override; // waits for its pool tasks: they call back into m_net
     QQuickImageResponse *requestImageResponse(const QString &id, const QSize &requestedSize) override;
 

@@ -81,7 +81,8 @@ int main(int argc, char *argv[])
     // Everything we save lives in ~/.openrave (or $OPENRAVE_HOME): settings, favourites, caches.
     if (!AppHome::ensure())
         qWarning("could not create %s; settings won't be saved", qPrintable(AppHome::path()));
-    QThreadPool::globalInstance()->start([home = AppHome::path()] { CacheTrim::run(home); }); // old cache files go
+    QThreadPool trims; // its own, never the global pool (AGENTS.md section 7); waited for when main returns
+    trims.start([home = AppHome::path()] { CacheTrim::run(home); }); // old cache files go
 
 #if defined(OPENRAVE_DOWNLOADS) || defined(OPENRAVE_TRAY)
     // Closing the window leaves downloads and VOA running, so starting OpenRave again shows that copy's window

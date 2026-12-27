@@ -45,9 +45,15 @@ QByteArray read(const QString &name)
 IptvClient::IptvClient(QObject *parent)
     : QObject(parent)
 {
+    m_writes.setMaxThreadCount(1);
     // The last country picked, else the system's region (e.g. "IN" for India).
     m_country = QSettings(AppHome::configFile(), QSettings::IniFormat).value(QStringLiteral("iptv/country")).toString();
-    connect(qApp, &QCoreApplication::aboutToQuit, this, [this] { saveChecks(true); }); // what the 30 s wait hadn't saved
+    connect(qApp, &QCoreApplication::aboutToQuit, this, [this] {
+        saveChecks(true); // what the 30 s wait hadn't saved
+        // The singleton is never destroyed, so its pools' destructors never wait: no thread may run on after main.
+        m_lists.waitForDone();
+        m_writes.waitForDone();
+    });
     if (m_country.isEmpty())
         m_country = QLocale::territoryToCode(QLocale::system().territory());
 }
@@ -105,7 +111,8 @@ void IptvClient::load()
             const int code = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             if (reply->error() == QNetworkReply::NoError && code == 200) {
                 // Checked and written off the main thread: the two big files would make the window stutter.
-                QThreadPool::globalInstance()->start([this, name, bytes = reply->readAll()] {
+                m_lists.start([this, name, bytes = reply->readAll()] {
+                    Lifetime::check(this, "IptvClient");
                     QSaveFile out(file(name));
                     if (!QJsonDocument::fromJson(bytes).isArray()) // a broken download would count as fresh for a day
                         qWarning("iptv: %s isn't a JSON list; keeping the old copy", qPrintable(name));
@@ -160,7 +167,7 @@ void IptvClient::fetched()
                     QFile::remove(file(name));
             {
                 QMutexLocker guard(&m_catalogLock); // logoUrl reads it from Qt's image thread
-                m_catalog = catalog;
+                m_catalog = catalog; // NOLINT(clang-analyzer-core.CallAndMessage): from make_shared, never null
             }
             // Checks from earlier runs that still hold.
             const qint64 now = QDateTime::currentMSecsSinceEpoch();
@@ -581,5 +588,5 @@ void IptvClient::saveChecks(bool now)
     if (now)
         write();
     else
-        QThreadPool::globalInstance()->start(write);
+        m_writes.start(write);
 }

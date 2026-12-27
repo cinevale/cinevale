@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Lifetime.h"
 #include "IptvData.h"
 
 #include <QColor>
@@ -9,6 +10,7 @@
 #include <QPointer>
 #include <QObject>
 #include <QSet>
+#include <QThreadPool>
 #include <QtQml/qqmlregistration.h>
 
 #include <memory>
@@ -49,6 +51,7 @@ private:
 class IptvClient : public QObject
 {
     Q_OBJECT
+    Lifetime::Tracked m_tracked{this}; // first member, so it goes last: tasks check it (Lifetime.h)
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(QString status READ status NOTIFY statusChanged) // "", "loading", "ready" or "error"
@@ -138,4 +141,7 @@ private:
     QList<int> m_queue; // channels to check, latest asked last
     QSet<QString> m_running; // stream urls being checked
     bool m_saveQueued = false;
+    // Declared last so they go first if this is ever destroyed; the singleton isn't, so they're waited for at quit.
+    QThreadPool m_lists; // downloaded lists checked and saved off the main thread
+    QThreadPool m_writes; // checks.json, one write at a time, in order
 };

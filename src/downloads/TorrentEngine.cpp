@@ -3,6 +3,7 @@
 #include "AppHome.h"
 #include "DownloadLog.h"
 #include "DownloadsData.h"
+#include "Tsan.h"
 
 #include <QDeadlineTimer>
 #include <QDir>
@@ -22,6 +23,20 @@
 namespace lt = libtorrent;
 
 namespace {
+
+// A resume write or delete queued on the single-threaded m_writes. The task is built (its captures moved in) before the
+// hand-off is marked, so TSan sees the pool's queue order the writes it can't see through Qt (Tsan.h).
+char writesQueue; // only its address: the hand-off token
+template <typename F>
+void queueWrite(QThreadPool &pool, F &&task)
+{
+    QRunnable *run = QRunnable::create([task = std::forward<F>(task)] {
+        Tsan::received(&writesQueue);
+        task();
+    });
+    Tsan::handOff(&writesQueue);
+    pool.start(run);
+}
 QString hex(const lt::sha1_hash &hash)
 {
     return QString::fromLatin1(QByteArray(reinterpret_cast<const char *>(hash.data()), int(hash.size())).toHex());
@@ -209,7 +224,7 @@ void TorrentEngine::remove(const QString &id, bool deleteFiles)
     if (auto h = m_handles.take(id); h.is_valid())
         m_session->remove_torrent(h, deleteFiles ? lt::session::delete_files : lt::remove_flags_t{});
     // After any write of it still queued (m_writes keeps their order), or the removed torrent would be back next start.
-    m_writes.start([path = stateDir() + QLatin1Char('/') + id + QStringLiteral(".resume")] { QFile::remove(path); });
+    queueWrite(m_writes, [path = stateDir() + QLatin1Char('/') + id + QStringLiteral(".resume")] { QFile::remove(path); });
     m_status.remove(id);
     m_order.removeAll(id);
     m_stopped.remove(id);
@@ -325,11 +340,11 @@ void TorrentEngine::handleAlerts()
         } else if (auto *saved = lt::alert_cast<lt::save_resume_data_alert>(a)) {
             --m_pendingSaves;
             const QString id = hex(saved->params.info_hashes.get_best());
-            if (m_handles.contains(id)) // not for one removed meanwhile
+            if (m_handles.contains(id)) { // not for one removed meanwhile
                 // Written (and synced) on m_writes, not here: a big torrent's is megabytes, every minute (audit THR-12).
-                m_writes.start([path = stateDir() + QLatin1Char('/') + id + QStringLiteral(".resume"), data = lt::write_resume_data_buf(saved->params)] {
-                    writeFile(path, data);
-                });
+                queueWrite(m_writes, [path = stateDir() + QLatin1Char('/') + id + QStringLiteral(".resume"),
+                                      data = lt::write_resume_data_buf(saved->params)] { writeFile(path, data); });
+            }
         } else if (lt::alert_cast<lt::save_resume_data_failed_alert>(a)) {
             --m_pendingSaves;
         } else if (auto *done = lt::alert_cast<lt::torrent_finished_alert>(a)) {
