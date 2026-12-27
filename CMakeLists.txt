@@ -1,4 +1,9 @@
 cmake_minimum_required(VERSION 3.21)
+# Boost (which libtorrent's CMake files look for) is found through its own config file, not CMake's old FindBoost,
+# removed in CMake 3.30: without this, every configure warns about policy CMP0167.
+if(POLICY CMP0167)
+    cmake_policy(SET CMP0167 NEW)
+endif()
 project(openrave VERSION 0.0.1 LANGUAGES CXX)
 
 # A plain `cmake -S . -B build` builds optimised; `make test` asks for Debug.
