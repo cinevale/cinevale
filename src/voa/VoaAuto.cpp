@@ -478,7 +478,7 @@ void Indexers::rssSync()
         auto found = std::make_shared<Found>();
         auto pending = std::make_shared<int>(int(self->m_indexers.size()));
         for (const Indexer &i : std::as_const(self->m_indexers)) {
-            QUrl url = self->m_base.resolved(QUrl(QString::number(i.id) + QStringLiteral("/api")));
+            QUrl url = self->m_base.resolved(QUrl(i.path));
             url.setQuery(QUrlQuery{{"t", "search"}, {"cat", "2000,5000"}, {"limit", "100"}, {"apikey", self->m_key}}); // the newest
             QNetworkReply *reply = self->get(url, false);
             connect(reply, &QNetworkReply::finished, self, [self, reply, found, pending, items, name = i.name] {

@@ -462,9 +462,9 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
         auto *voa = qmlEngine(root) ? qmlEngine(root)->singletonInstance<Indexers *>("OpenRave", "Indexers") : nullptr;
         if (!voa)
             return reply(false, QStringLiteral("%1: not in this build").arg(name));
-        if (name == QLatin1String("indexers")) // Prowlarr's indexers as VOA sees them (setup is Settings', so not here)
+        if (name == QLatin1String("indexers")) // the manager's indexers as VOA sees them (setup is Settings', so not here)
             return reply(true, QString::fromUtf8(QJsonDocument(QJsonObject{
-                {"configured", voa->configured()}, {"problem", voa->problem()},
+                {"configured", voa->configured()}, {"manager", voa->manager()}, {"problem", voa->problem()},
                 {"list", QJsonArray::fromVariantList(voa->list())}, {"automation", voa->automation()},
 #ifdef OPENRAVE_USENET
                 {"usenet", voa->usenetClient()}, {"usenetProblem", voa->usenetProblem()},

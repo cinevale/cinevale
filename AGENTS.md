@@ -3,7 +3,7 @@
 Rules for anyone, person or agent, changing this repository. OpenRave is a Qt 6 / QML video player built on libmpv,
 with optional parts chosen at build time: P2P rooms (a Bare package in `p2p/`), web videos (`resolver/`), a TMDB
 library with IPTV, Available and favourites, casting to TVs, a torrent client (Downloads), VOA (finding and filing
-movies and series through the user's own Prowlarr, with Usenet as its own feature), a tray icon, extensions, and hooks. `docs/development.md` has the project layout; `docs/build.md` has the
+movies and series through the user's own Prowlarr or Jackett, with Usenet as its own feature), a tray icon, extensions, and hooks. `docs/development.md` has the project layout; `docs/build.md` has the
 build; `idea.md` has the design notes.
 
 ## Workflow
@@ -90,7 +90,7 @@ Check every change the way a user would see it, not just that it compiles:
   against them (`tests/cast_fake_tv.py` does, in `make test`; `tests/cast_room.py` in a room, over the DHT), and only
   cast to someone's real TV after asking (it takes over their screen).
 - `tests/downloads_local.py` seeds torrents on this computer; `tests/voa_local.py`, `voa_auto_local.py` and
-  `voa_usenet_local.py` run VOA against a pretend Prowlarr, SABnzbd and NZBGet (all in `make test`). Never grab
+  `voa_usenet_local.py` run VOA against a pretend Prowlarr, Jackett, SABnzbd and NZBGet (all in `make test`). Never grab
   copyrighted releases from real indexers while testing: use openly licensed films (Big Buck Bunny, Sintel).
 - Drive the running app with the `openrave:hooks` skill (`skills/hooks/SKILL.md`): open things, press keys, click,
   read `state`, take screenshots and look at them. Wait on `state` rather than fixed sleeps.

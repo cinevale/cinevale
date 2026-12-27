@@ -4,22 +4,56 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import OpenRave
 
-// Settings → VOA (build feature "voa", Indexers.h): your Prowlarr's address and API key, and the indexers it has.
+// Settings → VOA (build feature "voa", Indexers.h): your Prowlarr's or Jackett's address and API key, and the indexers
+// it has.
 // SettingsPage loads this by name.
 ColumnLayout {
     id: panel
     spacing: 8
     property string message: ""
+    property string manager: Indexers.manager // the one picked here; saved by Connect
+    readonly property bool jackett: manager === "jackett"
+    readonly property string managerName: jackett ? "Jackett" : "Prowlarr"
 
-    Label { text: qsTr("Prowlarr address"); color: Theme.textSecondary }
-    UnderlineField { id: urlField; Layout.fillWidth: true; text: Indexers.prowlarrUrl; placeholderText: "http://localhost:9696" }
+    Label { text: qsTr("Indexer manager"); color: Theme.textSecondary }
+    RowLayout {
+        spacing: 8
+        FlatButton {
+            objectName: "prowlarrButton"
+            text: "Prowlarr"
+            accent: !panel.jackett
+            onClicked: { panel.manager = "prowlarr"; panel.message = "" }
+        }
+        FlatButton {
+            objectName: "jackettButton"
+            text: "Jackett"
+            accent: panel.jackett
+            onClicked: { panel.manager = "jackett"; panel.message = "" }
+        }
+    }
+    Label {
+        visible: panel.jackett && Features.usenet
+        Layout.fillWidth: true
+        text: qsTr("Jackett has torrent indexers only: for Usenet, use Prowlarr.")
+        color: Theme.textTertiary
+        font.pixelSize: Theme.fontSmall
+        wrapMode: Text.Wrap
+    }
+    Label { text: qsTr("%1 address").arg(panel.managerName); color: Theme.textSecondary; Layout.topMargin: 8 }
+    UnderlineField {
+        id: urlField
+        Layout.fillWidth: true
+        text: panel.manager === Indexers.manager ? Indexers.prowlarrUrl : ""
+        placeholderText: panel.jackett ? "http://localhost:9117" : "http://localhost:9696"
+    }
     Label { text: qsTr("API key"); color: Theme.textSecondary }
     UnderlineField {
         id: keyField
         Layout.fillWidth: true
         echoMode: TextInput.Password
         inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
-        placeholderText: Indexers.configured ? "••••••••••••••••" : qsTr("From Prowlarr's Settings → General")
+        placeholderText: Indexers.configured && panel.manager === Indexers.manager ? "••••••••••••••••"
+                         : panel.jackett ? qsTr("From the top of Jackett's page") : qsTr("From Prowlarr's Settings → General")
         onAccepted: connectButton.clicked()
     }
     RowLayout {
@@ -29,13 +63,13 @@ ColumnLayout {
             text: qsTr("Connect")
             accent: true
             onClicked: {
-                panel.message = Indexers.setup(urlField.text, keyField.text)
+                panel.message = Indexers.setup(urlField.text, keyField.text, panel.manager)
                 keyField.text = ""
             }
         }
         Label {
             Layout.fillWidth: true
-            text: panel.message !== "" ? panel.message : !Indexers.configured ? qsTr("OpenRave comes with no indexers: it searches the ones in your Prowlarr.")
+            text: panel.message !== "" ? panel.message : !Indexers.configured ? qsTr("OpenRave comes with no indexers: it searches the ones in your %1.").arg(panel.managerName)
                 : Indexers.problem !== "" ? Indexers.problem : qsTr("Connected: %n indexer(s).", "", Indexers.list.length)
             color: panel.message !== "" || (Indexers.configured && Indexers.problem !== "") ? Theme.danger : Theme.textTertiary
             font.pixelSize: Theme.fontSmall

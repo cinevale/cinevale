@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import OpenRave
 
 // VOA's section (build feature "voa", Indexers.h): your movies and series, added from TMDB, each searched on your
-// Prowlarr's indexers: a movie, a series' episode, or a whole season as packs. LibraryView loads this by name.
+// Prowlarr's or Jackett's indexers: a movie, a series' episode, or a whole season as packs. LibraryView loads this by name.
 Item {
     id: page
     objectName: "voaPage"
@@ -140,7 +140,7 @@ Item {
         Label {
             Layout.fillWidth: true
             visible: text !== ""
-            text: !Indexers.configured ? qsTr("Connect your Prowlarr in Settings → VOA to search its indexers.") : Indexers.problem
+            text: !Indexers.configured ? qsTr("Connect your Prowlarr or Jackett in Settings → VOA to search its indexers.") : Indexers.problem
             color: Theme.danger
             wrapMode: Text.Wrap
             textFormat: Text.PlainText

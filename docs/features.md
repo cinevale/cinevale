@@ -140,9 +140,10 @@ you choose when you build it, and a part you leave out isn't in the app at all.
 Video Organizer Automation: what Radarr does for movies and Sonarr for series, in one section of the library (the
 film-strip button behind the header's **<** arrow). It's being built in stages (idea.md §7e); this is the first.
 
-- **Your own indexers.** In **Settings → VOA**, give your [Prowlarr](https://prowlarr.com)'s address and its API key
-  (Prowlarr's Settings → General). OpenRave reads Prowlarr's indexers and searches each through its Torznab (torrents)
-  or Newznab (Usenet) feed, with what that indexer supports: a movie by its TMDB or IMDb ID where it can, else by name
+- **Your own indexers.** In **Settings → VOA**, pick your indexer manager, [Prowlarr](https://prowlarr.com) or
+  [Jackett](https://github.com/Jackett/Jackett), and give its address and API key (Prowlarr's Settings → General, or
+  the top of Jackett's page; an address with a base path, like `http://nas:9117/jackett/`, works). OpenRave reads its
+  indexers (with Jackett, the configured ones) and searches each through its Torznab (torrents) or Newznab (Usenet) feed, with what that indexer supports: a movie by its TMDB or IMDb ID where it can, else by name
   and year. OpenRave comes with no indexers and suggests none.
 - **Your list.** Add movies and series from TMDB on the VOA page (Movies or Series, then the add field). Pick one to
   search: a movie in one go; a series by season (**Whole season** for season packs) or by episode.
@@ -151,8 +152,10 @@ film-strip button behind the header's **<** arrow). It's being built in stages (
   before 1080p, then Remux, Bluray, WEB-DL, WEBRip, HDTV), PROPER and REPACK, and seeds. Each shows its quality, size,
   seeds, indexer, age and group; those that don't match are hidden, with why, until you show them. Release names are
   read with rules from Radarr and Sonarr.
-- **Grab** sends a torrent to the download client (`downloads`): its magnet, or the .torrent fetched through Prowlarr.
-  Only your Prowlarr's torrent indexers are searched; its Usenet ones too in builds with `usenet` (below).
+- **Grab** sends a torrent to the download client (`downloads`): its magnet, or the .torrent fetched through Prowlarr
+  or Jackett. Only torrent indexers are searched; Prowlarr's Usenet ones too in builds with `usenet` (below). Jackett
+  has no Usenet indexers, so Usenet needs Prowlarr. `config.ini`'s `[voa]` keeps `manager` (`prowlarr` or `jackett`)
+  and the manager's address and key as `prowlarrUrl` and `prowlarrKey`, whichever it is.
 - **Import.** Set a Movies and a Series folder in **Settings → VOA**. When something VOA grabbed has downloaded, it
   goes there, named as Radarr and Sonarr name things: `Movies/Title (Year)/Title (Year) WEBDL-1080p.mkv`,
   `Series/Title (Year)/Season 01/Title (Year) - S01E02 - Episode Name WEBDL-1080p.mkv`. A season pack is split into
@@ -188,7 +191,7 @@ film-strip button behind the header's **<** arrow). It's being built in stages (
 - **Local clients only.** VOA imports only from a download client on this
   computer: with qBittorrent on another one (or in a container that saves under other paths), Downloads still works,
   but imports fail with "The files aren't on this computer".
-- What you search for and download is up to you and the law where you live. Prowlarr's links carry its API key, so
+- What you search for and download is up to you and the law where you live. Prowlarr's and Jackett's links carry their API key, so
   OpenRave never shows, logs or shares them; the key is kept in `config.ini`, like the TMDB key.
 
 ## Usenet (`usenet`, with `voa`, experimental)

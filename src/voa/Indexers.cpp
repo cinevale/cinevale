@@ -82,8 +82,9 @@ Indexers::Indexers(QObject *parent)
     : QObject(parent)
 {
     QSettings s(AppHome::configFile(), QSettings::IniFormat);
-    m_base = QUrl(s.value("voa/prowlarrUrl").toString());
+    m_base = QUrl(s.value("voa/prowlarrUrl").toString()); // the indexer manager's, Prowlarr's or Jackett's (voa/manager)
     m_key = s.value("voa/prowlarrKey").toString();
+    m_jackett = s.value("voa/manager").toString() == QLatin1String("jackett");
     m_moviesFolder = s.value("voa/moviesFolder").toString();
     m_seriesFolder = s.value("voa/seriesFolder").toString();
 #ifdef OPENRAVE_USENET
@@ -173,23 +174,30 @@ QVariantList Indexers::list() const
     return out;
 }
 
-QString Indexers::setup(const QString &url, const QString &key)
+QString Indexers::setup(const QString &url, const QString &key, const QString &manager)
 {
+    if (manager != QLatin1String("prowlarr") && manager != QLatin1String("jackett"))
+        return tr("Pick Prowlarr or Jackett.");
+    const bool jackett = manager == QLatin1String("jackett");
+    const QString name = jackett ? QStringLiteral("Jackett") : QStringLiteral("Prowlarr");
     QUrl base = QUrl::fromUserInput(url.trimmed());
     if (!(base.scheme() == "http" || base.scheme() == "https") || base.host().isEmpty())
-        return tr("Enter Prowlarr's address, like http://localhost:9696.");
+        return tr("Enter %1's address, like %2.").arg(name, jackett ? QStringLiteral("http://localhost:9117") : QStringLiteral("http://localhost:9696"));
     static const QRegularExpression keyShape(QStringLiteral("^[A-Za-z0-9]{16,128}$"));
     const QString k = key.trimmed();
+    const QString where = jackett ? tr("the top of Jackett's page") : tr("Prowlarr's Settings → General");
     if (!k.isEmpty() && !keyShape.match(k).hasMatch()) // also keeps line breaks out of the header it goes in
-        return tr("That isn't a Prowlarr API key: copy it from Prowlarr's Settings → General.");
-    if (k.isEmpty() && m_key.isEmpty())
-        return tr("Paste Prowlarr's API key, from its Settings → General.");
+        return tr("That isn't a %1 API key: copy it from %2.").arg(name, where);
+    if (k.isEmpty() && (m_key.isEmpty() || jackett != m_jackett)) // another manager's key won't do
+        return tr("Paste %1's API key, from %2.").arg(name, where);
     if (!base.path().endsWith(QLatin1Char('/')))
         base.setPath(base.path() + QLatin1Char('/'));
     m_base = base;
+    m_jackett = jackett;
     if (!k.isEmpty())
         m_key = k;
     QSettings s(AppHome::configFile(), QSettings::IniFormat);
+    s.setValue("voa/manager", manager);
     s.setValue("voa/prowlarrUrl", m_base.toString());
     s.setValue("voa/prowlarrKey", m_key); // like the TMDB key: config.ini is owner-only (AppHome)
     emit setupChanged();
@@ -225,14 +233,26 @@ void Indexers::refresh()
 {
     if (!configured())
         return;
-    QNetworkReply *reply = get(m_base.resolved(QUrl(QStringLiteral("api/v1/indexer"))), true);
+    // Prowlarr lists its indexers in its own API; Jackett through Torznab, on its "all" endpoint.
+    QUrl list = m_base.resolved(QUrl(m_jackett ? QStringLiteral("api/v2.0/indexers/all/results/torznab/api") : QStringLiteral("api/v1/indexer")));
+    if (m_jackett)
+        list.setQuery(QUrlQuery{{"t", "indexers"}, {"configured", "true"}, {"apikey", m_key}});
+    QNetworkReply *reply = get(list, !m_jackett);
     connect(reply, &QNetworkReply::finished, this, [this, reply] {
         reply->deleteLater();
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if (status == 401)
-            m_problem = tr("Prowlarr didn't accept the API key.");
-        else if (reply->error() != QNetworkReply::NoError || status != 200)
-            m_problem = tr("Can't reach Prowlarr at %1: %2").arg(m_base.toDisplayString(), errorOf(reply));
+        const QByteArray answer = reply->read(MaxAnswer);
+        QString jackettError;
+        // nothing came back (not reachable): not Jackett's to explain
+        const QList<TorznabData::JackettIndexer> jackettList = m_jackett && !answer.isEmpty() ? TorznabData::parseIndexers(answer, &jackettError)
+                                                                                             : QList<TorznabData::JackettIndexer>{};
+        if (status == 401 || status == 403 || (m_jackett && jackettError.contains(QLatin1String("API Key"), Qt::CaseInsensitive)))
+            m_problem = tr("%1 didn't accept the API key.").arg(managerName());
+        else if ((reply->error() != QNetworkReply::NoError && !(m_jackett && !jackettError.isEmpty())) || (!m_jackett && status != 200))
+            m_problem = tr("Can't reach %1 at %2: %3").arg(managerName(), m_base.toDisplayString(), errorOf(reply));
+        else if (!jackettError.isEmpty())
+            m_problem = jackettError == QLatin1String("not a Torznab answer") ? tr("%1 didn't answer like Jackett: check the address.").arg(m_base.toDisplayString())
+                                                                             : tr("Jackett says: %1").arg(jackettError);
         else
             m_problem.clear();
         if (!m_problem.isEmpty()) {
@@ -240,7 +260,10 @@ void Indexers::refresh()
             return;
         }
         m_indexers.clear();
-        for (const QJsonValue &v : QJsonDocument::fromJson(reply->read(MaxAnswer)).array()) {
+        int next = 1; // Jackett's indexers have names for ids; VOA numbers them
+        for (const TorznabData::JackettIndexer &j : jackettList)
+            m_indexers.append({next++, j.title, QStringLiteral("torrent"), QStringLiteral("api/v2.0/indexers/%1/results/torznab/api").arg(j.id), {}, false});
+        for (const QJsonValue &v : m_jackett ? QJsonArray{} : QJsonDocument::fromJson(answer).array()) {
             const QJsonObject o = v.toObject();
             const int id = o.value("id").toInt();
             const QString protocol = o.value("protocol").toString();
@@ -251,13 +274,13 @@ void Indexers::refresh()
 #endif
             if (id <= 0 || !o.value("enable").toBool() || !usable)
                 continue;
-            m_indexers.append({id, TorznabData::capped(o.value("name").toString()), protocol, {}, false});
+            m_indexers.append({id, TorznabData::capped(o.value("name").toString()), protocol, QString::number(id) + QStringLiteral("/api"), {}, false});
         }
         if (m_indexers.isEmpty())
-            m_problem = tr("Prowlarr has no indexers turned on. Add some in Prowlarr first.");
+            m_problem = tr("%1 has no indexers turned on. Add some in %1 first.").arg(managerName());
         emit listChanged();
         for (const Indexer &i : std::as_const(m_indexers)) { // what each takes, for searchUrl
-            QUrl url = m_base.resolved(QUrl(QString::number(i.id) + QStringLiteral("/api")));
+            QUrl url = m_base.resolved(QUrl(i.path));
             url.setQuery(QUrlQuery{{"t", "caps"}, {"apikey", m_key}});
             QNetworkReply *caps = get(url, false);
             connect(caps, &QNetworkReply::finished, this, [this, caps, id = i.id] {
@@ -337,7 +360,7 @@ QList<QUrl> Indexers::searchUrls(const Indexer &indexer, const Wanted &w) const
     for (const QString &name : std::as_const(names)) {
         if (w.episode >= 0 && w.absolute <= 0)
             continue;
-        QUrl url = m_base.resolved(QUrl(QString::number(indexer.id) + QStringLiteral("/api")));
+        QUrl url = m_base.resolved(QUrl(indexer.path));
         url.setQuery(QUrlQuery{{"t", "search"}, {"cat", "5000"}, {"limit", "100"}, {"apikey", m_key},
                                {"q", w.episode >= 0 ? QStringLiteral("%1 %2").arg(name).arg(w.absolute, 2, 10, QLatin1Char('0')) : name}});
         urls.append(url);
@@ -382,7 +405,7 @@ QUrl Indexers::searchUrl(const Indexer &i, const Wanted &w) const
     }
     q.addQueryItem("limit", "100");
     q.addQueryItem("apikey", m_key);
-    QUrl url = m_base.resolved(QUrl(QString::number(i.id) + QStringLiteral("/api")));
+    QUrl url = m_base.resolved(QUrl(i.path));
     url.setQuery(q);
     return url;
 }
@@ -624,7 +647,7 @@ QString Indexers::grabRelease(const TorznabData::Release &r, const Wanted &w, co
             if (reply->error() == QNetworkReply::NoError && body.size() <= VoaUsenet::MaxNzb && body.left(4096).contains("<nzb"))
                 sendNzb(title, body, grab);
             else
-                emit grabbed(title, tr("Prowlarr couldn't get this NZB: %1").arg(reply->error() != QNetworkReply::NoError
+                emit grabbed(title, tr("%1 couldn't get this NZB: %2").arg(managerName()).arg(reply->error() != QNetworkReply::NoError
                                                                                ? errorOf(reply) : tr("not an NZB")));
         });
         return {};
@@ -647,7 +670,7 @@ QString Indexers::grabRelease(const TorznabData::Release &r, const Wanted &w, co
         else if (reply->error() == QNetworkReply::NoError && body.startsWith('d') && body.size() <= DownloadsData::MaxTorrentFile)
             sendToClient(title, {}, body, grab);
         else
-            emit grabbed(title, tr("Prowlarr couldn't get this torrent: %1").arg(reply->error() != QNetworkReply::NoError
+            emit grabbed(title, tr("%1 couldn't get this torrent: %2").arg(managerName()).arg(reply->error() != QNetworkReply::NoError
                                                                                 ? errorOf(reply) : tr("not a torrent")));
     });
     return {};

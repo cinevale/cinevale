@@ -23,7 +23,7 @@ aspect ratio and crop, full screen, keyboard shortcuts, and recording what you w
 | **iptv** 📚 | Free live TV channels from around the world, on a TV-style screen. |
 | **available** 📚 | Everything on this computer in one place: your linked movies and series, and your recordings. |
 | **downloads** 📚 | *Experimental.* A torrent client: add a magnet link or a .torrent file, watch it download and seed, with speed limits, seeding, queue and network options. Built in, or through your own qBittorrent. Closing the window keeps it (and VOA) running; quit with Ctrl+Q. |
-| **voa** 📚 | *Experimental.* Find movies and series on your own indexers (through your Prowlarr), download them and file them into your library, like Radarr and Sonarr in one. OpenRave comes with no indexers. |
+| **voa** 📚 | *Experimental.* Find movies and series on your own indexers (through your Prowlarr or Jackett), download them and file them into your library, like Radarr and Sonarr in one. OpenRave comes with no indexers. |
 | **usenet** 📚 | *Experimental.* VOA's Usenet releases, sent to your own SABnzbd or NZBGet on this computer. Off unless you ask: VOA uses torrents only without it. |
 | **requests** 📚 | Its own page in the library, for what comes next. |
 | **rooms** | Watch together with friends, in step, peer to peer: no accounts, no servers. Invite with a code; chat included. |
@@ -71,7 +71,7 @@ build them in, and off until you turn them on; what you watch with them, and fol
 laws, is up to you. More in [docs/features.md](docs/features.md#web-videos-web-video).
 
 VOA comes with no indexers and suggests none: like Radarr and Sonarr, it searches only what you connect through your
-own Prowlarr, and what you download with it is up to you and the law where you live.
+own Prowlarr or Jackett, and what you download with it is up to you and the law where you live.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 

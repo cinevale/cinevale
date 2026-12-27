@@ -39,7 +39,7 @@ Item {
     }
     readonly property string voaLine: {
         if (!Features.voa) return ""
-        if (!Indexers.configured) return qsTr("VOA: set up Prowlarr in Settings")
+        if (!Indexers.configured) return qsTr("VOA: connect Prowlarr or Jackett in Settings")
         if (Indexers.problem !== "") return qsTr("VOA: %1").arg(Indexers.problem)
         const importing = imports.filter((g) => g.state === "importing").length
         return "VOA: " + (importing ? qsTr("importing %n", "", importing) : Indexers.automation || qsTr("waiting for the first check"))

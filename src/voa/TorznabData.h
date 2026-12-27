@@ -12,7 +12,7 @@
 
 // Reading Torznab and Newznab answers (build feature "voa"): an indexer's caps and its search results, as Prowlarr
 // serves them at <base>/<indexer id>/api. Everything in them is untrusted: sizes are capped, hashes and magnets
-// checked, and download links only ever point back at the user's own Prowlarr (downloadUrl). Tested in
+// checked, and download links only ever point back at the user's own Prowlarr or Jackett (downloadUrl). Tested in
 // tests/voa_test.cpp.
 namespace TorznabData {
 
@@ -91,6 +91,45 @@ inline Caps parseCaps(const QByteArray &xml)
     if (r.hasError() && caps.search.isEmpty() && caps.tv.isEmpty() && caps.movie.isEmpty())
         caps.error = QStringLiteral("not a Torznab answer");
     return caps;
+}
+
+// Jackett's configured indexers (its "all" endpoint, t=indexers): their ids, which go into URL paths, so only plain ones
+// are kept. error: Jackett's own <error description=...> (a wrong key), or why the answer couldn't be read.
+struct JackettIndexer
+{
+    QString id, title;
+};
+inline QList<JackettIndexer> parseIndexers(const QByteArray &xml, QString *error)
+{
+    static const QRegularExpression plainId(QStringLiteral("^[a-z0-9][a-z0-9._-]{0,63}$"));
+    QList<JackettIndexer> out;
+    bool list = false; // an <indexers> answer at all (a login page is XML too)
+    QXmlStreamReader r(xml);
+    while (!r.atEnd()) {
+        r.readNext();
+        if (!r.isStartElement())
+            continue;
+        list = list || r.name() == QLatin1String("indexers");
+        if (r.name() == QLatin1String("error")) {
+            *error = capped(r.attributes().value("description").toString());
+            return {};
+        }
+        if (r.name() != QLatin1String("indexer") || r.attributes().value("configured") == QLatin1String("false"))
+            continue;
+        const QString id = r.attributes().value("id").toString();
+        QString title;
+        while (r.readNextStartElement()) { // its children: <title>, <caps>...
+            if (r.name() == QLatin1String("title"))
+                title = capped(r.readElementText().simplified());
+            else
+                r.skipCurrentElement();
+        }
+        if (plainId.match(id).hasMatch() && id != QLatin1String("all") && out.size() < 500)
+            out.append({id, title.isEmpty() ? id : title});
+    }
+    if ((r.hasError() || !list) && out.isEmpty())
+        *error = QStringLiteral("not a Torznab answer");
+    return out;
 }
 
 inline Results parseResults(const QByteArray &xml)
@@ -173,16 +212,18 @@ inline QString magnetFor(const Release &r)
     return {};
 }
 
-// Prowlarr's download link for a release (<base>/<id>/download?...), rebuilt on the Prowlarr the user set up: the
-// answer's own host may be how Prowlarr saw itself (localhost), and a result must not send us anywhere else.
+// The indexer manager's download link for a release (Prowlarr's <base>/<id>/download?..., Jackett's
+// <base>/dl/<indexer>/?...), rebuilt on the address the user set up: the answer's own host may be how it saw itself
+// (localhost), and a result must not send us anywhere else.
 inline QUrl downloadUrl(const QUrl &base, const QString &link)
 {
     const QUrl given(link);
-    static const QRegularExpression path(QStringLiteral("/(\\d+)/download$"));
-    const auto m = path.match(given.path());
-    if (!given.isValid() || !m.hasMatch() || !(given.scheme() == "http" || given.scheme() == "https"))
+    static const QRegularExpression prowlarr(QStringLiteral("/(\\d+)/download$")), jackett(QStringLiteral("/dl/([a-z0-9][a-z0-9._-]{0,63})/?$"));
+    const auto p = prowlarr.match(given.path());
+    const auto j = jackett.match(given.path());
+    if (!given.isValid() || !(p.hasMatch() || j.hasMatch()) || !(given.scheme() == "http" || given.scheme() == "https"))
         return {};
-    QUrl url = base.resolved(QUrl(m.captured(1) + QStringLiteral("/download")));
+    QUrl url = base.resolved(QUrl(p.hasMatch() ? p.captured(1) + QStringLiteral("/download") : QStringLiteral("dl/%1/").arg(j.captured(1))));
     url.setQuery(given.query(QUrl::FullyEncoded), QUrl::StrictMode);
     return url;
 }

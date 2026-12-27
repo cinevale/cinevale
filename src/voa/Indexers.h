@@ -18,8 +18,8 @@
 
 class QNetworkReply;
 
-// VOA's indexers (build feature "voa", idea.md §7e): the user's own Prowlarr, set up once with its address and API key.
-// Its indexers are read from Prowlarr's API, and each is searched through its Torznab (torrents) or Newznab (Usenet)
+// VOA's indexers (build feature "voa", idea.md §7e): the user's own Prowlarr or Jackett, set up once with its address
+// and API key. Its indexers are read from its API, and each is searched through its Torznab (torrents) or Newznab (Usenet)
 // feed with what its caps say it takes. Results are parsed (ReleaseParser.h), matched to what was asked for, ranked,
 // and a chosen one goes to the download client (Downloads). The address and key live in config.ini's [voa].
 class Indexers : public QObject
@@ -27,7 +27,9 @@ class Indexers : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_SINGLETON
-    Q_PROPERTY(QString prowlarrUrl READ prowlarrUrl NOTIFY setupChanged)
+    Q_PROPERTY(QString manager READ manager NOTIFY setupChanged) // the indexer manager: "prowlarr" or "jackett"
+    Q_PROPERTY(QString managerName READ managerName NOTIFY setupChanged) // "Prowlarr" or "Jackett", for the UI
+    Q_PROPERTY(QString prowlarrUrl READ prowlarrUrl NOTIFY setupChanged) // the manager's address, either one
     Q_PROPERTY(bool configured READ configured NOTIFY setupChanged) // an address and a key are saved
     // [{ id, name, protocol: "torrent" | "usenet", search: "how it's searched, e.g. tmdbid or q" }], enabled ones only
     Q_PROPERTY(QVariantList list READ list NOTIFY listChanged)
@@ -65,6 +67,8 @@ public:
     explicit Indexers(QObject *parent = nullptr);
 
     QString prowlarrUrl() const { return m_base.toString(); }
+    QString manager() const { return m_jackett ? QStringLiteral("jackett") : QStringLiteral("prowlarr"); }
+    QString managerName() const { return m_jackett ? QStringLiteral("Jackett") : QStringLiteral("Prowlarr"); }
     bool configured() const { return m_base.isValid() && !m_key.isEmpty(); }
     QVariantList list() const;
     QString problem() const { return m_problem; }
@@ -118,8 +122,9 @@ public:
     Q_INVOKABLE void add(const QString &kind, const QString &id, const QVariantMap &info);
     Q_INVOKABLE void remove(const QString &kind, const QString &id);
 
-    // Save Prowlarr's address and key (key "" keeps the saved one) and read its indexers. "" if it can try.
-    Q_INVOKABLE QString setup(const QString &url, const QString &key);
+    // Save the indexer manager ("prowlarr" or "jackett"), its address and key (key "" keeps the saved one, for the same
+    // manager) and read its indexers. "" if it can try.
+    Q_INVOKABLE QString setup(const QString &url, const QString &key, const QString &manager = QStringLiteral("prowlarr"));
     Q_INVOKABLE void refresh(); // the indexer list and their caps, again
     // A movie (its TMDB and IMDb IDs where known), or a series' episode (episode -1: the whole season, as packs).
     // aliases: other names it goes by (TMDB's original and alternative titles), which count as a match too.
@@ -150,6 +155,7 @@ private:
     {
         int id = 0;
         QString name, protocol;
+        QString path; // its Torznab endpoint, relative to m_base: Prowlarr's "<id>/api", Jackett's "api/v2.0/indexers/<id>/results/torznab/api"
         TorznabData::Caps caps;
         bool capsKnown = false;
     };
@@ -194,7 +200,7 @@ private:
     void sendNzb(const QString &title, const QByteArray &nzb, const QVariantMap &grab);
     void checkUsenet();
 #endif
-    // A reply's error for the user: Qt's text has the URL, and Prowlarr's and SABnzbd's URLs carry their keys.
+    // A reply's error for the user: Qt's text has the URL, and the manager's and SABnzbd's URLs carry their keys.
     QString errorOf(QNetworkReply *reply) const;
     void watchDownloads();
     void checkDownloads();
@@ -205,6 +211,7 @@ private:
     QNetworkAccessManager m_net;
     QUrl m_base;
     QString m_key, m_problem;
+    bool m_jackett = false; // the indexer manager is Jackett (torrents only), not Prowlarr
     QList<Indexer> m_indexers;
     Wanted m_wanted;
     int m_generation = 0; // a newer search drops answers to an older one

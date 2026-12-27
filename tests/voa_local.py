@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """VOA end to end, on this computer only: a pretend Prowlarr (its indexer list and one Torznab feed) offers a movie and
-a season pack whose magnets name a libtorrent seeder here; OpenRave searches, grabs, downloads with the built-in client
+a season pack whose magnets name a libtorrent seeder here (then a pretend Jackett, whose /dl/ link redirects to a third); OpenRave searches, grabs, downloads with the built-in client
 (OPENRAVE_TORRENT_OFFLINE) and imports them into its Movies and Series folders. Checks the names, that they're
 hardlinks of the downloads, that subtitles come along and samples don't, that the season pack is split, that they're
 linked to their titles, that a scan finds a folder already there, and that the list of imports outlives a restart.
@@ -27,6 +27,7 @@ import downloads_local as d  # noqa: E402  (its libtorrent and hooks helpers; re
 lt = d.lt
 KEY = "0123456789abcdef0123456789abcdef"
 RELEASES = {}  # Torznab mode -> (title, magnet, size)
+JACKETT = {}  # the same, as the pretend Jackett offers it (a /dl/ link that redirects to the magnet)
 
 
 class FakeProwlarr(http.server.BaseHTTPRequestHandler):
@@ -44,6 +45,8 @@ class FakeProwlarr(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         url = urllib.parse.urlparse(self.path)
         q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
+        if url.path.startswith("/jackett/"):
+            return self.jackett(url.path[len("/jackett/"):], q)
         if url.path == "/api/v1/indexer":
             if self.headers.get("X-Api-Key") != KEY:
                 return self.reply(401, "[]", "application/json")
@@ -60,6 +63,35 @@ class FakeProwlarr(http.server.BaseHTTPRequestHandler):
                 % (title, magnet.replace("&", "&amp;"), size)) if title else ""
         self.reply(200, '<?xml version="1.0"?><rss version="1.0" xmlns:torznab="http://torznab.com/schemas/2015/feed">'
                         "<channel><title>Prowlarr</title>%s</channel></rss>" % item)
+
+
+    def jackett(self, path, q):
+        """A pretend Jackett at <server>/jackett/: its indexer list, one indexer's Torznab, and its /dl/ links."""
+        if path == "dl/pretend/":
+            if q.get("jackett_apikey") != KEY or q.get("path") not in JACKETT:
+                return self.reply(404, "")
+            self.send_response(302)
+            self.send_header("Location", JACKETT[q["path"]][1])
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if q.get("apikey") != KEY:
+            return self.reply(200, '<error code="100" description="Invalid API Key"/>')
+        if path == "api/v2.0/indexers/all/results/torznab/api" and q.get("t") == "indexers":
+            return self.reply(200, '<indexers><indexer id="pretend" configured="true"><title>Pretend Jackett</title></indexer>'
+                                   '<indexer id="unused" configured="false"><title>Unused</title></indexer></indexers>')
+        if path != "api/v2.0/indexers/pretend/results/torznab/api":
+            return self.reply(404, "")
+        if q.get("t") == "caps":
+            return self.reply(200, '<caps><searching><search available="yes" supportedParams="q"/>'
+                                   '<movie-search available="yes" supportedParams="q,imdbid"/></searching></caps>')
+        title, _, size = JACKETT.get(q.get("t"), ("", "", 0))
+        link = "http://localhost:%d/jackett/dl/pretend/?jackett_apikey=%s&amp;path=%s" % (self.server.server_port, KEY, q.get("t"))
+        item = ("<item><title>%s</title><guid>%s</guid><link>%s</link><size>%d</size><category>2000</category>"
+                '<torznab:attr name="seeders" value="1"/><torznab:attr name="peers" value="0"/></item>'
+                % (title, link, link, size)) if title else ""
+        self.reply(200, '<?xml version="1.0"?><rss version="1.0" xmlns:torznab="http://torznab.com/schemas/2015/feed">'
+                        "<channel><title>Jackett</title>%s</channel></rss>" % item)
 
 
 def folder_torrent(top):
@@ -91,16 +123,18 @@ def main():
     for e in (1, 2):
         write(os.path.join(pack, "Big.Show.S01E%02d.720p.WEB-DL-GRP.mkv" % e), 3 * 1024 * 1024)
     write(os.path.join(movies, "Old Film (1999)", "Old.Film.1999.DVDRip.mkv"), 64 * 1024)  # already in the library
+    dream = os.path.join(seed, "Elephants.Dream.2006.1080p.WEB-DL-GRP")  # found through the pretend Jackett
+    write(os.path.join(dream, "Elephants.Dream.2006.1080p.WEB-DL-GRP.mkv"), 3 * 1024 * 1024)
 
     seeder = lt.session({"listen_interfaces": "127.0.0.1:0", "enable_dht": False, "enable_lsd": False,
                          "enable_upnp": False, "enable_natpmp": False})
-    for mode, top in (("movie", film), ("tvsearch", pack)):
+    for table, mode, top in ((RELEASES, "movie", film), (RELEASES, "tvsearch", pack), (JACKETT, "movie", dream)):
         info = folder_torrent(top)
         atp = lt.add_torrent_params()
         atp.ti, atp.save_path = info, seed
         atp.flags |= lt.torrent_flags.seed_mode
         seeder.add_torrent(atp)
-        RELEASES[mode] = (os.path.basename(top), lt.make_magnet_uri(info) + "&x.pe=127.0.0.1:%d" % seeder.listen_port(), info.total_size())
+        table[mode] = (os.path.basename(top), lt.make_magnet_uri(info) + "&x.pe=127.0.0.1:%d" % seeder.listen_port(), info.total_size())
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeProwlarr)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     with socket.socket() as s:
@@ -159,6 +193,20 @@ def main():
         proc.wait(20)
         proc, h = start()
         d.check(len([i for i in h.json("imports") if i["state"] == "imported"]) == 2, "the imports are still listed after a restart")
+        h("quit")
+        proc.wait(20)
+
+        # Jackett instead of Prowlarr (Settings → VOA writes the same keys), under a base path, with /dl/ links.
+        open(os.path.join(home, "config.ini"), "w").write(
+            "[voa]\nmanager=jackett\nprowlarrUrl=http://127.0.0.1:%d/jackett/\nprowlarrKey=%s\nmoviesFolder=%s\nseriesFolder=%s\n\n[downloads]\nfolder=%s\n"
+            % (server.server_port, KEY, movies, series, dl))
+        proc, h = start()
+        listed = d.wait(lambda: (lambda i: i if len(i["list"]) == 1 else None)(h.json("indexers")), 20) or {}
+        d.check(listed.get("manager") == "jackett" and listed["list"][0]["name"] == "Pretend Jackett",
+                "Jackett: its configured indexer, not the unused one (%s)" % listed)
+        grab(h, "movie:9761|tt0807840|Elephants Dream|2006", "Jackett movie")
+        d.check(os.path.exists(os.path.join(movies, "Elephants Dream (2006)", "Elephants Dream (2006) WEBDL-1080p.mkv")),
+                "Jackett movie: imported into Movies")
         h("quit")
         proc.wait(20)
     except SystemExit:

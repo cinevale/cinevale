@@ -185,6 +185,28 @@ int main()
                "http://thinkcentre-2:30696/3/download?apikey=KEY&link=abc&file=Dune", "download link on our Prowlarr");
     expect(downloadUrl(base, "http://evil.example/3/steal?x=1").isValid(), false, "only Prowlarr's download path");
     expect(downloadUrl(base, "file:///etc/passwd").isValid(), false, "no file links");
+    const QUrl jackett("http://nas:9117/jackett/");
+    expectText(downloadUrl(jackett, "http://localhost:9117/dl/1337x/?jackett_apikey=KEY&path=abc&file=Dune").toString(),
+               "http://nas:9117/jackett/dl/1337x/?jackett_apikey=KEY&path=abc&file=Dune", "Jackett's download link, on our Jackett");
+    expect(downloadUrl(jackett, "http://localhost:9117/dl/../../etc/?x=1").isValid(), false, "no odd Jackett indexer names");
+
+    // Jackett's list of indexers (t=indexers): only configured ones, only plain ids
+    QString jackettError;
+    const auto listed = parseIndexers(R"(<?xml version="1.0"?><indexers>
+        <indexer id="1337x" configured="true"><title>1337x</title><caps><searching><search available="yes"/></searching></caps></indexer>
+        <indexer id="nyaasi" configured="true"><title>Nyaa.si</title></indexer>
+        <indexer id="off" configured="false"><title>Off</title></indexer>
+        <indexer id="../x" configured="true"><title>Bad</title></indexer>
+        <indexer id="all" configured="true"><title>All</title></indexer></indexers>)", &jackettError);
+    expect(int(listed.size()), 2, "Jackett: two usable indexers");
+    expectText(listed.value(0).id + "|" + listed.value(0).title + "|" + listed.value(1).id + "|" + listed.value(1).title,
+               "1337x|1337x|nyaasi|Nyaa.si", "Jackett: ids and titles");
+    expectText(jackettError, "", "Jackett: no error");
+    parseIndexers(R"(<error code="100" description="Invalid API Key" />)", &jackettError);
+    expectText(jackettError, "Invalid API Key", "Jackett: its error");
+    jackettError.clear();
+    parseIndexers("<html><body>Login</body></html>", &jackettError);
+    expectText(jackettError, "not a Torznab answer", "Jackett: a login page isn't a list");
 
     // Import: names and files
     using namespace VoaImport;
