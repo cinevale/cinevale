@@ -44,6 +44,14 @@ int main()
                           "01:00:00.250 --> 01:00:01.000\nAn hour in\nTwo lines\n\n", "webvtt shift: dropped, clamped, moved back");
         expect(CastFormats::shiftWebVtt(vtt, 0) == vtt, "webvtt shift: none at the start");
     }
+    { // an answer about a TV: it keeps its first address until it goes quiet, and the list has an end (audit SEC-8)
+        const QHostAddress tv(QStringLiteral("192.168.1.20")), other(QStringLiteral("192.168.1.66"));
+        expect(MdnsData::takesAnswer(tv, 1000, tv, 5000, 12000, 3, 64), "a known TV, from its own address");
+        expect(!MdnsData::takesAnswer(tv, 1000, other, 5000, 12000, 3, 64), "a known TV's id from another address is ignored");
+        expect(MdnsData::takesAnswer(tv, 1000, other, 14000, 12000, 3, 64), "once the TV went quiet, the id may move");
+        expect(MdnsData::takesAnswer({}, 0, other, 5000, 12000, 63, 64), "a new device while there's room");
+        expect(!MdnsData::takesAnswer({}, 0, other, 5000, 12000, 64, 64), "no new device past the cap");
+    }
     using namespace MdnsData;
     const QByteArray q = query("_googlecast._tcp.local");
     expect(q.size() == 12 + 24 + 4 && q[5] == 1 && q.endsWith(QByteArray("\x00\x0c\x80\x01", 4)), "a PTR question asking for a unicast answer");

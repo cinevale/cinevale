@@ -7,12 +7,16 @@
 #include <QRegularExpression>
 #include <QTcpSocket>
 #include <QUrl>
+#include <QTimer>
+#include <algorithm>
 #include <functional>
 
 namespace {
 
 constexpr qint64 Chunk = 256 * 1024;
 constexpr int MaxRequest = 8 * 1024; // a request's headers; more is not a TV playing a file
+constexpr int MaxLinksPerPeer = 16; // a TV opens a few at once (ranges); more is not a TV
+constexpr int RequestTimeout = 10 * 1000; // ms from connecting to asking
 
 QByteArray token()
 {
@@ -74,6 +78,19 @@ void MediaServer::clear()
 void MediaServer::onConnection()
 {
     while (QTcpSocket *s = m_server.nextPendingConnection()) {
+        // Only a TV something is shared with, a few links at a time, asking within RequestTimeout (audit SEC-7):
+        // anyone else on the network could otherwise hold sockets open until the app runs out of them.
+        const QHostAddress peer(s->peerAddress().toIPv4Address());
+        const bool known = std::any_of(m_shared.cbegin(), m_shared.cend(), [&peer](const Shared &shared) { return shared.allowed == peer; });
+        const auto open = m_server.findChildren<QTcpSocket *>(Qt::FindDirectChildrenOnly);
+        const auto fromPeer = std::count_if(open.cbegin(), open.cend(), [&peer](QTcpSocket *o) {
+            return QHostAddress(o->peerAddress().toIPv4Address()) == peer;
+        });
+        if (!known || fromPeer > MaxLinksPerPeer) {
+            s->abort();
+            s->deleteLater();
+            continue;
+        }
         connect(s, &QTcpSocket::disconnected, s, &QObject::deleteLater);
         connect(s, &QObject::destroyed, this, [this, s] {
             if (auto t = m_transfers.take(s); t.file)
@@ -81,6 +98,10 @@ void MediaServer::onConnection()
         });
         connect(s, &QTcpSocket::readyRead, this, [this, s] { onRequest(s); });
         connect(s, &QTcpSocket::bytesWritten, this, [this, s] { pump(s); });
+        QTimer::singleShot(RequestTimeout, s, [this, s] {
+            if (!m_transfers.contains(s)) // no request (or none we answer) by now
+                s->abort();
+        });
     }
 }
 

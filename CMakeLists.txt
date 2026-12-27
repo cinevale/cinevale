@@ -73,7 +73,7 @@ set(app_qml src/qml/Main.qml src/qml/Theme.qml src/qml/settings/SettingsPage.qml
     src/qml/components/IconButton.qml src/qml/components/FlatButton.qml src/qml/components/UnderlineField.qml
     src/qml/components/ThemedDialog.qml src/qml/components/BarButton.qml src/qml/components/SeekBar.qml
     src/qml/components/VolumeBar.qml src/qml/components/LoadingLogo.qml src/qml/components/SettingSwitch.qml)
-set(app_sources src/app/Features.h src/app/AppHome.h src/app/BareRuntime.h src/app/CacheTrim.h src/player/VideoLink.h
+set(app_sources src/app/Features.h src/app/AppHome.h src/app/BareRuntime.h src/app/CacheTrim.h src/app/ReplyCap.h src/player/VideoLink.h
     src/player/MpvPlayer.h src/player/MpvPlayer.cpp src/player/PlayerControl.h src/player/PlayerControl.cpp
     src/player/RecordingTrim.h src/player/RecordingTrim.cpp)
 set(app_icons door gear check record record-fill play pause folder-open arrow-counter-clockwise rewind fast-forward
@@ -418,6 +418,14 @@ if(NOT ANDROID AND NOT IOS)
         add_test(NAME tray COMMAND tray_test)
     endif()
 
+    if(OPENRAVE_IPTV)
+        qt_add_executable(publichost_test tests/publichost_test.cpp)
+        set_target_properties(publichost_test PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+        target_include_directories(publichost_test PRIVATE ${OPENRAVE_SRC_DIRS})
+        target_link_libraries(publichost_test PRIVATE Qt6::Core Qt6::Network)
+        add_test(NAME publichost COMMAND publichost_test) # redirects for requests nobody clicked on (offline)
+    endif()
+
     qt_add_executable(downloads_test tests/downloads_test.cpp)
     set_target_properties(downloads_test PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     target_include_directories(downloads_test PRIVATE ${OPENRAVE_SRC_DIRS})
@@ -477,6 +485,8 @@ if(NOT ANDROID AND NOT IOS)
         endif()
         # VOA end to end: a pretend Prowlarr, a local seeder, import into the library (skipped without libtorrent's bindings).
         if(OPENRAVE_VOA AND OPENRAVE_HOOKS)
+            add_test(NAME voa_qbt_local COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/voa_qbt_local.py $<TARGET_FILE:openrave>)
+            set_tests_properties(voa_qbt_local PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 240) # imports only from this computer
             add_test(NAME voa_local COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/voa_local.py $<TARGET_FILE:openrave>)
             set_tests_properties(voa_local PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
             add_test(NAME voa_auto_local COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/voa_auto_local.py $<TARGET_FILE:openrave>)

@@ -1,4 +1,5 @@
 #include "DlnaClient.h"
+#include "ReplyCap.h"
 #include "DlnaData.h"
 
 #include <QNetworkReply>
@@ -25,7 +26,9 @@ void DlnaClient::call(const QUrl &control, const QString &service, const QString
     request.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("text/xml; charset=\"utf-8\""));
     request.setRawHeader("SOAPACTION", '"' + (service + QLatin1Char('#') + action).toUtf8() + '"');
     request.setTransferTimeout(TimeoutMs);
-    QNetworkReply *reply = m_net.post(request, DlnaData::soap(service, action, args));
+    // Not followed elsewhere: a redirect would carry the body, with its media link and token, to another host (SEC-6).
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+    QNetworkReply *reply = capped(m_net.post(request, DlnaData::soap(service, action, args)), DlnaData::MaxDescription);
     const int generation = m_generation;
     connect(reply, &QNetworkReply::finished, this, [this, reply, done, generation] {
         reply->deleteLater();

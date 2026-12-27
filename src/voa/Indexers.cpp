@@ -1,4 +1,5 @@
 #include "Indexers.h"
+#include "ReplyCap.h"
 
 #include "AppHome.h"
 #include "Downloads.h"
@@ -272,7 +273,7 @@ QNetworkReply *Indexers::get(const QUrl &url, bool apiKeyHeader)
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     if (apiKeyHeader)
         request.setRawHeader("X-Api-Key", m_key.toLatin1());
-    return m_net.get(request);
+    return capped(m_net.get(request), MaxAnswer);
 }
 
 void Indexers::refresh()
@@ -859,6 +860,14 @@ void Indexers::import(qint64 grabId, const QVariantMap &grab, const QString &pat
                                   : tr("Downloaded. Set the Series folder in Settings → VOA to import it."));
     if (!QFileInfo::exists(path))
         return setGrabState(grabId, QStringLiteral("failed"), tr("The files aren't on this computer (%1). VOA imports only from a download client on this computer, saving where OpenRave can read.").arg(path));
+    // A torrent's path comes from the download client: from qBittorrent on another computer, or one that names a
+    // whole disk or the home folder, it isn't a download VOA should walk and file (audit SEC-10).
+    auto *downloads = qmlEngine(this) ? qmlEngine(this)->singletonInstance<Downloads *>("OpenRave", "Downloads") : nullptr;
+    if (grab.value("protocol") != QLatin1String("usenet") && downloads && downloads->client() == QLatin1String("qbittorrent")
+        && !VoaImport::isLocal(QUrl(downloads->qbtUrl()), QHostInfo::localHostName()))
+        return setGrabState(grabId, QStringLiteral("failed"), tr("qBittorrent is on another computer: VOA imports only from a download client on this computer."));
+    if (const QString where = QDir::cleanPath(QFileInfo(path).absoluteFilePath()); QDir(where).isRoot() || where == QDir::cleanPath(QDir::homePath()))
+        return setGrabState(grabId, QStringLiteral("failed"), tr("The download client says the download is %1, which isn't a download.").arg(where));
     setGrabState(grabId, QStringLiteral("importing"), {});
     QPointer<Indexers> self(this);
     const VoaAuto::EpisodeMap map = movie ? VoaAuto::EpisodeMap() : episodeMap(grab.value("tmdbId").toInt());

@@ -13,6 +13,18 @@
 // name pointer is checked, and names and texts are capped.
 namespace MdnsData {
 
+// Whether an answer about a device may be taken (Cast's mDNS, DLNA's SSDP): a device already known keeps the address it
+// was first heard from until it goes quiet for forgetMs, since anyone on the network can answer with its id and would
+// then get what's cast to it; a new one only while the list has room (audit SEC-8). knownHost null: not known yet.
+inline bool takesAnswer(const QHostAddress &knownHost, qint64 knownSeen, const QHostAddress &from, qint64 now, qint64 forgetMs,
+                        qsizetype devices, qsizetype maxDevices)
+{
+    if (!knownHost.isNull())
+        return knownHost == from || now - knownSeen > forgetMs;
+    return devices < maxDevices;
+}
+
+
 constexpr quint16 TypePtr = 12, TypeTxt = 16, TypeSrv = 33, TypeA = 1;
 constexpr int MaxName = 255, MaxText = 255, MaxRecords = 64;
 

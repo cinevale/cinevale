@@ -1,4 +1,5 @@
 #include "QbtClient.h"
+#include "ReplyCap.h"
 
 #include "DownloadLog.h"
 #include "DownloadsData.h"
@@ -34,7 +35,7 @@ QNetworkReply *QbtClient::post(const QString &path, const QList<std::pair<QStrin
     QNetworkRequest request(m_base.resolved(QUrl(path)));
     request.setTransferTimeout(Timeout);
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/x-www-form-urlencoded"));
-    return m_net.post(request, body.toString(QUrl::FullyEncoded).toUtf8());
+    return capped(m_net.post(request, body.toString(QUrl::FullyEncoded).toUtf8()), MaxList);
 }
 
 void QbtClient::login()
@@ -69,7 +70,7 @@ void QbtClient::login()
         emit problem({});
         QNetworkRequest version(m_base.resolved(QUrl(QStringLiteral("api/v2/app/webapiVersion"))));
         version.setTransferTimeout(Timeout);
-        QNetworkReply *v = m_net.get(version);
+        QNetworkReply *v = capped(m_net.get(version), MaxList);
         connect(v, &QNetworkReply::finished, this, [this, v] {
             v->deleteLater();
             m_stopStart = QVersionNumber::fromString(QString::fromLatin1(v->read(32))) >= QVersionNumber(2, 11);
@@ -94,7 +95,7 @@ void QbtClient::poll()
     url.setQuery(QUrlQuery{{"category", Category}, {"sort", "added_on"}, {"reverse", "true"}});
     QNetworkRequest request(url);
     request.setTransferTimeout(Timeout);
-    QNetworkReply *reply = m_net.get(request);
+    QNetworkReply *reply = capped(m_net.get(request), MaxList);
     connect(reply, &QNetworkReply::finished, this, [this, reply] { readList(reply); });
 }
 
@@ -184,7 +185,7 @@ QString QbtClient::addForm(const QString &magnet, const QByteArray &file)
     DownloadLog::write(QStringLiteral("qBittorrent add %1").arg(magnet.isEmpty() ? QStringLiteral("a .torrent file") : magnet.left(80)));
     QNetworkRequest request(m_base.resolved(QUrl(QStringLiteral("api/v2/torrents/add"))));
     request.setTransferTimeout(Timeout);
-    QNetworkReply *reply = m_net.post(request, form);
+    QNetworkReply *reply = capped(m_net.post(request, form), MaxList);
     form->setParent(reply);
     connect(reply, &QNetworkReply::finished, this, [this, reply] {
         reply->deleteLater();

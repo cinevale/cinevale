@@ -1,4 +1,5 @@
 #include "TmdbClient.h"
+#include "ReplyCap.h"
 #include "Features.h"
 
 #include "AppHome.h"
@@ -97,7 +98,7 @@ void TmdbClient::fromDisk(const QString &file, const QVariant &data, bool fresh,
     }
     request.setUrl(url);
     request.setRawHeader("Accept", "application/json");
-    QNetworkReply *reply = m_net.get(request);
+    QNetworkReply *reply = capped(m_net.get(request), 16 * 1024 * 1024); // TMDB's biggest answers are well under 1 MB
     connect(reply, &QNetworkReply::finished, this, [this, reply, file, stale = data] {
         reply->deleteLater();
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();

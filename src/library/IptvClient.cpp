@@ -1,4 +1,5 @@
 #include "IptvClient.h"
+#include "ReplyCap.h"
 #include "AppHome.h"
 #include "PublicHost.h"
 
@@ -98,7 +99,7 @@ void IptvClient::load()
             request.setRawHeader("If-Modified-Since", QLocale::c().toString(cached.lastModified().toUTC(),
                                  QStringLiteral("ddd, dd MMM yyyy hh:mm:ss 'GMT'")).toLatin1());
         request.setTransferTimeout(60000);
-        QNetworkReply *reply = m_net.get(request);
+        QNetworkReply *reply = capped(m_net.get(request), 128 * 1024 * 1024); // the biggest list is tens of MB
         connect(reply, &QNetworkReply::finished, this, [this, reply, name] {
             reply->deleteLater();
             const int code = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();

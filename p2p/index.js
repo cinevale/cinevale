@@ -51,6 +51,7 @@ const roomstate = require('./roomstate.js')
 
 const MAX_LINE = 256 * 1024 // a full room chain fits (roomstate.js)
 const AUTH_TIMEOUT = 10000 // to send a valid first line
+const FIRST_LINE_TIMEOUT = 2000 // on a member's side, before the link says anything: an honest peer proves itself at once
 const APPROVAL_TIMEOUT = 60000 // for someone in the room to click Allow; unanswered requests make way after this
 const FIND_HOST_TIMEOUT = 60000 // for a guest to reach anyone in the room
 const SHUTDOWN_TIMEOUT = 3000 // leave the swarm cleanly if we can, but never hang the app
@@ -350,6 +351,10 @@ function onConnection (conn, info) {
     // Refused rather than queued: hyperswarm retries, and an honest peer proves itself in its first line anyway.
     if (unproven.size >= MAX_UNPROVEN || [...unproven].filter((c) => addressOf(c) === addressOf(conn)).length >= MAX_UNPROVEN_PER_HOST) return conn.destroy()
     unproven.add(conn)
+    // A stranger who only saw the topic holds a slot until this runs out: short, so a few addresses can't keep them
+    // all (audit SEC-3). A valid first line moves the link on, and replaces this timer with its own.
+    clearTimeout(timer)
+    timer = setTimeout(() => { if (state === 'new') conn.destroy() }, FIRST_LINE_TIMEOUT)
     send(conn, hello(conn))
   } else if (guest) {
     send(conn, { invite: 1, knock: hex(proof(conn.handshakeHash, conn.isInitiator, invite.key(guest.code), KNOCK_NS)), name: myName })

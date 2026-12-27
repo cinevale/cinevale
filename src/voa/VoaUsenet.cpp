@@ -1,4 +1,5 @@
 #include "Indexers.h"
+#include "ReplyCap.h"
 #include "AppHome.h"
 #include "LibraryDb.h"
 #include "VoaUsenet.h"
@@ -81,6 +82,8 @@ void Indexers::testUsenet()
     });
 }
 
+constexpr qint64 MaxUsenetAnswer = 16 * 1024 * 1024; // what checkUsenet reads at most
+
 QNetworkReply *Indexers::usenetCall(const QList<std::pair<QString, QString>> &sab, const QString &method, const QJsonArray &params,
                                     const QByteArray &nzb, const QString &name)
 {
@@ -95,7 +98,7 @@ QNetworkReply *Indexers::usenetCall(const QList<std::pair<QString, QString>> &sa
         QNetworkRequest request(url);
         request.setTransferTimeout(30000);
         if (nzb.isEmpty())
-            return m_net.get(request);
+            return capped(m_net.get(request), MaxUsenetAnswer);
         auto *form = new QHttpMultiPart(QHttpMultiPart::FormDataType);
         QHttpPart part;
         QString file = name;
@@ -104,7 +107,7 @@ QNetworkReply *Indexers::usenetCall(const QList<std::pair<QString, QString>> &sa
         part.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/x-nzb"));
         part.setBody(nzb);
         form->append(part);
-        QNetworkReply *reply = m_net.post(request, form);
+        QNetworkReply *reply = capped(m_net.post(request, form), MaxUsenetAnswer);
         form->setParent(reply);
         return reply;
     }
@@ -112,7 +115,8 @@ QNetworkReply *Indexers::usenetCall(const QList<std::pair<QString, QString>> &sa
     request.setTransferTimeout(30000);
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     request.setRawHeader("Authorization", "Basic " + (m_usenet.user + QLatin1Char(':') + m_usenet.secret).toUtf8().toBase64());
-    return m_net.post(request, QJsonDocument(QJsonObject{{"method", method}, {"params", params}}).toJson(QJsonDocument::Compact));
+    return capped(m_net.post(request, QJsonDocument(QJsonObject{{"method", method}, {"params", params}}).toJson(QJsonDocument::Compact)),
+                  MaxUsenetAnswer);
 }
 
 void Indexers::sendNzb(const QString &title, const QByteArray &nzb, const QVariantMap &grab)

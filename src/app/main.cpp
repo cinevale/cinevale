@@ -17,6 +17,7 @@
 #include <QLocalSocket>
 #endif
 #include <QDirIterator>
+#include <QFile>
 #include <QThreadPool>
 #include <QFontDatabase>
 #include <QGuiApplication>
@@ -85,7 +86,13 @@ int main(int argc, char *argv[])
 #if defined(OPENRAVE_DOWNLOADS) || defined(OPENRAVE_TRAY)
     // Closing the window leaves downloads and VOA running, so starting OpenRave again shows that copy's window
     // instead of running a second one on the same torrents and library. One per data folder.
-    const QString onlyCopy = QStringLiteral("openrave-") + QString::fromLatin1(QCryptographicHash::hash(AppHome::path().toUtf8(), QCryptographicHash::Sha256).toHex().left(16));
+    QString onlyCopy = QStringLiteral("openrave-") + QString::fromLatin1(QCryptographicHash::hash(AppHome::path().toUtf8(), QCryptographicHash::Sha256).toHex().left(16));
+#ifdef Q_OS_UNIX
+    // In the owner-only home, not the shared temp folder, where another user could take the name first and keep
+    // OpenRave from starting (audit SEC-9). A socket's path has a length limit: a home too deep for it keeps the name.
+    if (const QString inHome = AppHome::path() + QStringLiteral("/instance.sock"); QFile::encodeName(inHome).size() < 100)
+        onlyCopy = inHome;
+#endif
     {
         QLocalSocket running;
         running.connectToServer(onlyCopy);

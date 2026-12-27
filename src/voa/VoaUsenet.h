@@ -1,5 +1,7 @@
 #pragma once
 
+#include "VoaImport.h"
+
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -14,13 +16,7 @@ namespace VoaUsenet {
 
 constexpr int MaxNzb = 20 * 1024 * 1024; // an .nzb from Prowlarr: a season's is a few MB
 
-// Is the client on this computer (self: its host name)? VOA imports what it saves, and has no remote path mappings.
-inline bool isLocal(const QUrl &url, const QString &self)
-{
-    const QString host = url.host().toLower(), me = self.toLower();
-    const bool loopback = host == QLatin1String("localhost") || host.startsWith(QLatin1String("127.")) || host == QLatin1String("::1");
-    return loopback || (!me.isEmpty() && (host == me || host == me + QStringLiteral(".local")));
-}
+using VoaImport::isLocal; // VOA imports only from clients on this computer (VoaImport.h)
 
 struct Job
 {

@@ -1,4 +1,5 @@
 #include "CastDevices.h"
+#include "ReplyCap.h"
 #include "DlnaData.h"
 #include "Features.h"
 #include "MdnsData.h"
@@ -14,6 +15,7 @@ namespace {
 const QString Service = QStringLiteral("_googlecast._tcp.local");
 constexpr int AskEveryMs = 3000;
 constexpr qint64 ForgetAfterMs = 12000; // four questions unanswered
+constexpr qsizetype MaxDevices = 64; // TVs and speakers on one network: more is someone answering for many
 
 // A name from the network, for a list: no control or direction characters, not too long.
 QString clean(const QString &text)
@@ -117,6 +119,11 @@ void CastDevices::read()
         const QString id = clean(text.value(QStringLiteral("id"), instance)).left(64);
         if (id.isEmpty())
             continue;
+        // A TV keeps the address it was first heard from until it goes quiet; the list has an end (MdnsData).
+        if (const auto known = m_devices.constFind(id);
+            !MdnsData::takesAnswer(known != m_devices.cend() ? known->host : QHostAddress(), known != m_devices.cend() ? known->seen : 0,
+                                   from, m_clock.elapsed(), ForgetAfterMs, m_devices.size(), MaxDevices))
+            continue;
         Device &dev = m_devices[id];
         const Device before = dev;
         dev.id = id;
@@ -159,11 +166,7 @@ void CastDevices::describe(const QUrl &location, const QHostAddress &from)
     QNetworkRequest request(location);
     request.setTransferTimeout(4000);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy); // no going elsewhere
-    QNetworkReply *reply = m_net.get(request);
-    connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 got) {
-        if (got > DlnaData::MaxDescription)
-            reply->abort();
-    });
+    QNetworkReply *reply = capped(m_net.get(request), DlnaData::MaxDescription);
     connect(reply, &QNetworkReply::finished, this, [this, reply, location, from] {
         reply->deleteLater();
         m_describing.remove(location.toString());
@@ -183,6 +186,10 @@ void CastDevices::describe(const QUrl &location, const QHostAddress &from)
         dev.renderingControl = d->renderingControl;
         dev.connectionManager = d->connectionManager;
         dev.location = location;
+        if (const auto known = m_devices.constFind(dev.id); // as for Cast (readMdns)
+            !MdnsData::takesAnswer(known != m_devices.cend() ? known->host : QHostAddress(), known != m_devices.cend() ? known->seen : 0,
+                                   from, m_clock.elapsed(), ForgetAfterMs, m_devices.size(), MaxDevices))
+            return;
         m_devices.insert(dev.id, dev);
         emit changed();
     });

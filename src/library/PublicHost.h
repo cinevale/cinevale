@@ -46,7 +46,8 @@ inline void check(const QUrl &url, QObject *context, std::function<void(bool)> d
     });
 }
 
-// For such a request: a redirect is followed only to another public name (checked by name: see the shortcut above).
+// For such a request: a redirect is followed only to another public host, its name resolved and checked like the first
+// request's: a public-looking name can point at a local address, like 192.168.1.1.nip.io (audit SEC-2).
 inline void guardRedirects(QNetworkRequest &request)
 {
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::UserVerifiedRedirectPolicy);
@@ -54,10 +55,14 @@ inline void guardRedirects(QNetworkRequest &request)
 inline void guardRedirects(QNetworkReply *reply)
 {
     QObject::connect(reply, &QNetworkReply::redirected, reply, [reply](const QUrl &to) {
-        if ((to.scheme() == QLatin1String("https") || to.scheme() == QLatin1String("http")) && name(to.host()))
-            emit reply->redirectAllowed();
-        else
-            reply->abort();
+        if (to.scheme() != QLatin1String("https") && to.scheme() != QLatin1String("http"))
+            return reply->abort();
+        check(to, reply, [reply](bool ok) { // the reply waits for the answer (UserVerifiedRedirectPolicy)
+            if (ok)
+                emit reply->redirectAllowed();
+            else
+                reply->abort();
+        });
     });
 }
 

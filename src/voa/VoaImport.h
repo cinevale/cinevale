@@ -9,6 +9,7 @@
 #include <QFileInfo>
 #include <QList>
 #include <QString>
+#include <QUrl>
 #include <atomic>
 
 // Where a finished download's files go, and which (build feature "voa", idea.md §7e stage 3): named as Radarr and
@@ -34,6 +35,14 @@ inline bool copyStoppable(const QString &from, const QString &to, const std::ato
         return false;
     }
     return true;
+}
+
+// Is the client on this computer (self: its host name)? VOA imports what it saves, and has no remote path mappings.
+inline bool isLocal(const QUrl &url, const QString &self)
+{
+    const QString host = url.host().toLower(), me = self.toLower();
+    const bool loopback = host == QLatin1String("localhost") || host.startsWith(QLatin1String("127.")) || host == QLatin1String("::1");
+    return loopback || (!me.isEmpty() && (host == me || host == me + QStringLiteral(".local")));
 }
 
 // One spelling per file: MediaLinks and VOA's records may each have reached it another way (macOS's /var is /private/var).

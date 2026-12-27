@@ -27,6 +27,31 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    { // only the TV it's shared with, and only if it asks in time (audit SEC-7)
+        MediaServer guarded;
+        const QUrl other(guarded.share(film.fileName(), QStringLiteral("video/mp4"), QHostAddress(QStringLiteral("10.9.9.9")),
+                                       QHostAddress::LocalHost));
+        QTcpSocket stranger;
+        stranger.connectToHost(QHostAddress::LocalHost, quint16(other.port()));
+        spinUntil([&] { return stranger.state() == QAbstractSocket::ConnectedState; }, 3000);
+        if (!spinUntil([&] { return stranger.state() == QAbstractSocket::UnconnectedState; }, 3000)) {
+            std::printf("FAIL an address nothing is shared with kept its link\n");
+            return 1;
+        }
+        const QUrl mine(guarded.share(film.fileName(), QStringLiteral("video/mp4"), QHostAddress::LocalHost, QHostAddress::LocalHost));
+        QTcpSocket silent; // the right address, but it never asks for anything
+        silent.connectToHost(QHostAddress::LocalHost, quint16(mine.port()));
+        if (!spinUntil([&] { return silent.state() == QAbstractSocket::ConnectedState; }, 3000)
+            || spinUntil([&] { return silent.state() == QAbstractSocket::UnconnectedState; }, 5000)) {
+            std::printf("FAIL the TV's own link was refused or closed too soon\n");
+            return 1;
+        }
+        if (!spinUntil([&] { return silent.state() == QAbstractSocket::UnconnectedState; }, 9000)) {
+            std::printf("FAIL a link that never asked stayed open\n");
+            return 1;
+        }
+    }
+
     auto *server = new MediaServer;
     const QUrl link(server->share(film.fileName(), QStringLiteral("video/mp4"), QHostAddress::LocalHost, QHostAddress::LocalHost));
     if (!link.isValid() || link.port() <= 0) {
