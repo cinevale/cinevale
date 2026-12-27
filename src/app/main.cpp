@@ -11,7 +11,7 @@
 #include "Indexers.h"
 #endif
 
-#ifdef OPENRAVE_DOWNLOADS
+#if defined(OPENRAVE_DOWNLOADS) || defined(OPENRAVE_TRAY)
 #include <QCryptographicHash>
 #include <QLocalServer>
 #include <QLocalSocket>
@@ -20,6 +20,10 @@
 #include <QThreadPool>
 #include <QFontDatabase>
 #include <QGuiApplication>
+#ifdef OPENRAVE_TRAY
+#include <QApplication>
+#include <QSettings>
+#endif
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
@@ -29,15 +33,21 @@
 #include <windows.h>
 #endif
 
-#ifdef OPENRAVE_DOWNLOADS
-// Tells Main.qml a close is a real quit (Ctrl+Q, the Dock's Quit, logging out), not the window's button, which only hides it.
+#if defined(OPENRAVE_DOWNLOADS) || defined(OPENRAVE_TRAY)
+// A real quit (Ctrl+Q, the tray's or the Dock's Quit, logging out), not the window's button, which only hides it:
+// Main.qml may ask first (a TV playing from us), even with the window hidden, which gets no close event then.
 struct QuitWatch : QObject {
     QObject *root = nullptr;
     bool eventFilter(QObject *watched, QEvent *event) override
     {
-        if (watched == qApp && event->type() == QEvent::Quit && root)
-            root->setProperty("quitting", true);
-        return false;
+        if (watched != qApp || event->type() != QEvent::Quit || !root)
+            return false;
+        QVariant go = true;
+        QMetaObject::invokeMethod(root, "confirmQuit", Q_RETURN_ARG(QVariant, go));
+        if (go.toBool())
+            return false;
+        event->ignore(); // the quit is called off
+        return true;
     }
 };
 #endif
@@ -52,7 +62,11 @@ int main(int argc, char *argv[])
     format.setProfile(QSurfaceFormat::CoreProfile);
     QSurfaceFormat::setDefaultFormat(format);
 #endif
+#ifdef OPENRAVE_TRAY
+    QApplication app(argc, argv); // the tray's menu on Linux is a Qt Widgets one
+#else
     QGuiApplication app(argc, argv);
+#endif
     std::setlocale(LC_NUMERIC, "C"); // libmpv refuses to start otherwise (it parses numbers itself)
     app.setApplicationName("OpenRave");
     app.setWindowIcon(QIcon(QStringLiteral(":/src/assets/app-icon/app-icon.svg"))); // title bars and taskbars; macOS uses the bundle's .icns
@@ -68,7 +82,7 @@ int main(int argc, char *argv[])
         qWarning("could not create %s; settings won't be saved", qPrintable(AppHome::path()));
     QThreadPool::globalInstance()->start([home = AppHome::path()] { CacheTrim::run(home); }); // old cache files go
 
-#ifdef OPENRAVE_DOWNLOADS
+#if defined(OPENRAVE_DOWNLOADS) || defined(OPENRAVE_TRAY)
     // Closing the window leaves downloads and VOA running, so starting OpenRave again shows that copy's window
     // instead of running a second one on the same torrents and library. One per data folder.
     const QString onlyCopy = QStringLiteral("openrave-") + QString::fromLatin1(QCryptographicHash::hash(AppHome::path().toUtf8(), QCryptographicHash::Sha256).toHex().left(16));
@@ -91,7 +105,14 @@ int main(int argc, char *argv[])
 #ifdef OPENRAVE_LIBRARY
     engine.addImageProvider(QStringLiteral("art"), new ArtworkProvider); // TMDB artwork and IPTV logos, cached on disk; the engine owns it
 #endif
-    engine.setInitialProperties({{QStringLiteral("configFile"), QUrl::fromLocalFile(AppHome::configFile())}});
+    QVariantMap initial{{QStringLiteral("configFile"), QUrl::fromLocalFile(AppHome::configFile())}};
+#ifdef OPENRAVE_TRAY
+    // Started at login (Autostart.h) with Settings → Tray's "stay in the tray": no window until it's asked for.
+    if (app.arguments().contains(QStringLiteral("--login"))
+        && QSettings(AppHome::configFile(), QSettings::IniFormat).value(QStringLiteral("trayStartHidden")).toBool())
+        initial.insert(QStringLiteral("visibility"), int(QWindow::Hidden)); // Main.qml starts maximized otherwise
+#endif
+    engine.setInitialProperties(initial);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
                      &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.loadFromModule("OpenRave", "Main");
@@ -113,7 +134,7 @@ int main(int argc, char *argv[])
         });
     }
 
-#ifdef OPENRAVE_DOWNLOADS
+#if defined(OPENRAVE_DOWNLOADS) || defined(OPENRAVE_TRAY)
     if (QObject *root = engine.rootObjects().value(0)) {
         quitWatch.root = root;
         QObject::connect(&showServer, &QLocalServer::newConnection, root, [&showServer, root] {

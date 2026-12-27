@@ -17,13 +17,13 @@ import sys
 import tempfile
 import time
 
-FEATURES = ["rooms", "web-video", "cast", "library", "movies", "iptv", "available", "requests", "downloads", "voa", "usenet", "extensions", "hooks"]
+FEATURES = ["rooms", "web-video", "cast", "library", "movies", "iptv", "available", "requests", "downloads", "voa", "usenet", "tray", "extensions", "hooks"]
 # Feature sets to build, hooks always on (it's how this drives them): none, the shapes people pick, and no library.
 SETS = {
     "player": [],
     "rooms-iptv": ["rooms", "library", "iptv"],
     "movies-available": ["library", "movies", "available", "downloads", "voa"],
-    "no-library": ["web-video", "cast", "extensions"],
+    "no-library": ["web-video", "cast", "extensions", "tray"],
 }
 # Types that belong to one part: in a build with it, and in no other.
 OWNER = {
@@ -36,6 +36,7 @@ OWNER = {
     "Extensions": "extensions", "ExtensionLoader": "extensions",
     "Downloads": "downloads", "DownloadsPage": "downloads", "DownloadsSettings": "downloads",
     "Indexers": "voa", "VoaPage": "voa", "VoaSettings": "voa", "ReleaseList": "voa", "VoaProfilesEditor": "voa", "VoaUsenetSettings": "usenet",
+    "Tray": "tray", "TraySettings": "tray", "Autostart": "tray",
 }
 QML_TROUBLE = ("qrc:", "ReferenceError", "TypeError", "is not a type", "is not defined", "Cannot assign", "Cannot read")
 

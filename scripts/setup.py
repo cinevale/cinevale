@@ -31,7 +31,7 @@ PACKAGES = {
     "apt": {"compiler": ["build-essential", "patchelf"], "cmake": ["cmake"], "ninja": ["ninja-build"],
             "qt": ["qt6-base-dev", "qt6-declarative-dev", "qt6-svg-dev", "qt6-svg-plugins", "qml6-module-qtquick", "qml6-module-qtquick-controls",
                    "qml6-module-qtquick-layouts", "qml6-module-qtquick-dialogs", "qml6-module-qtquick-window",
-                   "qml6-module-qtcore", "qml6-module-qtqml-workerscript", "libqt6sql6-sqlite"],
+                   "qml6-module-qtcore", "qml6-module-qtqml-workerscript", "qml6-module-qt-labs-platform", "libqt6sql6-sqlite"],
             "mpv": ["libmpv-dev", "libavformat-dev", "libswresample-dev", "libswscale-dev"], "node": ["nodejs", "npm"],
             "torrent": ["libtorrent-rasterbar-dev"]},
     "dnf": {"compiler": ["gcc-c++", "patchelf"], "cmake": ["cmake"], "ninja": ["ninja-build"],

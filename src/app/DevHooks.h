@@ -142,7 +142,7 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
         {QStringLiteral("links"), BuildFeatures::Available}, {QStringLiteral("cast"), BuildFeatures::Cast},
         {QStringLiteral("torrent"), BuildFeatures::Downloads}, {QStringLiteral("torrents"), BuildFeatures::Downloads},
         {QStringLiteral("voa"), BuildFeatures::Voa}, {QStringLiteral("releases"), BuildFeatures::Voa}, {QStringLiteral("indexers"), BuildFeatures::Voa},
-        {QStringLiteral("imports"), BuildFeatures::Voa}};
+        {QStringLiteral("imports"), BuildFeatures::Voa}, {QStringLiteral("tray"), BuildFeatures::Tray}};
     if (!inBuild.value(name, true))
         return reply(false, QStringLiteral("%1: not in this build").arg(name));
 
@@ -150,7 +150,7 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
     static const QStringList readOnly{QStringLiteral("state"), QStringLiteral("tracks"), QStringLiteral("favorites"), QStringLiteral("links"),
                                       QStringLiteral("channels"), QStringLiteral("peers"), QStringLiteral("shot"), QStringLiteral("live"), QStringLiteral("torrents"), QStringLiteral("releases"), QStringLiteral("indexers"), QStringLiteral("imports"),
                                       QStringLiteral("quit")};
-    if (root->property("showSettings").toBool() && !readOnly.contains(name))
+    if (root->property("showSettings").toBool() && !readOnly.contains(name) && !(name == QLatin1String("tray") && arg.isEmpty()))
         return reply(false, QStringLiteral("%1: Settings are open, and they're only for the user; close them first").arg(name));
 
     if (name == QLatin1String("state")) { // where things stand, as one JSON line
@@ -302,6 +302,17 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
         reply(window != nullptr, QStringLiteral("close"));
         if (window)
             QTimer::singleShot(0, window, &QWindow::close);
+    } else if (name == QLatin1String("tray")) { // the tray's menu as it is now ("(...)" for a status line), or press an item by its text
+        QObject *tray = root->findChild<QObject *>(QStringLiteral("tray"));
+        QVariant out;
+        if (!tray)
+            return reply(false, QStringLiteral("tray: not loaded"));
+        if (arg.isEmpty()) {
+            QMetaObject::invokeMethod(tray, "entries", Q_RETURN_ARG(QVariant, out));
+            return reply(true, QString::fromUtf8(QJsonDocument(QJsonArray::fromStringList(out.toStringList())).toJson(QJsonDocument::Compact)));
+        }
+        QMetaObject::invokeMethod(tray, "trigger", Q_RETURN_ARG(QVariant, out), QVariant(arg));
+        reply(out.toBool(), out.toBool() ? QStringLiteral("tray %1").arg(arg) : QStringLiteral("tray: no item \"%1\" (tray lists them)").arg(arg));
     } else if (name == QLatin1String("play") && sync) { // playback, through the room's controller as the buttons go
         sync->play();
         reply(true, QStringLiteral("play"));
@@ -614,7 +625,7 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
                                     "Input: key=, click=, drag=, type=. Playing: open=, file=, channel=, stream=, play, pause, toggle, "
                                     "seek=, skip=, rate=, volume=, mute, audio=, sub=, subfile=, quality=, aspect=, crop=, fill=, golive, "
                                     "stop, fullscreen, size=WxH, player. Library: section=, search=, category=, title=, trailer, favorite[=kind/id], "
-                                    "back, country=, showall=. Rooms: room=... Also close (as the window's button), quit").arg(name));
+                                    "back, country=, showall=. Rooms: room=... Also tray[=<item>], close (as the window's button), quit").arg(name));
     }
 }
 

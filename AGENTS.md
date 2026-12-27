@@ -3,7 +3,7 @@
 Rules for anyone, person or agent, changing this repository. OpenRave is a Qt 6 / QML video player built on libmpv,
 with optional parts chosen at build time: P2P rooms (a Bare package in `p2p/`), web videos (`resolver/`), a TMDB
 library with IPTV, Available and favourites, casting to TVs, a torrent client (Downloads), VOA (finding and filing
-movies and series through the user's own Prowlarr, with Usenet as its own feature), extensions, and hooks. `docs/development.md` has the project layout; `docs/build.md` has the
+movies and series through the user's own Prowlarr, with Usenet as its own feature), a tray icon, extensions, and hooks. `docs/development.md` has the project layout; `docs/build.md` has the
 build; `idea.md` has the design notes.
 
 ## Workflow

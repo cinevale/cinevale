@@ -52,11 +52,12 @@ NOTARY_PROFILE ?=
 #   downloads  the library's download client: torrents, built in or through qBittorrent (need library)
 #   voa        find movies and series on your own indexers (Prowlarr) and download them (need movies, downloads, available)
 #   usenet     VOA's Usenet releases, sent to your own SABnzbd or NZBGet on this computer (needs voa)
+#   tray       A tray (menu bar) icon: OpenRave runs on with the window closed, with status, shortcuts and Quit
 #   extensions mpv scripts and video sources from ~/.openrave/extensions, each turned on in Settings (ships Bare)
 # rooms (p2p/) and web-video (resolver/) run on the Bare runtime; with neither, the app has no Bare inside.
 # make build asks with a checkbox menu (scripts/choose_features.py) when FEATURES isn't given and it runs in a
 # terminal; otherwise it builds with none. make test defaults to all of them.
-KNOWN_FEATURES := rooms web-video cast library movies iptv available requests downloads voa usenet extensions hooks
+KNOWN_FEATURES := rooms web-video cast library movies iptv available requests downloads voa usenet tray extensions hooks
 $(if $(filter-out $(KNOWN_FEATURES),$(FEATURES)),$(error unknown FEATURES: $(filter-out $(KNOWN_FEATURES),$(FEATURES)) (known: $(KNOWN_FEATURES))))
 # -DOPENRAVE_<NAME>=ON|OFF for every known feature, ON for those in $(1); web-video -> OPENRAVE_WEB_VIDEO
 feature_flags = $(foreach f,$(KNOWN_FEATURES),-DOPENRAVE_$(shell echo $(f) | tr a-z- A-Z_)=$(if $(filter $(f),$(1)),ON,OFF))

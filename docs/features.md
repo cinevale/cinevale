@@ -131,7 +131,7 @@ you choose when you build it, and a part you leave out isn't in the app at all.
   downloads, seeding and VOA carry on, and the video stops (and you leave a room; a TV you're casting to plays on).
   Opening OpenRave again (its Dock icon on macOS, or starting it again) brings the window back: a second start only
   shows the copy that's running, one per data folder. **Quit** with Ctrl+Q (Cmd+Q), the Dock's Quit, or **Quit
-  OpenRave** in Settings → Downloads. There's no tray icon.
+  OpenRave** in Settings → Downloads. Builds with `tray` add an icon for all of this (below).
 - OpenRave comes with no torrents, search or indexers; you bring the links. What you download, and sharing it while
   seeding, is up to you and the law where you live. Torrenting shows your IP address to the other peers.
 
@@ -205,6 +205,30 @@ Off unless asked for: without it VOA searches only torrent indexers, and none of
   releases too once a client is set up.
 - The client must run on this computer (Settings and `config.ini` take only a local address), because VOA imports the
   files it saves; there are no remote path mappings. Its key is kept in `config.ini` and never shown, even in errors.
+
+## Tray (`tray`, experimental)
+
+An icon in the tray (the menu bar on macOS), like a desktop app's, so OpenRave can run with its window closed and be
+looked after from there.
+
+- **Closing the window** hides it to the tray, in any build with `tray`: downloads, VOA and a TV playing from
+  OpenRave go on. A video stops, unless you're in a room: then you stay in the room and in step with it, sound and all,
+  or muted while the window is closed (Settings → Tray); the sound comes back with the window. The first time, a
+  notification says OpenRave is still running.
+- **The menu:** Open or Hide OpenRave; a line for each part running in the background, with its action: the downloads
+  ("2 downloading · 3.1 MB/s · 1 seeding") with **Pause all downloads** or **Resume all downloads**, Usenet jobs
+  downloading, VOA's last check or what it's importing, the TV that's playing with **Stop playing on the TV**, the
+  room with **Leave the room**. Then shortcuts that open the window on **Downloads**, **Requests**, **VOA** and
+  **Settings**, and **Quit OpenRave**, which ends the app. Each shows only in builds with its part. No playback
+  controls. On Windows and Linux a click on the icon also opens the window.
+- **Notifications** when a download finishes or VOA adds a title to the library (Settings → Tray can turn them off).
+- **Start at login** (Settings → Tray), and, when it starts that way, stay in the tray without opening the window.
+  This writes the one file OpenRave keeps outside its home, where the system looks for login items: a LaunchAgent
+  (`~/Library/LaunchAgents/org.openchief.openrave.plist`) on macOS, `~/.config/autostart/openrave.desktop` on Linux,
+  the `Run` key on Windows. Turning it off removes it.
+- Starting OpenRave again, or its Dock icon, opens the running copy's window, as without the tray; Ctrl+Q (Cmd+Q)
+  quits too. GNOME shows tray icons only with the AppIndicator extension; a Flatpak build can't start at login this
+  way.
 
 ## Rooms (`rooms`)
 
@@ -317,7 +341,8 @@ the debug log on, `client.log` too), `voa-profiles.json` for VOA's quality profi
 deleting it makes you a new person to every room; only with rooms), `metadata/` for TMDB artwork, `video/` for recent
 web-video lookups and their session (only once web videos are on), `iptv/` for the channel list and recent stream
 checks (only with `iptv`), `extensions/` for your extensions and
-`extension-data/` for what they keep. Rooms and chat are kept in memory only.
+`extension-data/` for what they keep. Rooms and chat are kept in memory only. The one exception is the tray's Start at
+login, which puts a login item where the system looks for one (see Tray).
 
 ## Security notes
 

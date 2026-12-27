@@ -42,7 +42,7 @@ class Indexers : public QObject
     // Where imports go (config.ini [voa] moviesFolder, seriesFolder); "" until set, and nothing's imported then.
     Q_PROPERTY(QString moviesFolder READ moviesFolder NOTIFY setupChanged)
     Q_PROPERTY(QString seriesFolder READ seriesFolder NOTIFY setupChanged)
-    // What was grabbed and how its import went, newest first: [{ release, title, kind, season, episode, state:
+    // What was grabbed and how its import went, newest first: [{ release, title, kind, season, episode, protocol, state:
     // "downloading" | "importing" | "imported" | "failed", message, files: [paths in the library] }]
     Q_PROPERTY(QVariantList imports READ imports NOTIFY importsChanged)
     // Quality profiles and custom formats (VoaProfiles.h; <home>/voa-profiles.json), as maps for Settings:

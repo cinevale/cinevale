@@ -29,6 +29,7 @@ aspect ratio and crop, full screen, keyboard shortcuts, and recording what you w
 | **rooms** | Watch together with friends, in step, peer to peer: no accounts, no servers. Invite with a code; chat included. |
 | **cast** | *Experimental.* Play on a TV on your home network: Cast devices and DLNA smart TVs. |
 | **web-video** | Play links from the video site, and trailers on title pages. Off until you turn it on. |
+| **tray** | *Experimental.* A tray (menu bar) icon, like a desktop app's: close the window and OpenRave runs on, with downloads, VOA, a TV or a room showing there; shortcuts to Downloads, Requests, VOA and Settings; Quit; start at login. |
 | **extensions** | Add-ons you write or install: player scripts, new video sources, extra buttons and pages. |
 | **hooks** | *Experimental, for developers.* Lets tests and AI agents drive the running app: open things, press keys, take screenshots. Not for everyday use. |
 

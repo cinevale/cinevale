@@ -83,6 +83,7 @@ through `BuildFeatures` in C++ or the `Features` singleton in QML, loading its Q
 | `downloads` | `-DOPENRAVE_DOWNLOADS=ON` | **Experimental.** The library's download client: torrents, built in or through your qBittorrent (needs `library`). Needs libtorrent-rasterbar 2.0 or newer (Homebrew `libtorrent-rasterbar`, Debian/Ubuntu `libtorrent-rasterbar-dev`, Fedora `rb_libtorrent-devel`, Arch `libtorrent-rasterbar`) |
 | `voa` | `-DOPENRAVE_VOA=ON` | **Experimental.** VOA: search your own Prowlarr's indexers for movies and series, download them and import them into your library (needs `movies`, `downloads` and `available`; no extra libraries) |
 | `usenet` | `-DOPENRAVE_USENET=ON` | **Experimental.** VOA's Usenet half: your Prowlarr's Usenet indexers, and NZB releases sent to your own SABnzbd or NZBGet on this computer (needs `voa`; no extra libraries). Without it VOA uses torrents only |
+| `tray` | `-DOPENRAVE_TRAY=ON` | **Experimental.** A tray (menu bar) icon: closing the window keeps OpenRave running, with what runs in the background, shortcuts and Quit there; start at login. Links Qt Widgets (in Qt's base package) and uses the `Qt.labs.platform` QML module (Debian/Ubuntu `qml6-module-qt-labs-platform`). GNOME shows tray icons only with the AppIndicator extension |
 | `extensions` | `-DOPENRAVE_EXTENSIONS=ON` | Extensions from `~/.openrave/extensions`, each turned on in Settings: mpv scripts, video sources, UI ([README](../README.md#extensions)) |
 | `hooks` | `-DOPENRAVE_HOOKS=ON` | **Experimental**, things can break. Testing and automation: tests and agents control the running app over a local socket ([below](#controlling-the-app-hooks)). Never in a build for everyday use. `make test` always has it |
 
@@ -142,6 +143,7 @@ python3 tests/cast_room.py build/test/openrave.app/Contents/MacOS/openrave   # c
 python3 tests/voa_auto_local.py build/test/openrave.app/Contents/MacOS/openrave   # VOA's automation: grab on add, RSS upgrades, the cutoff, dead downloads (make test runs it)
 python3 tests/voa_usenet_local.py build/test/openrave.app/Contents/MacOS/openrave # VOA's Usenet (usenet): a pretend SABnzbd and NZBGet (make test runs it)
 python3 tests/voa_local.py build/test/openrave.app/Contents/MacOS/openrave   # VOA search, grab and import, with a pretend Prowlarr (make test runs it)
+python3 tests/tray_local.py build/test/openrave.app/Contents/MacOS/openrave   # the tray: its menu, closing to it, a start at login, a room kept (make test runs it)
 python3 tests/downloads_local.py build/test/openrave.app/Contents/MacOS/openrave   # the torrent client, seeded on this computer only (make test runs it; needs libtorrent's Python bindings)
 ```
 
@@ -182,7 +184,7 @@ Commands (`name` or `name=value`), everything the app does except Settings:
 | VOA | `indexers` (Prowlarr's indexers as VOA sees them, and VOA's list of titles), `imports` (what was grabbed and how its import went), `voa=scan:movie\|tv` (the library folder, as the page's scan reads it), `voa=add:<kind>\|<tmdb>\|<title>\|<year>`, `voa=monitor:<kind>\|<tmdb>\|on\|off`, `voa=missing:<kind>\|<tmdb>` (search for what it wants now), `voa=anime:<tmdb>[\|on\|off]` (read or set a series' type), `voa=names:<kind>\|<tmdb>\|<name>;<name>` (other names), `voa=rss` (the 15-minute check, now); with `usenet`, `indexers` also shows `usenet` (the client) and `usenetProblem`, `releases` (the last search: pending, failures, results best first), `voa=movie:<tmdb>\|<imdb>\|<title>\|<year>[\|<alias>;…]`, `voa=episode:<tmdb>\|<tvdb>\|<title>\|<season>\|<episode or -1>[\|<alias>;…]`, `voa=grab:<key>`; click `voaTab:movie\|tv`, `voaAddField`, `voaFound:<tmdb id>`, `voaTitle:<tmdb id>`, `voaRemove:<tmdb id>`, `voaSearchMovie`, `voaSeason:<n>`, `voaSearchSeason`, `voaSearchEpisode:<n>`, `grab:<key>`, `showAllReleases`. Prowlarr's and the Usenet client's addresses and keys are Settings', so not hooks' |
 | Cast | `cast` (the TVs found), `cast=to:<id>`, `cast=file:<path>` (with `\|start=<s>`, `\|audio=<stream>`, `\|subs=<file>` or `\|subs=#<stream>`), `cast=play`, `cast=pause`, `cast=seek:<s>`, `cast=volume:<0-100>`, `cast=stop`, `cast=state`; `click=castButton`, `castTo:<TV name>`, `castHere`, `castStop` |
 | Rooms | `room=create[:host\|all\|free]`, `room=join:<code>`, `room=leave`, `room=chat:<text>`, `room=approve:<id>`, `room=deny:<id>`, `room=kick:<id>`, `room=host:<id>`, `room=end`, `room=newcode`, `room=close`, `room=sync`, `room=panel:on\|off` |
-| App | `close` (as the window's close button: it may ask first, e.g. while casting; with downloads it hides the window), `quit` (as Ctrl+Q) |
+| App | `close` (as the window's close button: it may ask first, e.g. while casting; with downloads or the tray it hides the window), `quit` (as Ctrl+Q); with `tray`, `tray` (its menu as a JSON list: `-` a separator, `(…)` a status line) and `tray=<item>` (press one by its text, e.g. `tray=Downloads`, `tray=Quit OpenRave`) |
 
 Settings stay the user's. While they're open, every command except the reading ones is refused, and **Allow hooks**
 there (on by default) closes the socket and removes `hooks.json` the moment it's turned off. The same commands work at
@@ -249,7 +251,7 @@ newer (`qmake6 --version` or your package manager); if not, use the Qt online in
 sudo apt install build-essential patchelf cmake ninja-build nodejs npm libmpv-dev libavformat-dev \
     libswresample-dev libswscale-dev libtorrent-rasterbar-dev qt6-base-dev qt6-declarative-dev qt6-svg-dev qt6-svg-plugins \
     qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
-    qml6-module-qtquick-dialogs qml6-module-qtquick-window qml6-module-qtcore qml6-module-qtqml-workerscript
+    qml6-module-qtquick-dialogs qml6-module-qtquick-window qml6-module-qtcore qml6-module-qtqml-workerscript qml6-module-qt-labs-platform
 ```
 
 **Fedora** (libmpv's and FFmpeg's headers come from [RPM Fusion](https://rpmfusion.org)):

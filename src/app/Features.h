@@ -62,6 +62,11 @@ constexpr bool Usenet = true;
 #else
 constexpr bool Usenet = false;
 #endif
+#ifdef OPENRAVE_TRAY
+constexpr bool Tray = true;
+#else
+constexpr bool Tray = false;
+#endif
 #ifdef OPENRAVE_EXTENSIONS
 constexpr bool Extensions = true;
 #else
@@ -91,6 +96,7 @@ class Features : public QObject
     Q_PROPERTY(bool downloads READ downloads CONSTANT) // the download client: torrents, built in (libtorrent) or the user's qBittorrent
     Q_PROPERTY(bool voa READ voa CONSTANT) // VOA: indexer search for movies and series, sent to the download client
     Q_PROPERTY(bool usenet READ usenet CONSTANT) // VOA's Usenet releases, sent to the user's SABnzbd or NZBGet
+    Q_PROPERTY(bool tray READ tray CONSTANT) // a tray (menu bar) icon: the app runs on with the window closed, controlled from there
     Q_PROPERTY(bool extensions READ extensions CONSTANT)
     Q_PROPERTY(bool hooks READ hooks CONSTANT) // Settings shows the "Allow hooks" switch
 
@@ -107,6 +113,7 @@ public:
     bool downloads() const { return BuildFeatures::Library && BuildFeatures::Downloads; }
     bool voa() const { return BuildFeatures::Library && BuildFeatures::Movies && BuildFeatures::Downloads && BuildFeatures::Available && BuildFeatures::Voa; }
     bool usenet() const { return voa() && BuildFeatures::Usenet; }
+    bool tray() const { return BuildFeatures::Tray; }
     bool extensions() const { return BuildFeatures::Extensions; }
     bool hooks() const { return BuildFeatures::Hooks; }
 };

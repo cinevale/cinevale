@@ -685,7 +685,7 @@ QVariantList Indexers::imports() const
     while (q.next()) {
         const QVariantMap g = QJsonDocument::fromJson(q.value(0).toByteArray()).object().toVariantMap();
         out.append(QVariantMap{{"release", g.value("release")}, {"title", g.value("title")}, {"kind", g.value("kind")},
-                               {"season", g.value("season")}, {"episode", g.value("episode")}, {"state", q.value(1)},
+                               {"season", g.value("season")}, {"episode", g.value("episode")}, {"protocol", g.value("protocol")}, {"state", q.value(1)},
                                {"message", q.value(2)}, {"files", q.value(3).toString().split(QLatin1Char('\n'), Qt::SkipEmptyParts)}});
     }
     return out;

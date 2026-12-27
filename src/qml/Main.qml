@@ -109,40 +109,69 @@ ApplicationWindow {
         if (Qt.platform.os === "android" && window.back()) { close.accepted = false; return }
         const quitting = window.quitting
         window.quitting = false
-        // With downloads, the window's button only hides it: downloads and VOA go on until the app is quit.
-        if (Features.downloads && !quitting) { close.accepted = false; window.toBackground(); return }
+        // With downloads or the tray, the window's button only hides it: what runs in the background goes on until
+        // the app is quit.
+        if (window.keepRunning && !quitting) { close.accepted = false; window.toBackground(); return }
         // A TV fetching from us stops when we quit: asked first (once; the dialog's Quit quits for real).
         if (Features.cast && CastSession.casting && !quitWhileCasting.confirmed) { close.accepted = false; window.showAgain(); quitWhileCasting.open() }
     }
-    Timer { id: quitAfterStop; interval: 600; onTriggered: Features.downloads ? Qt.quit() : window.close() }
+    Timer { id: quitAfterStop; interval: 600; onTriggered: window.keepRunning ? Qt.quit() : window.close() }
 
-    // Running with the window closed (builds with downloads): main.cpp sets quitting when the app is asked to quit, and
-    // calls showAgain when OpenRave is started again.
+    // Running with the window closed (builds with downloads or the tray): main.cpp asks confirmQuit when the app is
+    // asked to quit, and calls showAgain when OpenRave is started again.
+    readonly property bool keepRunning: Features.downloads || Features.tray
     property bool quitting: false
-    property int shownAs: Window.Windowed
+    property int shownAs: Window.Maximized // as Main starts
+    property bool mutedForRoom: false // muted by toBackground, so showAgain gives the sound back
+    signal backgrounded() // Tray.qml: the first time, it says the app is still running
     function toBackground() {
-        if (!(Features.cast && CastSession.casting)) { // a TV playing from us carries on
+        const inRoom = window.p2p?.state === "inRoom"
+        if (Features.tray && inRoom) { // the tray keeps us in the room and in step; maybe without sound
+            if (window.trayMuteRoom && !playerView.film.muted) { playerView.film.muted = true; mutedForRoom = true }
+        } else if (!(Features.cast && CastSession.casting)) { // a TV playing from us carries on
             if (window.trailer?.visible) window.trailer.close()
             playerView.film.stop()
-            if (window.p2p && window.p2p.state !== "idle") window.p2p.leave()
+            if (inRoom || window.p2p?.state === "joining") window.p2p.leave()
         }
+        if (!visible) return // already in the background: keep how it was shown
         shownAs = visibility
         hide()
+        backgrounded()
     }
     function showAgain() {
         if (!visible) visibility = shownAs
+        if (mutedForRoom) { playerView.film.muted = false; mutedForRoom = false }
         raise()
         requestActivate()
     }
+    function confirmQuit() { // main.cpp, as the app is asked to quit: false calls it off (the dialog asks first)
+        if (Features.cast && CastSession.casting && !quitWhileCasting.confirmed) { showAgain(); quitWhileCasting.open(); return false }
+        quitting = true
+        return true
+    }
+    function openSettings(tab) { // the tray's Settings…
+        showSettings = true
+        settingsPage.tab = tab
+    }
     Connections { // the Dock icon (macOS), or switching to the app, brings the window back
-        target: Features.downloads ? Qt.application : null
+        target: window.keepRunning ? Qt.application : null
         function onStateChanged() { if (Qt.application.state === Qt.ApplicationActive && !window.visible) window.showAgain() }
     }
     Shortcut { // Cmd+Q on macOS (its menu has it too)
         sequence: "Ctrl+Q"
         context: Qt.ApplicationShortcut
-        enabled: Features.downloads
+        enabled: window.keepRunning
         onActivated: Qt.quit()
+    }
+    Loader { // the tray icon (Tray.qml), in builds with it
+        id: trayLoader
+        active: Features.tray
+        Component.onCompleted: if (Features.tray) setSource("tray/Tray.qml", { app: window, notify: Qt.binding(() => window.trayNotify),
+                                                                                hintShown: window.trayHintShown })
+    }
+    Connections {
+        target: Features.tray ? trayLoader.item : null
+        function onHintSeen() { window.trayHintShown = true }
     }
     ThemedDialog {
         id: quitWhileCasting
@@ -209,6 +238,10 @@ ApplicationWindow {
             window.hooksAllowed = window.setting("hooks", true)
             window.liveCushion = window.setting("liveCushion", false)
             window.keepHeaderOpen = window.setting("keepHeaderOpen", false)
+            window.trayStartHidden = window.setting("trayStartHidden", false)
+            window.trayNotify = window.setting("trayNotify", true)
+            window.trayMuteRoom = window.setting("trayMuteRoom", false)
+            window.trayHintShown = window.setting("trayHintShown", false)
             window.pauseScreen = window.setting("pauseScreen", true)
             const delay = Number(settings.value("pauseScreenDelay", 7)) // the ini file holds it as text
             window.pauseScreenDelay = [5, 7, 10, 20].includes(delay) ? delay : 7
@@ -241,6 +274,15 @@ ApplicationWindow {
     onLiveCushionChanged: settings.setValue("liveCushion", liveCushion)
     property bool keepHeaderOpen: false // the header's drawer stays open after picking one of its icons (LibraryHeader)
     onKeepHeaderOpenChanged: settings.setValue("keepHeaderOpen", keepHeaderOpen)
+    // The tray (TraySettings.qml): read by main.cpp at start (trayStartHidden), by Tray.qml, and by toBackground below.
+    property bool trayStartHidden: false
+    onTrayStartHiddenChanged: settings.setValue("trayStartHidden", trayStartHidden)
+    property bool trayNotify: true
+    onTrayNotifyChanged: settings.setValue("trayNotify", trayNotify)
+    property bool trayMuteRoom: false
+    onTrayMuteRoomChanged: settings.setValue("trayMuteRoom", trayMuteRoom)
+    property bool trayHintShown: false
+    onTrayHintShownChanged: settings.setValue("trayHintShown", trayHintShown)
     property bool pauseScreen: true // the full player shows what's playing once paused and left alone (PauseScreen.qml)
     onPauseScreenChanged: settings.setValue("pauseScreen", pauseScreen)
     property int pauseScreenDelay: 7 // seconds paused and idle before it shows: 5, 7, 10 or 20
@@ -300,6 +342,7 @@ ApplicationWindow {
                 }
 
                 SettingsPage {
+                    id: settingsPage
                     objectName: "settingsPage" // DevHooks: OPENRAVE_SETTINGS_TAB
                     visible: window.showSettings
                     active: window.showSettings
