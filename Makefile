@@ -7,6 +7,8 @@
 #   make flatpak  a Linux Flatpak bundle, built in Docker
 #   make windows  a Windows zip, cross-built in Docker
 #   make test     a quick dev build (hooks on, not packaged, every feature unless FEATURES says otherwise)
+#   make check-memory   every test in the AddressSanitizer + UBSan build, then the ThreadSanitizer one (AGENTS.md 10)
+#   make check-threads  every test in the ThreadSanitizer build only
 #   make mobile   coming soon
 #   make clean
 #
@@ -65,9 +67,9 @@ feature_flags = $(foreach f,$(KNOWN_FEATURES),-DOPENRAVE_$(shell echo $(f) | tr 
 setup = command -v python3 >/dev/null || { echo "make: python3 is needed to check what the build needs: install it (macOS: xcode-select --install; Linux: your package manager's python3)"; exit 1; }; python3 scripts/setup.py $(1)
 TEST_FEATURES := $(if $(filter undefined,$(origin FEATURES)),$(KNOWN_FEATURES),$(FEATURES))
 
-.PHONY: help build test mobile clean
+.PHONY: help build test check-memory check-threads mobile clean
 help:
-	@sed -n '3,10p' Makefile | sed 's/^# *//'
+	@sed -n '3,12p' Makefile | sed 's/^# *//'
 
 # No FEATURES given: ask with the menu, then run make $(1) again with the answer (before any building starts, Docker
 # included). FEATURES given (even empty) or no terminal: build with that.
@@ -167,8 +169,24 @@ test:
 	ctest --test-dir $(TEST_BUILD) --output-on-failure
 	$(if $(filter darwin,$(OS)),$(TEST_BUILD)/$(APP).app/Contents/MacOS/$(APP),$(TEST_BUILD)/$(APP))
 
+# The sanitizer builds AGENTS.md section 10 asks for on every C++ change: a use after free, an overflow or undefined
+# behaviour (ASan + UBSan), or a data race between threads (TSan), stops the test that hit it.
+, := ,
+ASAN_BUILD := build/asan
+TSAN_BUILD := build/tsan
+sanitize = $(CMAKE) -S . -B $(1) -G Ninja -DCMAKE_BUILD_TYPE=Debug $(call feature_flags,$(TEST_FEATURES) hooks) \
+	-DCMAKE_CXX_FLAGS="$(2) -fno-omit-frame-pointer" -DCMAKE_EXE_LINKER_FLAGS="$(2)" && \
+	$(CMAKE) --build $(1) && $(3) ctest --test-dir $(1) --output-on-failure
+check-memory:
+	@$(call setup,$(TEST_FEATURES) hooks)
+	$(call sanitize,$(ASAN_BUILD),-fsanitize=address$(,)undefined -fno-sanitize-recover=undefined)
+	$(MAKE) --no-print-directory check-threads
+check-threads:
+	@$(call setup,$(TEST_FEATURES) hooks)
+	$(call sanitize,$(TSAN_BUILD),-fsanitize=thread,TSAN_OPTIONS="suppressions=$(CURDIR)/tests/tsan.supp")
+
 mobile:
 	@echo "make mobile: coming soon"
 
 clean:
-	rm -rf build/release build/release-* build/test $(DIST)
+	rm -rf build/release build/release-* build/test build/asan build/tsan $(DIST)

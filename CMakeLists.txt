@@ -14,6 +14,17 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 find_package(Qt6 6.8 REQUIRED COMPONENTS Quick Svg OpenGL Network)
 
+# Object lifetimes, checked by the compiler for the app and the tests alike (AGENTS.md section 6). A connect() to a
+# lambda without a context object is an error: the lambda would outlive what it touches.
+add_compile_definitions(QT_NO_CONTEXTLESS_CONNECT)
+# References and pointers to temporaries, locals or freed storage that outlive them are errors, not warnings.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    add_compile_options(-Werror=dangling -Werror=dangling-gsl -Werror=return-stack-address)
+elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 12)
+    add_compile_options(-Werror=dangling-pointer=2 -Werror=return-local-addr)
+endif()
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON) # for the clang-tidy test
+
 # libmpv plays the video inside the window (MpvPlayer). macOS: brew install mpv; Debian/Ubuntu: libmpv-dev.
 find_path(MPV_INCLUDE_DIR mpv/render_gl.h REQUIRED)
 find_library(MPV_LIBRARY NAMES mpv libmpv REQUIRED)
@@ -463,11 +474,22 @@ if(NOT ANDROID AND NOT IOS)
     target_link_libraries(extensions_test PRIVATE Qt6::Core)
     add_test(NAME extensions COMMAND extensions_test)
 
+    qt_add_executable(lifetime_test tests/lifetime_test.cpp)
+    set_target_properties(lifetime_test PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+    target_include_directories(lifetime_test PRIVATE ${OPENRAVE_SRC_DIRS})
+    target_link_libraries(lifetime_test PRIVATE Qt6::Core)
+    add_test(NAME lifetime COMMAND lifetime_test) # the owner checks of src/app/Lifetime.h
+    add_test(NAME lifetime_dead COMMAND lifetime_test dead) # a task using a destroyed owner stops the app
+
     # The build's feature menu and requirement checks (scripts/choose_features.py, setup.py), where Python is around.
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND)
         add_test(NAME choose_features COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/choose_features_test.py)
         add_test(NAME setup COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/setup_test.py) # scripts/setup.py's rules
+        # Object lifetimes: the rules the compiler can't check, then the static analyzer (skipped without clang-tidy).
+        add_test(NAME lifetime_lint COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/lifetime_lint.py ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR})
+        add_test(NAME clang_tidy COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/clang_tidy.py ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR})
+        set_tests_properties(clang_tidy PROPERTIES SKIP_RETURN_CODE 77)
         # Casting end to end against a pretend TV on this computer (skipped without ffmpeg, ffprobe or openssl).
         if(OPENRAVE_CAST AND OPENRAVE_HOOKS)
             add_test(NAME cast_fake_tv COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/cast_fake_tv.py $<TARGET_FILE:openrave>)
@@ -495,6 +517,13 @@ if(NOT ANDROID AND NOT IOS)
         if(OPENRAVE_USENET AND OPENRAVE_HOOKS) # VOA's Usenet half: a pretend Prowlarr, SABnzbd and NZBGet
             add_test(NAME voa_usenet_local COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/voa_usenet_local.py $<TARGET_FILE:openrave>)
             set_tests_properties(voa_usenet_local PROPERTIES TIMEOUT 300)
+        endif()
+        # Quitting in the middle of each long operation (cast probe and stream, a VOA copy, TMDB and artwork cache
+        # reads, the IPTV parse, torrents, playback): exits in time, code 0, no sanitizer report. Rooms over the
+        # DHT: tests/room_quit.sh, by hand.
+        if(OPENRAVE_HOOKS)
+            add_test(NAME quit_midway COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/quit_midway.py $<TARGET_FILE:openrave>)
+            set_tests_properties(quit_midway PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         endif()
         # A few feature sets built side by side (kept in feature-builds/, so later runs are quick): each holds only its
         # own parts, and starts with no QML errors.

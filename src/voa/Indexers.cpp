@@ -1,4 +1,5 @@
 #include "Indexers.h"
+#include "Lifetime.h"
 #include "ReplyCap.h"
 
 #include "AppHome.h"
@@ -950,7 +951,7 @@ void Indexers::import(qint64 grabId, const QVariantMap &grab, const QString &pat
             error = movie ? QStringLiteral("No video in the download.") : QStringLiteral("No episodes in the download could be told apart.");
         // Posted to the app, and self checked there: a QPointer can't be read safely on this thread (audit MEM-8).
         QMetaObject::invokeMethod(qApp, [self, grabId, grab, placed, links, error, clash] {
-            if (self)
+            if (Lifetime::alive(self))
                 self->finishImport(grabId, grab, placed, links, error, clash);
         }, Qt::QueuedConnection);
     });
@@ -1029,7 +1030,7 @@ void Indexers::scanLater(const QString &kind)
     m_scans.start([self, kind, movie, root = movie ? m_moviesFolder : m_seriesFolder] {
         const QVariantList entries = scanFolder(root, movie);
         QMetaObject::invokeMethod(qApp, [self, kind, entries] {
-            if (self)
+            if (Lifetime::alive(self))
                 emit self->scanned(kind, entries);
         }, Qt::QueuedConnection);
     });

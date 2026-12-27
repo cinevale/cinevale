@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Lifetime.h"
 #include <QPointer>
 #include <QProcess>
 #include <QQuickFramebufferObject>
@@ -20,6 +21,7 @@ struct MpvLink;
 class MpvPlayer : public QQuickFramebufferObject
 {
     Q_OBJECT
+    Lifetime::Tracked m_tracked{this}; // first member, so it goes last: tasks check it (Lifetime.h)
     QML_ELEMENT
     Q_PROPERTY(bool loaded READ loaded NOTIFY loadedChanged) // a file is open and playable
     Q_PROPERTY(QString fileName READ fileName NOTIFY loadedChanged)

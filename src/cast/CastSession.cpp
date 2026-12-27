@@ -1,4 +1,5 @@
 #include "CastSession.h"
+#include "Lifetime.h"
 #include "CastPipeline.h"
 #include "CastV2Client.h"
 #include "DlnaClient.h"
@@ -212,7 +213,7 @@ void CastSession::relay(double start)
         const auto probe = CastPipeline::probe(source);
         const QScopeGuard done([] { CastPipeline::workerDone(); });
         QMetaObject::invokeMethod(qApp, [self, probe, generation, start] {
-            if (!self || generation != self->m_generation || !self->m_stream || !self->m_client)
+            if (!Lifetime::alive(self) || generation != self->m_generation || !self->m_stream || !self->m_client)
                 return; // stopped, or the TV went, while the stream was probed
             if (!probe) {
                 self->m_error = tr("Couldn't open the stream to send it to the TV.");
@@ -229,7 +230,7 @@ void CastSession::relay(double start)
             self->send(start);
             emit self->stateChanged();
         });
-    }).detach();
+    }).detach(); // lifetime-ok: counted (workerStarted/Done), waited for by ~CastSession; posts back through a QPointer
 }
 
 void CastSession::send(double start)
@@ -288,14 +289,14 @@ void CastSession::send(double start)
             std::thread([self, input, stream, key, generation, start] {
                 const QByteArray text = CastPipeline::webvtt(input, stream, 0);
                 QMetaObject::invokeMethod(qApp, [self, text, key, generation, start] {
-                    if (!self || generation != self->m_generation || !self->m_client)
+                    if (!Lifetime::alive(self) || generation != self->m_generation || !self->m_client)
                         return; // something else was sent, or casting stopped, meanwhile
                     self->m_vttKey = key;
                     self->m_vtt = text;
                     self->send(start);
                 });
                 CastPipeline::workerDone();
-            }).detach();
+            }).detach(); // lifetime-ok: counted (workerStarted/Done), waited for by ~CastSession; posts back through a QPointer
             return;
         }
         if (const QByteArray text = CastFormats::shiftWebVtt(m_vtt, m_offset); !text.isEmpty())

@@ -29,7 +29,7 @@ int main(int argc, char **argv)
         std::printf("FAIL couldn't listen\n");
         return 1;
     }
-    QObject::connect(&local, &QTcpServer::newConnection, [&] {
+    QObject::connect(&local, &QTcpServer::newConnection, &local, [&] {
         while (QTcpSocket *s = local.nextPendingConnection()) {
             reached = true;
             s->write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok");
@@ -41,7 +41,7 @@ int main(int argc, char **argv)
         std::printf("FAIL couldn't listen\n");
         return 1;
     }
-    QObject::connect(&first, &QTcpServer::newConnection, [&] {
+    QObject::connect(&first, &QTcpServer::newConnection, &first, [&] {
         while (QTcpSocket *s = first.nextPendingConnection())
             QObject::connect(s, &QTcpSocket::readyRead, s, [s, &local] {
                 s->readAll();

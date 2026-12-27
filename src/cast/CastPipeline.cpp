@@ -258,7 +258,7 @@ CastStream::CastStream(const CastPipeline::Source &source, const CastFormats::Pl
     std::thread([state = m_state] {
         run(state);
         CastPipeline::workerDone();
-    }).detach();
+    }).detach(); // lifetime-ok: counted (workerStarted/Done), waited for by ~CastSession; it holds only m_state
 }
 
 CastStream::~CastStream()

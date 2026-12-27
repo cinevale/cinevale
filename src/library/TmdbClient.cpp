@@ -67,6 +67,7 @@ void TmdbClient::get(const QString &path, const QVariantMap &query, int maxAgeHo
 
     // Reading and parsing (a dozen of these when a page opens) happen off the main thread.
     m_pool.start([this, file, maxAgeMs] {
+        Lifetime::check(this, "TmdbClient");
         QFile f(file);
         const QFileInfo info(file);
         const bool fresh = info.exists() && info.lastModified().msecsTo(QDateTime::currentDateTime()) < maxAgeMs;
@@ -110,6 +111,7 @@ void TmdbClient::fromDisk(const QString &file, const QVariant &data, bool fresh,
                                             : reply->errorString();
         // Parsed once, and saved (QSaveFile syncs to disk), off the main thread.
         m_pool.start([this, file, body = reply->readAll(), error, stale] {
+            Lifetime::check(this, "TmdbClient");
             const QJsonDocument doc = error.isEmpty() ? QJsonDocument::fromJson(body) : QJsonDocument();
             if (doc.isObject()) {
                 QDir().mkpath(QFileInfo(file).path());

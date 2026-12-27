@@ -74,6 +74,7 @@ Code for a feature is left out of builds without it, not just hidden: shared C++
   pending, then clears the last error. Check that something can be opened before stopping what plays.
 - Shared helpers to use instead of writing your own: `capped(reply, max)` (`src/app/ReplyCap.h`) for every network
   reply; `PublicHost::check` / `guardRedirects` for requests nobody clicked on; `QSaveFile` for every file written;
+  `Lifetime::Tracked`/`check`/`alive` (`src/app/Lifetime.h`) for anything another thread calls back into;
   `VoaImport::same()` for comparing paths; `VoaImport::isLocal()` for "is this client on this computer";
   `Indexers::errorOf()` for errors that may carry a key.
 
@@ -121,7 +122,24 @@ on a shared computer.
 
 ## 6. Memory and object lifetimes
 
-Most crashes in this code were a callback, thread or signal touching an object that was already gone.
+Most crashes in this code were a callback, thread or signal touching an object that was already gone. C++ has no
+borrow checker, so these rules are enforced by tools instead, on every build and every `ctest`; none of them may be
+turned off to get a change through:
+
+- **The compiler** rejects a `connect()` to a lambda without a context object (`QT_NO_CONTEXTLESS_CONNECT`), and a
+  reference or view to a local or temporary that outlives it (`-Werror=dangling`, `-Werror=return-stack-address`).
+- **`tests/lifetime_lint.py`** fails on what the compiler can't see: `QTimer::singleShot(ms, lambda)` without a
+  context, the global pool, a pool task capturing `this` on a pool nobody waits for or without `Lifetime::check`, a
+  `QPointer` posted to `qApp` and read without `Lifetime::alive`, a detached thread, a C callback never cleared. A
+  real exception carries `// lifetime-ok: <why it's safe>` on the line or the one above.
+- **`src/app/Lifetime.h`** checks owners at run time in debug and sanitizer builds: a class whose tasks capture
+  `this` declares `Lifetime::Tracked m_tracked{this};` as its first member, each task starts with
+  `Lifetime::check(this, "<Class>")`, and posted-back work reads its `QPointer` with `Lifetime::alive(self)`, which
+  also asserts it's on the object's thread. A use after the owner is gone stops the app and names the class.
+- **`tests/clang_tidy.py`** runs the static analyzer (use after move, use after delete, null on an error path) on
+  `src/`. An exception is `// NOLINT(<check>): <why>` on the line.
+- **`tests/quit_midway.py`**, in the ASan build, quits in the middle of each long operation: the moment these bugs
+  happen.
 
 - **Every asynchronous callback has an owner.** Connect network replies, timers, `QProcess` signals and
   `invokeMethod` calls with a context object (`this`, or the reply itself), or capture a `QPointer` and check it.
@@ -130,7 +148,7 @@ Most crashes in this code were a callback, thread or signal touching an object t
 - **After Stop or close, re-check state before acting:** the client, the device or the session may be gone. Never
   dereference a member that Stop can null without checking it.
 - **A `QPointer` is read only on the thread that owns the object.** From a worker, post to `qApp` and check the
-  pointer there: `QMetaObject::invokeMethod(qApp, [self, ...] { if (self) self->done(...); })`.
+  pointer there: `QMetaObject::invokeMethod(qApp, [self, ...] { if (Lifetime::alive(self)) self->done(...); })`.
 - **Destruction order is part of the design.** Members are destroyed in reverse declaration order: an object whose
   children's signals use other members (a `QTcpServer` whose sockets' `destroyed` handlers use a table) is declared
   last, so it goes first. Write the reason next to the declaration.
@@ -223,8 +241,10 @@ plainly which ran, what they showed, and what wasn't checked.
 - Look at it: drive the running app with the `openrave:hooks` skill (`skills/hooks/SKILL.md`), read `state`, take
   screenshots and look at them. Wait on `state` rather than fixed sleeps.
 
-**For C++ changes, also the sanitizer builds** (pass each feature flag as its own argument: in zsh a `$FLAGS` string
-becomes a single argument and silently turns the features off):
+**For C++ changes, also the sanitizer builds:** `make check-memory` builds and runs every test with AddressSanitizer
+and UBSan (`build/asan`), then with ThreadSanitizer (`build/tsan`); `make check-threads` runs only the second. By hand
+(pass each feature flag as its own argument: in zsh a `$FLAGS` string becomes a single argument and silently turns the
+features off):
 
 ```sh
 cmake -S . -B build/asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DOPENRAVE_ROOMS=ON -DOPENRAVE_WEB_VIDEO=ON -DOPENRAVE_CAST=ON \
@@ -235,11 +255,17 @@ cmake -S . -B build/asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DOPENRAVE_ROOMS=ON -
 cmake --build build/asan && (cd build/asan && ctest)     # every test, no sanitizer report
 ```
 
-- Changes to threads, pools, locks or anything crossing threads: the same with `-fsanitize=thread` in `build/tsan`.
-  Reports that are queued posts through the (uninstrumented) Qt event loop are known false positives; anything else
-  is a race to fix.
-- Large changes: `clang-tidy` (clang-analyzer, bugprone, performance, concurrency) and `cppcheck --library=qt` on the
-  changed files; read every hit, fix the real ones, and say which were false positives and why.
+- Changes to threads, pools, locks or anything crossing threads: the same with `-fsanitize=thread` in `build/tsan`, run
+  with `TSAN_OPTIONS=suppressions=$PWD/tests/tsan.supp` (`make check-threads` sets it). That file lists only false
+  reports from Qt not being built with TSan (a queued call handed over through Qt's event queue), each with its
+  reason; anything else is a race to fix, never a line to add there. Work handed to a `QThreadPool` whose captures
+  TSan reports as unordered marks the hand-off with `Tsan::handOff`/`received` (`src/app/Tsan.h`), built before it's
+  queued; never for data two threads really share. A TSan build that reported anything aborts at
+  exit on purpose, which macOS saves as a crash report.
+- `ctest` already runs `lifetime_lint` and `clang_tidy` (skipped, and said so, where clang-tidy isn't installed: then
+  install it, don't skip it). Large changes also get the wider `clang-tidy` checks (bugprone, performance,
+  concurrency) and `cppcheck --library=qt` on the changed files; read every hit, fix the real ones, and say which were
+  false positives and why.
 
 **For changes to a part, its own suite:**
 - Rooms (`p2p/`, `P2PBridge`, `SyncController`): `cd p2p && npx bare test.js --offline`, then the full run over the
@@ -266,7 +292,8 @@ cmake --build build/asan && (cd build/asan && ctest)     # every test, no saniti
 once with the fix taken out) and say so. If a bug truly can't be reproduced in a test (a race between threads, real
 hardware), say why, and test the rule in isolation (a pure function with a unit test) where you can.
 
-**Tests themselves:** offline and deterministic (pretend services, local seeders, hand-made cached answers), in a
+**Tests themselves:** every test that drives the app fails when the app's log holds a sanitizer report
+(`sanitizer_reports()` in `tests/downloads_local.py`), since a report doesn't always stop the app. Offline and deterministic (pretend services, local seeders, hand-made cached answers), in a
 scratch `OPENRAVE_HOME`, with no fixed sleeps where a state can be waited on. When a test fails, find out why before
 changing anything: a flaky test is a bug in the test or the code, so name its cause (load, a race, a missing wait)
 before calling it flaky, and fix the race if it's in the test. Never weaken or delete a check to make it pass.
@@ -328,12 +355,13 @@ Before saying a change is done, every line here is true, or the exception is sai
       them.
 - [ ] Inputs from every trust boundary validated; replies capped; no secrets logged; no user file touched that the app
       didn't record as its own.
-- [ ] Every async callback has an owner or a checked `QPointer`; teardown order checked; C results checked.
+- [ ] Every async callback has an owner or a checked `QPointer` (`Lifetime::alive`); pool tasks capturing `this` start
+      with `Lifetime::check`; teardown order checked; C results checked; `lifetime_lint` and `clang_tidy` pass.
 - [ ] Nothing slow on the GUI thread; background work on an owned pool, stoppable, joined at quit.
 - [ ] Every result checked; no partial success reported; intermediate states recover after a crash.
 - [ ] Works at the big size; measured if it's a performance change.
-- [ ] `ctest` passes in `build/test`; for C++, in the ASan/UBSan build too (and TSan for thread changes); the part's
-      own suite passes.
+- [ ] `ctest` passes in `build/test`; for C++, `make check-memory` passes (ASan/UBSan, then TSan); the part's own
+      suite passes.
 - [ ] A regression test for each bug fixed, seen failing without the fix and passing with it.
 - [ ] Interruption, scale, the user's own data, hostile input and error paths tested where they apply.
 - [ ] Seen working in the app (hooks, `state`, screenshots looked at).

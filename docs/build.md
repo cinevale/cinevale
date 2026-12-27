@@ -120,6 +120,8 @@ OPENRAVE_HOME=/tmp/b <path to openrave>
 
 ```sh
 make test      # a dev build with the test hooks (build/test): runs the unit tests, then opens the app (takes FEATURES too)
+make check-memory   # every test with AddressSanitizer + UBSan (build/asan), then ThreadSanitizer (build/tsan)
+make check-threads  # only the ThreadSanitizer run
 make build     # a self-contained package for this machine, in dist/ (asks which features to include)
 make clean
 ```
@@ -150,6 +152,18 @@ python3 tests/downloads_local.py build/test/openrave.app/Contents/MacOS/openrave
 
 The torrent and VOA end-to-end tests need libtorrent's Python bindings (`python3 -c "import libtorrent"`); without
 them they're skipped, except `voa_usenet_local.py`, which needs no torrents.
+
+Object lifetimes are checked on every build and test run. The compiler rejects a `connect()` to a lambda without a
+context object (`QT_NO_CONTEXTLESS_CONNECT`) and references that outlive what they point to (`-Werror=dangling`).
+`ctest` runs `tests/lifetime_lint.py` (the patterns the compiler can't see: lambdas without an owner, the global
+thread pool, tasks that use an object nobody waits for, detached threads, C callbacks never cleared),
+`tests/clang_tidy.py` (the Clang static analyzer on `src/`: use after move or delete, null dereferences; skipped
+without clang-tidy, `brew install llvm` or `apt install clang-tidy`), `lifetime_test` (the owner checks of
+`src/app/Lifetime.h`, which stop a debug build the moment a task uses an object already gone) and
+`tests/quit_midway.py` (quits in the middle of casting, imports, loads, torrents and playback; run it in the ASan build
+to catch a use after free; a hang saves every thread's stack in its logs). Every test that drives the app also fails
+if the app's log holds a sanitizer report. `make check-threads` reads `tests/tsan.supp`, which lists only false
+reports from Qt not being built with ThreadSanitizer. AGENTS.md section 6 has the rules.
 
 `ctest` also runs `tests/feature_builds.py`, which builds a few feature sets beside the test build (in
 `build/test/feature-builds/`) and checks that each holds only its own parts and starts without QML errors. The first run

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Lifetime.h"
 #include <QHash>
 #include <functional>
 #include <QJSValue>
@@ -14,6 +15,7 @@
 class TmdbClient : public QObject
 {
     Q_OBJECT
+    Lifetime::Tracked m_tracked{this}; // first member, so it goes last: tasks check it (Lifetime.h)
     QML_ELEMENT
     QML_SINGLETON
     // A v4 read access token (sent as a Bearer header) or a v3 API key (sent as api_key). Set from Settings.

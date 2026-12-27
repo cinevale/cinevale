@@ -1,0 +1,10 @@
+# ThreadSanitizer suppressions for `make check-threads` (TSAN_OPTIONS=suppressions=tests/tsan.supp).
+#
+# Only false reports caused by Qt not being built with TSan belong here, each with the reason; a race in our own code
+# is fixed, never listed. race_top matches only the frame where the access happened, so a real race inside a slot or
+# lambda that Qt runs (its own code on top) is still reported.
+
+# A queued call (QMetaObject::invokeMethod(..., Qt::QueuedConnection), e.g. mpv's wakeup callback in MpvPlayer) is
+# allocated on the posting thread and run on the receiver's: the hand-over goes through Qt's event queue, whose lock
+# TSan can't see in an uninstrumented Qt, so the object's construction and its call look unordered.
+race_top:QtPrivate::QCallableObject

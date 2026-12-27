@@ -107,6 +107,7 @@ public:
                 m_ctx = nullptr;
             } else {
                 // Called from any thread when mpv has a new frame: schedule a repaint on the GUI thread.
+                // lifetime-ok: p is the shared MpvLink, whose item is cleared under its lock; mpv_render_context_free stops it
                 mpv_render_context_set_update_callback(m_ctx, [](void *p) {
                     auto *link = static_cast<MpvLink *>(p);
                     QMutexLocker guard(&link->lock);
@@ -912,6 +913,7 @@ void MpvPlayer::stopRecording()
     if (mpv_command_async(m_mpv.get(), RecordingPicture, shot) < 0)
         savedPart(std::exchange(m_savedRecording, {})); // no picture, but saved all the same
     m_trimming.start([this, file, from, to, cacheEnd] {
+        Lifetime::check(this, "MpvPlayer");
         RecordingTrim::waitUntilWritten(file);
         // Under 4 KB is a file with no picture or sound in it (an empty .mkv is about 400 bytes): nothing was recorded.
         const double length = QFileInfo(file).size() < 4096 ? RecordingTrim::NoPicture
