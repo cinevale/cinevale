@@ -186,6 +186,10 @@ film-strip button behind the header's **<** arrow). It's being built in stages; 
   in full again, one title at a time so indexers' limits aren't spent at once, and none sooner than a day after its
   last search by any means. A big list comes round in turn (about 144 titles a day); when each title was last searched
   is kept in `library.db`, so the round carries on after a restart.
+- **What to monitor** (series), as in Sonarr: **Monitor** on a series' VOA page picks **All seasons** (every episode,
+  aired and to come), **Latest season on** (its latest season with an aired episode, and every season after it) or
+  **Future episodes** (only what airs from the day it's set). The choice is fixed when made, so "latest" and "future"
+  don't move as time passes; a season pack is grabbed only for a season wanted whole. Changing it searches at once.
 - **Minimum availability** (movies), as in Radarr: **Grab from** on a movie's VOA page says when it may be grabbed:
   **Released** (the default: once it's out to watch at home, digital, disc or TV, so cinema recordings aren't taken),
   **In cinemas** or **Announced** (any time). The dates are TMDB's release dates, the earliest in any country, fetched

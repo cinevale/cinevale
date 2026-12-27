@@ -27,6 +27,7 @@ import voa_local as v  # noqa: E402
 
 d, lt = v.d, v.lt
 ITEMS = {"movie": [], "rss": []}  # what the pretend indexer answers: (title, magnet, size, seeders)
+SEASONS = []  # the seasons searched by season (t=tvsearch), in order
 
 
 class Prowlarr(v.FakeProwlarr):
@@ -37,6 +38,8 @@ class Prowlarr(v.FakeProwlarr):
             return super().do_GET()
         if q.get("apikey") != v.KEY:
             return self.reply(401, '<error code="100" description="Invalid API Key"/>')
+        if q.get("t") == "tvsearch":
+            SEASONS.append(q.get("season"))
         items = ITEMS["rss"] if q.get("t") == "search" and not q.get("q") else \
             [i for i in ITEMS["movie"] if q.get("q", "").split(" ")[0].lower() in i[0].lower()]
         body = "".join("<item><title>%s</title><guid>%s</guid><size>%d</size><category>2000</category>"
@@ -86,6 +89,17 @@ def main():
     os.makedirs(api, exist_ok=True)
     for url in ("https://api.themoviedb.org/3/movie/4004/release_dates", "https://api.themoviedb.org/3/movie/4004/release_dates?"):
         open(os.path.join(api, hashlib.sha1(url.encode()).hexdigest() + ".json"), "w").write(json.dumps(dates))
+    # A series as TMDB's cache would hold it: seasons 1 and 2 aired, season 3 next month.
+    def cache(path, data, query=""):
+        url = "https://api.themoviedb.org/3/" + path
+        for u in ((url + "?" + query,) if query else (url, url + "?")):
+            open(os.path.join(api, hashlib.sha1(u.encode()).hexdigest() + ".json"), "w").write(json.dumps(data))
+    soon = (today + datetime.timedelta(days=30)).isoformat()
+    cache("tv/5005", {"id": 5005, "name": "Long Show", "first_air_date": "2020-01-01", "genres": [], "origin_country": ["US"],
+                      "seasons": [{"season_number": n} for n in (1, 2, 3)], "alternative_titles": {"results": []},
+                      "episode_groups": {"results": []}}, "append_to_response=alternative_titles%2Cepisode_groups")
+    for n, aired in ((1, "2020-01-01"), (2, "2025-01-01"), (3, soon)):
+        cache("tv/5005/season/%d" % n, {"episodes": [{"episode_number": e, "air_date": aired, "name": "Episode %d" % e} for e in (1, 2)]})
     env = dict(os.environ, OPENRAVE_HOME=home, OPENRAVE_TORRENT_OFFLINE=str(app_port), OPENRAVE_VOA_STALL_SECONDS="20",
                OPENRAVE_VOA_BACKLOG_MS="3600000")  # backlog steps only when asked below; no day's wait between searches
     if os.path.exists(os.path.join(home, "hooks.json")):
@@ -168,6 +182,19 @@ def main():
         h("voa=missing:movie|4004")
         future = imported(h, "Future.Film.2026.1080p.WEB-DL.x264-GRP")
         d.check(future is not None and future["state"] == "imported", "and Search now grabs and imports it")
+
+        # Which episodes of a series: all of it, its latest season on, or only what airs from now.
+        h("voa=add:tv|5005|Long Show|2020")
+        d.check(d.wait(lambda: {"1", "2"} <= set(SEASONS), 20) is not None, "all seasons: seasons 1 and 2 searched (%s)" % SEASONS)
+        d.check("3" not in SEASONS, "and not season 3, which hasn't aired")
+        del SEASONS[:]
+        h("voa=episodes:5005|latest")
+        d.wait(lambda: SEASONS, 20)
+        d.check(h("voa=episodes:5005") == "ok latest" and SEASONS == ["2"], "latest season on: only season 2 searched (%s)" % SEASONS)
+        del SEASONS[:]
+        h("voa=episodes:5005|future")
+        d.wait(lambda: "nothing missing" in h.json("indexers")["automation"], 20)
+        d.check(h("voa=episodes:5005") == "ok future" and not SEASONS, "future episodes: nothing aired is searched (%s)" % SEASONS)
         h("quit")
         proc.wait(20)
     except SystemExit:

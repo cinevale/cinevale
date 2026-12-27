@@ -111,6 +111,37 @@ inline bool available(const QString &availability, const MovieDates &d, const QD
     return !home.isValid() || home <= today; // "released", and anything unknown
 }
 
+// Which episodes of a monitored series are wanted, as stored: "all" (or empty), "latest:<n>" (season n, the latest when
+// it was chosen, and every season after it), or "future:<yyyy-mm-dd>" (only episodes airing from that day). Resolved
+// when chosen, so "latest" and "future" don't move as time passes.
+inline bool wantsEpisode(const QString &rule, int season, const QDate &aired)
+{
+    if (rule.startsWith(QLatin1String("latest:")))
+        return season >= rule.mid(7).toInt();
+    if (rule.startsWith(QLatin1String("future:"))) {
+        const QDate from = QDate::fromString(rule.mid(7), Qt::ISODate);
+        return from.isValid() && aired.isValid() && aired >= from;
+    }
+    return true;
+}
+
+// The rule a choice resolves to: "all", "latest" (the latest season with an aired episode, else the highest there is)
+// or "future" (from today). Seasons are (number, aired episodes) pairs.
+inline QString episodeRule(const QString &choice, const QList<std::pair<int, int>> &seasons, const QDate &today)
+{
+    if (choice == QLatin1String("future"))
+        return QStringLiteral("future:") + today.toString(Qt::ISODate);
+    if (choice != QLatin1String("latest"))
+        return QStringLiteral("all");
+    int latest = 0, highest = 0;
+    for (const auto &[n, aired] : seasons) {
+        highest = std::max(highest, n);
+        if (aired > 0)
+            latest = std::max(latest, n);
+    }
+    return QStringLiteral("latest:") + QString::number(latest > 0 ? latest : std::max(highest, 1));
+}
+
 // Something a monitored title still wants: a movie, a series' episode, or a whole season (episode -1, as a pack).
 struct Item
 {

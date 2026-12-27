@@ -500,6 +500,10 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
             return reply(true, voa->availabilityOf(a[0]) + (voa->released(a[0]) ? QStringLiteral(" released") : QStringLiteral(" waiting")));
         else if (verb == QLatin1String("availability") && a.size() == 2) // availability:<tmdb id>|announced|cinemas|released
             return voa->setAvailability(a[0], a[1]), reply(true, QStringLiteral("voa availability"));
+        else if (verb == QLatin1String("episodes") && a.size() == 1) // episodes:<tmdb id>: which of a series' it wants
+            return reply(true, voa->episodesOf(a[0]));
+        else if (verb == QLatin1String("episodes") && a.size() == 2) // episodes:<tmdb id>|all|latest|future
+            return voa->setEpisodes(a[0], a[1]), reply(true, QStringLiteral("voa episodes"));
         else if (verb == QLatin1String("backlog")) // one backlog step: the title searched longest ago
             return voa->backlogStep(), reply(true, QStringLiteral("voa backlog"));
         else if (verb == QLatin1String("add") && a.size() == 4) // add:<kind>|<tmdb id>|<title>|<year>, as the page's add field does

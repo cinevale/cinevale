@@ -406,6 +406,21 @@ int main()
     expect(VoaAuto::available("released", VoaAuto::MovieDates{}, QDate(2026, 1, 1)), true, "no dates at all: allowed, not stuck");
     expect(VoaAuto::available("cinemas", VoaAuto::MovieDates{}, QDate(2026, 1, 1)), true, "no dates, in cinemas: allowed too");
 
+    // What to monitor in a series: all, from the latest season, or only what airs from now on.
+    expect(VoaAuto::wantsEpisode("all", 1, QDate(2020, 1, 1)), true, "all: every episode");
+    expect(VoaAuto::wantsEpisode("", 3, QDate()), true, "no rule stored: all");
+    expect(VoaAuto::wantsEpisode("latest:2", 1, QDate(2020, 1, 1)), false, "latest: not the seasons before it");
+    expect(VoaAuto::wantsEpisode("latest:2", 2, QDate(2020, 1, 1)) && VoaAuto::wantsEpisode("latest:2", 3, QDate()), true, "latest: it and every later one");
+    expect(VoaAuto::wantsEpisode("future:2026-12-27", 4, QDate(2026, 12, 26)), false, "future: not what aired before");
+    expect(VoaAuto::wantsEpisode("future:2026-12-27", 1, QDate(2026, 12, 27)), true, "future: from that day, whatever the season");
+    expect(VoaAuto::wantsEpisode("future:2026-12-27", 1, QDate()), false, "future: an episode with no air date isn't taken for a future one");
+    const QList<std::pair<int, int>> seasons{{1, 10}, {2, 8}, {3, 0}};
+    expectText(VoaAuto::episodeRule("latest", seasons, QDate(2026, 12, 27)), "latest:2", "latest: the last season with an aired episode");
+    expectText(VoaAuto::episodeRule("latest", {{1, 0}}, QDate(2026, 12, 27)), "latest:1", "latest, nothing aired yet: the highest season");
+    expectText(VoaAuto::episodeRule("future", seasons, QDate(2026, 12, 27)), "future:2026-12-27", "future: from today");
+    expectText(VoaAuto::episodeRule("all", seasons, QDate(2026, 12, 27)), "all", "all");
+    expectText(VoaAuto::episodeRule("odd", seasons, QDate(2026, 12, 27)), "all", "anything else: all");
+
     if (failures == 0)
         std::printf("voa: all passed\n");
     return failures == 0 ? 0 : 1;

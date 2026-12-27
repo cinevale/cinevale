@@ -108,6 +108,11 @@ public:
     Q_INVOKABLE void setAvailability(const QString &id, const QString &availability);
     Q_INVOKABLE bool released(const QString &id) const;
     Q_INVOKABLE void prepareMovie(const QString &id) { loadMovie(id.toInt(), [] {}); } // its dates (monitorChanged when in)
+    // Which episodes of a monitored series are wanted: "all", "latest" (its latest season and those after) or "future"
+    // (only what airs from the day it's set), as Sonarr has it (VoaAuto::wantsEpisode). Setting it loads the series'
+    // seasons first, to know which is the latest, then searches for what it wants now.
+    Q_INVOKABLE QString episodesOf(const QString &id) const;
+    Q_INVOKABLE void setEpisodes(const QString &id, const QString &choice);
     Q_INVOKABLE void prepareSeries(const QString &id);
     // Names releases use that TMDB doesn't know (a fansub group's romanization), one per line: matched like its title.
     Q_INVOKABLE QString otherNames(const QString &kind, const QString &id) const;

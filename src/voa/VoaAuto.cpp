@@ -284,6 +284,46 @@ void Indexers::setAvailability(const QString &id, const QString &availability)
     emit monitorChanged();
 }
 
+QString Indexers::episodesOf(const QString &id) const
+{
+    QSqlQuery q(LibraryDb::db());
+    q.prepare(QStringLiteral("SELECT episodes FROM voa_monitor WHERE kind = 'tv' AND id = ?"));
+    q.addBindValue(id);
+    const QString rule = q.exec() && q.next() ? q.value(0).toString() : QString();
+    return rule.startsWith(QLatin1String("latest:")) ? QStringLiteral("latest")
+         : rule.startsWith(QLatin1String("future:")) ? QStringLiteral("future") : QStringLiteral("all");
+}
+
+void Indexers::setEpisodes(const QString &id, const QString &choice)
+{
+    if (choice != QLatin1String("all") && choice != QLatin1String("latest") && choice != QLatin1String("future"))
+        return;
+    QPointer<Indexers> self(this);
+    loadEpisodes(id.toInt(), [self, id, choice] {
+        if (!Lifetime::alive(self))
+            return;
+        QHash<int, int> aired; // season -> episodes aired by today
+        const QDate today = QDate::currentDate();
+        for (const VoaAuto::Episode &e : self->m_series.value(id.toInt()).episodes)
+            aired[e.season] += e.aired.isValid() && e.aired <= today ? 1 : 0;
+        QList<std::pair<int, int>> seasons;
+        for (auto it = aired.cbegin(); it != aired.cend(); ++it)
+            seasons.append({it.key(), it.value()});
+        QSqlQuery q(LibraryDb::db());
+        q.prepare(QStringLiteral("INSERT INTO voa_monitor (kind, id, profile, episodes) VALUES ('tv', ?, ?, ?)"
+                                 " ON CONFLICT (kind, id) DO UPDATE SET episodes = excluded.episodes"));
+        q.addBindValue(id);
+        q.addBindValue(self->profileOf(QStringLiteral("tv"), id));
+        q.addBindValue(VoaAuto::episodeRule(choice, seasons, today));
+        if (!q.exec()) {
+            qWarning("voa: couldn't save which episodes a series wants");
+            return;
+        }
+        emit self->monitorChanged();
+        self->searchMissing(QStringLiteral("tv"), id); // what it wants now
+    });
+}
+
 bool Indexers::released(const QString &id) const
 {
     return VoaAuto::available(availabilityOf(id), m_movies.value(id.toInt()).dates, QDate::currentDate());
@@ -370,13 +410,13 @@ QList<VoaAuto::Item> Indexers::wantedItems(const QString &kind, const QString &i
     QList<VoaAuto::Item> out;
     const QDate today = QDate::currentDate();
     const QHash<QString, std::pair<QString, int>> imported = importedQualities(); // once for every title
-    struct Settings { bool monitored = true; QString profile, names, availability; };
+    struct Settings { bool monitored = true; QString profile, names, availability, episodes; };
     QHash<QString, Settings> settings; // every title's in one query, not three or four each (AGENTS.md section 9)
     QSqlQuery q(LibraryDb::db());
-    if (q.exec(QStringLiteral("SELECT kind, id, monitored, profile, names, availability FROM voa_monitor")))
+    if (q.exec(QStringLiteral("SELECT kind, id, monitored, profile, names, availability, episodes FROM voa_monitor")))
         while (q.next())
             settings.insert(q.value(0).toString() + QLatin1Char('/') + q.value(1).toString(),
-                            {q.value(2).toBool(), q.value(3).toString(), q.value(4).toString(), q.value(5).toString()});
+                            {q.value(2).toBool(), q.value(3).toString(), q.value(4).toString(), q.value(5).toString(), q.value(6).toString()});
     for (const QVariant &v : std::as_const(m_titles)) {
         const QVariantMap t = v.toMap();
         const QString k = t.value("kind").toString(), tid = t.value("id").toString();
@@ -398,10 +438,15 @@ QList<VoaAuto::Item> Indexers::wantedItems(const QString &kind, const QString &i
             continue;
         }
         QHash<int, std::pair<int, int>> seasons; // season -> (aired episodes, of them missing)
+        QSet<int> partly; // seasons the episode rule doesn't want whole: no pack for them, only their wanted episodes
         const QStringList aliases = s.names.split(QLatin1Char('\n'), Qt::SkipEmptyParts) + m_series.value(tid.toInt()).aliases;
         for (const VoaAuto::Episode &e : m_series.value(tid.toInt()).episodes) {
             if (!e.aired.isValid() || e.aired > today)
                 continue;
+            if (!VoaAuto::wantsEpisode(s.episodes, e.season, e.aired)) {
+                partly.insert(e.season);
+                continue;
+            }
             const auto [quality, score] = there.value({e.season, e.episode});
             ++seasons[e.season].first;
             if (quality.isEmpty())
@@ -410,7 +455,7 @@ QList<VoaAuto::Item> Indexers::wantedItems(const QString &kind, const QString &i
                 out.append({false, tid.toInt(), year, e.season, e.episode, title, quality, score, aliases});
         }
         for (auto it = seasons.cbegin(); it != seasons.cend(); ++it)
-            if (it->first > 0 && it->first == it->second)
+            if (it->first > 0 && it->first == it->second && !partly.contains(it.key()))
                 out.append({false, tid.toInt(), year, it.key(), -1, title, {}, 0, aliases});
     }
     return out;

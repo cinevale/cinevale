@@ -20,10 +20,12 @@ Item {
     property bool anime: false // a series numbered straight through (guessed from TMDB, or set)
     property string availability: "" // a movie's minimum availability: announced, cinemas or released
     property bool released: true // and whether it has reached it (its release dates once in)
+    property string episodes: "" // a series': all, latest (its latest season on) or future (what airs from now)
     Connections { // a title's TMDB data came in (a series' anime guess, a movie's dates), or something was set
         target: Indexers
         function onMonitorChanged() {
             if (page.selected && page.selected.kind === "tv") page.anime = Indexers.isAnime(page.selected.id)
+            if (page.selected && page.selected.kind === "tv") page.episodes = Indexers.episodesOf(page.selected.id)
             if (page.selected && page.selected.kind === "movie") page.released = Indexers.released(page.selected.id)
         }
     }
@@ -92,6 +94,7 @@ Item {
         namesField.text = Indexers.otherNames(t.kind, t.id).split("\n").join(", ")
         anime = t.kind === "tv" && Indexers.isAnime(t.id)
         availability = t.kind === "movie" ? Indexers.availabilityOf(t.id) : ""
+        episodes = t.kind === "tv" ? Indexers.episodesOf(t.id) : ""
         released = t.kind !== "movie" || Indexers.released(t.id)
         if (t.kind === "tv") Indexers.prepareSeries(t.id)
         else Indexers.prepareMovie(t.id)
@@ -347,6 +350,27 @@ Item {
                             leftPadding: 12
                             rightPadding: 12
                             onClicked: { Indexers.setProfile(page.selected.kind, page.selected.id, modelData.name); page.profile = modelData.name }
+                        }
+                    }
+                }
+                Flow { // which of a series' episodes it wants
+                    visible: page.kind === "tv"
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Label { text: qsTr("Monitor"); color: Theme.textTertiary; height: 32; verticalAlignment: Text.AlignVCenter; rightPadding: 6 }
+                    Repeater {
+                        model: [["all", qsTr("All seasons")], ["latest", qsTr("Latest season on")], ["future", qsTr("Future episodes")]]
+                        delegate: FlatButton {
+                            required property var modelData
+                            objectName: "voaEpisodes:" + modelData[0]
+                            text: modelData[1]
+                            accent: page.episodes === modelData[0]
+                            leftPadding: 12
+                            rightPadding: 12
+                            ToolTip.visible: hovered
+                            ToolTip.text: modelData[0] === "latest" ? qsTr("Its latest season and every season after it")
+                                        : modelData[0] === "future" ? qsTr("Only episodes that air from today on") : qsTr("Every episode, aired and to come")
+                            onClicked: { Indexers.setEpisodes(page.selected.id, modelData[0]); page.episodes = modelData[0] }
                         }
                     }
                 }
