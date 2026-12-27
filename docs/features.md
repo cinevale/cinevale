@@ -181,7 +181,11 @@ film-strip button behind the header's **<** arrow). It's being built in stages; 
   anything a monitored title still wants: a movie without a good enough file, each aired episode of a series without
   one, or a whole season's pack when none of it is there. The best release its profile takes is grabbed, and upgrades
   follow until the cutoff; an upgrade's import replaces the file VOA put there before (never one you put there).
-  **Search now** looks again at once. A download with nobody to download from for 30 minutes is dropped, its release
+  **Search now** looks again at once. The **backlog** finds what a new-releases feed never shows (a release out
+  before the title was added, an old season): every 10 minutes the monitored title searched longest ago is searched
+  in full again, one title at a time so indexers' limits aren't spent at once, and none sooner than a day after its
+  last search by any means. A big list comes round in turn (about 144 titles a day); when each title was last searched
+  is kept in `library.db`, so the round carries on after a restart. A download with nobody to download from for 30 minutes is dropped, its release
   never grabbed again, and the next best taken. All of this runs while OpenRave is open, from the moment it starts,
   whatever is on screen: you don't need to open VOA, and it carries on while a video plays (full screen or in the
   small player). Closing the window doesn't stop it (see Downloads); it stops when OpenRave quits and picks up where it left off at the next start.

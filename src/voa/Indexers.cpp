@@ -147,6 +147,9 @@ Indexers::Indexers(QObject *parent)
     QSqlQuery q(LibraryDb::db());
     q.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS voa_blocklist (title TEXT PRIMARY KEY, reason TEXT NOT NULL, added INTEGER NOT NULL)"));
     QTimer::singleShot(60 * 1000, this, &Indexers::rssSync); // the first check a minute in, then every 15 minutes
+    QTimer::singleShot(5 * 60 * 1000, this, &Indexers::backlogStep); // the backlog after it, then every 10 minutes
+    q.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS voa_searched (kind TEXT NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL,"
+                          " PRIMARY KEY (kind, id))")); // when each title was last searched in full (the backlog's order)
     q.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS voa_monitor (kind TEXT NOT NULL, id TEXT NOT NULL, profile TEXT NOT NULL,"
                           " monitored INTEGER NOT NULL DEFAULT 1, anime INTEGER, PRIMARY KEY (kind, id))"));
     q.exec(QStringLiteral("ALTER TABLE voa_monitor ADD COLUMN anime INTEGER")); // a table from before anime: fails harmlessly when there
@@ -205,6 +208,11 @@ void Indexers::remove(const QString &kind, const QString &id)
 {
     QSqlQuery q(LibraryDb::db());
     q.prepare(QStringLiteral("DELETE FROM voa_titles WHERE kind = ? AND id = ?"));
+    q.addBindValue(kind);
+    q.addBindValue(id);
+    if (!q.exec())
+        qWarning("voa: couldn't save");
+    q.prepare(QStringLiteral("DELETE FROM voa_searched WHERE kind = ? AND id = ?"));
     q.addBindValue(kind);
     q.addBindValue(id);
     if (!q.exec())

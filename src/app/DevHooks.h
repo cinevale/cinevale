@@ -496,6 +496,8 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
                                a.value(5).split(QLatin1Char(';'), Qt::SkipEmptyParts));
         else if (verb == QLatin1String("rss"))
             return voa->rssSync(), reply(true, QStringLiteral("voa rss"));
+        else if (verb == QLatin1String("backlog")) // one backlog step: the title searched longest ago
+            return voa->backlogStep(), reply(true, QStringLiteral("voa backlog"));
         else if (verb == QLatin1String("add") && a.size() == 4) // add:<kind>|<tmdb id>|<title>|<year>, as the page's add field does
             return voa->add(a[0], a[1], {{a[0] == QLatin1String("movie") ? "title" : "name", a[2]},
                                          {a[0] == QLatin1String("movie") ? "release_date" : "first_air_date", a[3] + QStringLiteral("-01-01")}}),

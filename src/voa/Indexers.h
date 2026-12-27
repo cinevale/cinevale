@@ -95,6 +95,9 @@ public:
     Q_INVOKABLE bool monitored(const QString &kind, const QString &id) const;
     Q_INVOKABLE void setMonitored(const QString &kind, const QString &id, bool on);
     Q_INVOKABLE void searchMissing(const QString &kind, const QString &id); // look for what it still wants, now
+    // The backlog: every 10 minutes the monitored title searched longest ago (a day ago at least) is searched again,
+    // so what a new-releases feed never shows (an old release, a season out before it was added) is found too.
+    Q_INVOKABLE void backlogStep();
     // A series is anime (numbered straight through, searched by that number too): set here, else guessed from TMDB
     // (Animation, from Japan) once its episodes are in; prepareSeries() fetches them (monitorChanged when it has).
     Q_INVOKABLE bool isAnime(const QString &id) const;
@@ -269,5 +272,6 @@ private:
     struct Usenet { QString client, user, secret, problem; QUrl url; bool checking = false; qint64 lastCheck = 0; } m_usenet;
 #endif
     QTimer m_rss, m_tick; // tick: downloads checked though nothing changed (a stalled one doesn't)
+    QTimer m_backlog;
     QString m_automation;
 };

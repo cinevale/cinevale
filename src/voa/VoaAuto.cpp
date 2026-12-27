@@ -21,6 +21,8 @@
 
 namespace {
 constexpr int RssMinutes = 15;
+constexpr int BacklogStepMinutes = 10; // one title each time: indexers' limits aren't spent at once
+constexpr qint64 BacklogAgainMs = qint64(24) * 3600 * 1000; // a title searched by any means within a day waits
 constexpr qint64 MaxAnswer = 16 * 1024 * 1024;
 
 int stallSeconds() // how long a download may have nobody to download from before it's given up
@@ -461,6 +463,13 @@ void Indexers::searchMissing(const QString &kind, const QString &id)
 {
     if (!configured() || !monitored(kind, id))
         return;
+    QSqlQuery seen(LibraryDb::db()); // whatever asked (added, Search now, a failed download, the backlog), it counts
+    seen.prepare(QStringLiteral("INSERT OR REPLACE INTO voa_searched (kind, id, at) VALUES (?, ?, ?)"));
+    seen.addBindValue(kind);
+    seen.addBindValue(id);
+    seen.addBindValue(QDateTime::currentMSecsSinceEpoch());
+    if (!seen.exec())
+        qWarning("voa: couldn't note a search");
     QPointer<Indexers> self(this);
     auto go = [self, kind, id] {
         if (!self)
@@ -491,6 +500,53 @@ void Indexers::searchMissing(const QString &kind, const QString &id)
         loadEpisodes(id.toInt(), go);
     else
         go();
+}
+
+void Indexers::backlogStep()
+{
+    if (!m_backlog.isActive()) {
+        int ms = BacklogStepMinutes * 60 * 1000;
+#ifdef OPENRAVE_HOOKS
+        if (const int test = qEnvironmentVariableIntValue("OPENRAVE_VOA_BACKLOG_MS"); test > 0) // tests
+            ms = test;
+#endif
+        connect(&m_backlog, &QTimer::timeout, this, &Indexers::backlogStep, Qt::UniqueConnection);
+        m_backlog.start(ms);
+    }
+    if (!configured() || m_indexers.isEmpty())
+        return;
+    QHash<QString, qint64> searched; // one query for every title, not one each (AGENTS.md section 9)
+    QSqlQuery q(LibraryDb::db());
+    if (!q.exec(QStringLiteral("SELECT kind, id, at FROM voa_searched")))
+        return;
+    while (q.next())
+        searched.insert(q.value(0).toString() + QLatin1Char('/') + q.value(1).toString(), q.value(2).toLongLong());
+    QSet<QString> off; // titles the user stopped monitoring; the rest on the list are monitored (as monitored() says)
+    if (!q.exec(QStringLiteral("SELECT kind, id FROM voa_monitor WHERE monitored = 0")))
+        return;
+    while (q.next())
+        off.insert(q.value(0).toString() + QLatin1Char('/') + q.value(1).toString());
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    qint64 again = BacklogAgainMs;
+#ifdef OPENRAVE_HOOKS
+    if (qEnvironmentVariableIntValue("OPENRAVE_VOA_BACKLOG_MS") > 0)
+        again = 0;
+#endif
+    QString kind, id;
+    qint64 oldest = now - again + 1;
+    for (const QVariant &v : std::as_const(m_titles)) {
+        const QVariantMap t = v.toMap();
+        const QString k = t.value("kind").toString(), i = t.value("id").toString();
+        const QString key = k + QLatin1Char('/') + i;
+        const qint64 at = searched.value(key, 0);
+        if (at < oldest && !off.contains(key)) {
+            oldest = at;
+            kind = k;
+            id = i;
+        }
+    }
+    if (!id.isEmpty())
+        searchMissing(kind, id); // notes the time, so the next step takes the next title
 }
 
 void Indexers::rssSync()

@@ -53,7 +53,8 @@ def main():
     seeder = lt.session({"listen_interfaces": "127.0.0.1:0", "enable_dht": False, "enable_lsd": False,
                          "enable_upnp": False, "enable_natpmp": False})
     magnets = {}
-    for name in ("Sintel.2010.720p.WEB-DL.x264-GRP", "Sintel.2010.1080p.BluRay.x264-GRP", "Old.Dead.2001.720p.WEB-DL.x264-ALIVE"):
+    for name in ("Sintel.2010.720p.WEB-DL.x264-GRP", "Sintel.2010.1080p.BluRay.x264-GRP", "Old.Dead.2001.720p.WEB-DL.x264-ALIVE",
+                 "Late.Film.2003.720p.WEB-DL.x264-GRP"):
         top = os.path.join(seed, name)
         v.write(os.path.join(top, name + ".mkv"), 2 * 1024 * 1024)
         info = v.folder_torrent(top)
@@ -72,7 +73,8 @@ def main():
     open(os.path.join(home, "config.ini"), "w").write(
         "[voa]\nprowlarrUrl=http://127.0.0.1:%d/\nprowlarrKey=%s\nmoviesFolder=%s\n\n[downloads]\nfolder=%s\n"
         % (server.server_port, v.KEY, movies, dl))
-    env = dict(os.environ, OPENRAVE_HOME=home, OPENRAVE_TORRENT_OFFLINE=str(app_port), OPENRAVE_VOA_STALL_SECONDS="20")
+    env = dict(os.environ, OPENRAVE_HOME=home, OPENRAVE_TORRENT_OFFLINE=str(app_port), OPENRAVE_VOA_STALL_SECONDS="20",
+               OPENRAVE_VOA_BACKLOG_MS="3600000")  # backlog steps only when asked below; no day's wait between searches
     if os.path.exists(os.path.join(home, "hooks.json")):
         os.remove(os.path.join(home, "hooks.json"))
     proc = subprocess.Popen([app], env=env, stdout=open(os.path.join(work, "app.log"), "a"), stderr=subprocess.STDOUT)
@@ -122,6 +124,24 @@ def main():
         h("voa=rss")
         d.wait(lambda: "RSS" in h.json("indexers")["automation"], 20)
         d.check(not any(i["release"].startswith("Quiet.Film") for i in h.json("imports")), "an unmonitored title is left alone")
+
+        # The backlog: a release out before anyone looked, which no new-releases feed shows any more.
+        h("voa=add:movie|3003|Late Film|2003")
+        d.wait(lambda: "Late Film" in h.json("indexers")["automation"] or "nothing" in h.json("indexers")["automation"], 20)
+        ITEMS["movie"].append(item("Late.Film.2003.720p.WEB-DL.x264-GRP"))
+        ITEMS["rss"] = []
+        h("voa=rss")
+        d.wait(lambda: "RSS" in h.json("indexers")["automation"], 20)
+        d.check(not any(i["release"].startswith("Late.Film") for i in h.json("imports")),
+                "an old release isn't in the new-releases feed, so RSS alone doesn't find it")
+        steps = 0
+        while steps < 5 and not any(i["release"].startswith("Late.Film") for i in h.json("imports")):
+            h("voa=backlog")  # each step searches the title searched longest ago, so it comes round to Late Film
+            steps += 1
+            d.wait(lambda: any(i["release"].startswith("Late.Film") for i in h.json("imports")), 4)
+        late = imported(h, "Late.Film.2003.720p.WEB-DL.x264-GRP")
+        d.check(late is not None and late["state"] == "imported", "the backlog search finds it and imports it (%d steps)" % steps)
+        d.check(not any(i["release"].startswith("Quiet.Film") for i in h.json("imports")), "and leaves the unmonitored title alone")
         h("quit")
         proc.wait(20)
     except SystemExit:
