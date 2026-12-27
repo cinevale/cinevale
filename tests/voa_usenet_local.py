@@ -172,7 +172,7 @@ def main():
         problem = d.wait(lambda: h.json("indexers")["usenetProblem"] or None, 10)
         d.check(problem is not None and "turned" in problem and "f" * 32 not in problem, "SABnzbd: a wrong API key is reported, the key not shown (%s)" % problem)
         h = start(sab_set)
-        d.check(d.wait(lambda: len(h.json("indexers")["list"]) == 1, 20) is not None, "the pretend Prowlarr's NZB indexer")
+        d.check(d.wait(lambda: (lambda l: len(l) == 1 and l[0]["search"] != "…")(h.json("indexers")["list"]), 20) is not None, "the pretend Prowlarr's NZB indexer")
         d.check(d.wait(lambda: h.json("indexers")["usenet"] == "sabnzbd" and h.json("indexers")["usenetProblem"] == "", 10) is not None,
                 "SABnzbd: reached with the right key")
 
@@ -182,14 +182,14 @@ def main():
         d.check(os.path.exists(os.path.join(movies, "Sintel (2010)", "Sintel (2010) Bluray-1080p.mkv")), "SABnzbd: in the Movies folder, renamed")
 
         h = start({"Client": "nzbget", "Url": base % nzbget.server_port, "User": "nzbget", "Secret": "tegbzn6789"})
-        d.wait(lambda: len(h.json("indexers")["list"]) == 1, 20)
+        d.wait(lambda: (lambda l: len(l) == 1 and l[0]["search"] != "…")(h.json("indexers")["list"]), 20)
         d.check(d.wait(lambda: h.json("indexers")["usenet"] == "nzbget" and h.json("indexers")["usenetProblem"] == "", 10) is not None, "NZBGet: reached with its login")
         done = grab(h, "episode:1399|0|Big Show|1|2", "NZBGet episode")
         d.check(done is not None and done["state"] == "imported", "NZBGet: finished job imported (%s)" % (done and done["message"]))
         d.check(os.path.exists(os.path.join(series, "Big Show", "Season 01", "Big Show - S01E02 WEBDL-720p.mkv")), "NZBGet: in the Series folder, renamed")
 
         h = start(sab_set)
-        d.wait(lambda: len(h.json("indexers")["list"]) == 1, 20)
+        d.wait(lambda: (lambda l: len(l) == 1 and l[0]["search"] != "…")(h.json("indexers")["list"]), 20)
         FEED["movie"] = "Sintel.2010.720p.WEB-DL-OTHER"
         FAIL.add(FEED["movie"])
         done = grab(h, "movie:45745|tt1727587|Sintel|2010", "failed job")

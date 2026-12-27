@@ -167,7 +167,7 @@ def main():
 
     proc, h = start()
     try:
-        d.check(d.wait(lambda: len(h.json("indexers")["list"]) == 1, 20) is not None, "the pretend Prowlarr's indexer")
+        d.check(d.wait(lambda: (lambda l: len(l) == 1 and l[0]["search"] != "…")(h.json("indexers")["list"]), 20) is not None, "the pretend Prowlarr's indexer")
         grab(h, "movie:45745|tt1727587|Sintel|2010", "movie")
         target = os.path.join(movies, "Sintel (2010)", "Sintel (2010) Bluray-1080p.mkv")
         source = os.path.join(dl, "Sintel.2010.1080p.BluRay.x264-GRP", "Sintel.2010.1080p.BluRay.x264-GRP.mkv")
@@ -201,7 +201,7 @@ def main():
             "[voa]\nmanager=jackett\nprowlarrUrl=http://127.0.0.1:%d/jackett/\nprowlarrKey=%s\nmoviesFolder=%s\nseriesFolder=%s\n\n[downloads]\nfolder=%s\n"
             % (server.server_port, KEY, movies, series, dl))
         proc, h = start()
-        listed = d.wait(lambda: (lambda i: i if len(i["list"]) == 1 else None)(h.json("indexers")), 20) or {}
+        listed = d.wait(lambda: (lambda i: i if len(i["list"]) == 1 and i["list"][0]["search"] != "…" else None)(h.json("indexers")), 20) or {}
         d.check(listed.get("manager") == "jackett" and listed["list"][0]["name"] == "Pretend Jackett",
                 "Jackett: its configured indexer, not the unused one (%s)" % listed)
         grab(h, "movie:9761|tt0807840|Elephants Dream|2006", "Jackett movie")

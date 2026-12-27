@@ -86,7 +86,7 @@ def main():
     try:
         d.wait(lambda: os.path.exists(os.path.join(home, "hooks.json")), 30)
         h = d.Hooks(home)
-        d.check(d.wait(lambda: len(h.json("indexers")["list"]) == 1, 20) is not None, "the pretend Prowlarr's indexer")
+        d.check(d.wait(lambda: (lambda l: len(l) == 1 and l[0]["search"] != "…")(h.json("indexers")["list"]), 20) is not None, "the pretend Prowlarr's indexer")
 
         ITEMS["movie"] = [item("Sintel.2010.720p.WEB-DL.x264-GRP")]
         h("voa=add:movie|45745|Sintel|2010")
