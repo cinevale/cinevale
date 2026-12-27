@@ -107,10 +107,43 @@ ApplicationWindow {
     }
     onClosing: (close) => {
         if (Qt.platform.os === "android" && window.back()) { close.accepted = false; return }
-        // A TV fetching from us stops when we quit: asked first (once; the dialog's Quit closes for real).
-        if (Features.cast && CastSession.casting && !quitWhileCasting.confirmed) { close.accepted = false; quitWhileCasting.open() }
+        const quitting = window.quitting
+        window.quitting = false
+        // With downloads, the window's button only hides it: downloads and VOA go on until the app is quit.
+        if (Features.downloads && !quitting) { close.accepted = false; window.toBackground(); return }
+        // A TV fetching from us stops when we quit: asked first (once; the dialog's Quit quits for real).
+        if (Features.cast && CastSession.casting && !quitWhileCasting.confirmed) { close.accepted = false; window.showAgain(); quitWhileCasting.open() }
     }
-    Timer { id: quitAfterStop; interval: 600; onTriggered: window.close() }
+    Timer { id: quitAfterStop; interval: 600; onTriggered: Features.downloads ? Qt.quit() : window.close() }
+
+    // Running with the window closed (builds with downloads): main.cpp sets quitting when the app is asked to quit, and
+    // calls showAgain when OpenRave is started again.
+    property bool quitting: false
+    property int shownAs: Window.Windowed
+    function toBackground() {
+        if (!(Features.cast && CastSession.casting)) { // a TV playing from us carries on
+            if (window.trailer?.visible) window.trailer.close()
+            playerView.film.stop()
+            if (window.p2p && window.p2p.state !== "idle") window.p2p.leave()
+        }
+        shownAs = visibility
+        hide()
+    }
+    function showAgain() {
+        if (!visible) visibility = shownAs
+        raise()
+        requestActivate()
+    }
+    Connections { // the Dock icon (macOS), or switching to the app, brings the window back
+        target: Features.downloads ? Qt.application : null
+        function onStateChanged() { if (Qt.application.state === Qt.ApplicationActive && !window.visible) window.showAgain() }
+    }
+    Shortcut { // Cmd+Q on macOS (its menu has it too)
+        sequence: "Ctrl+Q"
+        context: Qt.ApplicationShortcut
+        enabled: Features.downloads
+        onActivated: Qt.quit()
+    }
     ThemedDialog {
         id: quitWhileCasting
         property bool confirmed: false

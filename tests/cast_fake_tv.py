@@ -434,7 +434,14 @@ def main():
         since = mark()
         h("close")
         time.sleep(1)
-        check(proc.poll() is None, "closing the window while casting asks first")
+        if h.json("state").get("visible") is False:  # builds with downloads keep running with the window closed
+            check(proc.poll() is None and state().get("state") == "playing" and "STOP" not in tv_says(since),
+                  "closing the window while casting hides it, and the TV plays on")
+            h("quit")
+            time.sleep(1)
+            check(proc.poll() is None and h.json("state").get("visible") is True, "quitting while casting shows the window and asks first")
+        else:
+            check(proc.poll() is None, "closing the window while casting asks first")
         h("click=quitAndStop")
         try:
             proc.wait(timeout=10)

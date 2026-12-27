@@ -127,6 +127,11 @@ you choose when you build it, and a part you leave out isn't in the app at all.
 - **Debug log** (for now an option for finding out what went wrong): `~/.openrave/downloads/client.log`, which
   becomes `client.log.1` at 10 MB. It has libtorrent's messages (errors, trackers, connections, the router, the DHT)
   and what OpenRave asked of the client; never passwords, keys or session cookies.
+- **Closing the window keeps it running.** In builds with Downloads, the window's close button only hides the window:
+  downloads, seeding and VOA carry on, and the video stops (and you leave a room; a TV you're casting to plays on).
+  Opening OpenRave again (its Dock icon on macOS, or starting it again) brings the window back: a second start only
+  shows the copy that's running, one per data folder. **Quit** with Ctrl+Q (Cmd+Q), the Dock's Quit, or **Quit
+  OpenRave** in Settings → Downloads. There's no tray icon.
 - OpenRave comes with no torrents, search or indexers; you bring the links. What you download, and sharing it while
   seeding, is up to you and the law where you live. Torrenting shows your IP address to the other peers.
 
@@ -172,7 +177,7 @@ film-strip button behind the header's **<** arrow). It's being built in stages (
   **Search now** looks again at once. A download with nobody to download from for 30 minutes is dropped, its release
   never grabbed again, and the next best taken. All of this runs while OpenRave is open, from the moment it starts,
   whatever is on screen: you don't need to open VOA, and it carries on while a video plays (full screen or in the
-  small player). It stops when OpenRave quits and picks up where it left off at the next start.
+  small player). Closing the window doesn't stop it (see Downloads); it stops when OpenRave quits and picks up where it left off at the next start.
 - **Anime and daily shows.** Releases numbered straight through (`[Group] Show - 12`, batches `01 ~ 12`) are placed
   by TMDB's "Absolute" episode group or, without one, by counting aired episodes; releases named by air date
   (`Show.2026.12.26`) by TMDB's air dates. A series is taken for anime when TMDB has it as Animation from Japan; the

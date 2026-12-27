@@ -246,6 +246,13 @@ ColumnLayout {
         FlatButton { text: qsTr("Open folder"); onClicked: Qt.openUrlExternally(Downloads.logFolder) }
     }
 
+    Heading { text: qsTr("Closing the window") }
+    RowLayout {
+        spacing: 12
+        Note { text: qsTr("Downloads and VOA keep going with the window closed. Open OpenRave again to bring it back, or quit to stop them (Ctrl+Q).") }
+        FlatButton { objectName: "quitApp"; text: qsTr("Quit OpenRave"); onClicked: Qt.quit() }
+    }
+
     FolderDialog {
         id: folderDialog
         title: qsTr("Choose where downloads go")

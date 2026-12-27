@@ -11,6 +11,11 @@
 #include "Indexers.h"
 #endif
 
+#ifdef OPENRAVE_DOWNLOADS
+#include <QCryptographicHash>
+#include <QLocalServer>
+#include <QLocalSocket>
+#endif
 #include <QDirIterator>
 #include <QThreadPool>
 #include <QFontDatabase>
@@ -22,6 +27,19 @@
 #include <clocale>
 #ifdef Q_OS_WIN
 #include <windows.h>
+#endif
+
+#ifdef OPENRAVE_DOWNLOADS
+// Tells Main.qml a close is a real quit (Ctrl+Q, the Dock's Quit, logging out), not the window's button, which only hides it.
+struct QuitWatch : QObject {
+    QObject *root = nullptr;
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (watched == qApp && event->type() == QEvent::Quit && root)
+            root->setProperty("quitting", true);
+        return false;
+    }
+};
 #endif
 
 int main(int argc, char *argv[])
@@ -50,6 +68,25 @@ int main(int argc, char *argv[])
         qWarning("could not create %s; settings won't be saved", qPrintable(AppHome::path()));
     QThreadPool::globalInstance()->start([home = AppHome::path()] { CacheTrim::run(home); }); // old cache files go
 
+#ifdef OPENRAVE_DOWNLOADS
+    // Closing the window leaves downloads and VOA running, so starting OpenRave again shows that copy's window
+    // instead of running a second one on the same torrents and library. One per data folder.
+    const QString onlyCopy = QStringLiteral("openrave-") + QString::fromLatin1(QCryptographicHash::hash(AppHome::path().toUtf8(), QCryptographicHash::Sha256).toHex().left(16));
+    {
+        QLocalSocket running;
+        running.connectToServer(onlyCopy);
+        if (running.waitForConnected(1000))
+            return 0; // the running copy shows its window when we connect
+    }
+    QLocalServer showServer;
+    showServer.setSocketOptions(QLocalServer::UserAccessOption);
+    QLocalServer::removeServer(onlyCopy); // left behind by a copy that crashed
+    if (!showServer.listen(onlyCopy))
+        qWarning("could not listen as %s: %s", qPrintable(onlyCopy), qPrintable(showServer.errorString()));
+    QuitWatch quitWatch;
+    app.installEventFilter(&quitWatch);
+#endif
+
     QQmlApplicationEngine engine;
 #ifdef OPENRAVE_LIBRARY
     engine.addImageProvider(QStringLiteral("art"), new ArtworkProvider); // TMDB artwork and IPTV logos, cached on disk; the engine owns it
@@ -75,6 +112,17 @@ int main(int argc, char *argv[])
             QCoreApplication::exit(1);
         });
     }
+
+#ifdef OPENRAVE_DOWNLOADS
+    if (QObject *root = engine.rootObjects().value(0)) {
+        quitWatch.root = root;
+        QObject::connect(&showServer, &QLocalServer::newConnection, root, [&showServer, root] {
+            while (QLocalSocket *other = showServer.nextPendingConnection())
+                other->deleteLater();
+            QMetaObject::invokeMethod(root, "showAgain");
+        });
+    }
+#endif
 
 #ifdef OPENRAVE_HOOKS
     DevHooks::run(engine); // opt-in builds only: screenshots and scripted watch parties (DevHooks.h)

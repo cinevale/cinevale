@@ -22,7 +22,7 @@ aspect ratio and crop, full screen, keyboard shortcuts, and recording what you w
 | **movies** 📚 | Movies and series with posters, trailers and details from TMDB. Link a title to your own file and play it from its page. |
 | **iptv** 📚 | Free live TV channels from around the world, on a TV-style screen. |
 | **available** 📚 | Everything on this computer in one place: your linked movies and series, and your recordings. |
-| **downloads** 📚 | *Experimental.* A torrent client: add a magnet link or a .torrent file, watch it download and seed, with speed limits, seeding, queue and network options. Built in, or through your own qBittorrent. |
+| **downloads** 📚 | *Experimental.* A torrent client: add a magnet link or a .torrent file, watch it download and seed, with speed limits, seeding, queue and network options. Built in, or through your own qBittorrent. Closing the window keeps it (and VOA) running; quit with Ctrl+Q. |
 | **voa** 📚 | *Experimental.* Find movies and series on your own indexers (through your Prowlarr), download them and file them into your library, like Radarr and Sonarr in one. OpenRave comes with no indexers. |
 | **usenet** 📚 | *Experimental.* VOA's Usenet releases, sent to your own SABnzbd or NZBGet on this computer. Off unless you ask: VOA uses torrents only without it. |
 | **requests** 📚 | Its own page in the library, for what comes next. |

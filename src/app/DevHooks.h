@@ -157,7 +157,7 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
         QObject *search = root->findChild<QObject *>(QStringLiteral("searchField"));
         QJsonObject s{{"section", root->property("section").toString()}, {"playerMode", mode()}, {"focus", focusOf(window)},
                       {"roomOpen", root->property("roomOpen").toBool()}, {"fullscreen", root->property("fullscreen").toBool()},
-                      {"settingsOpen", root->property("showSettings").toBool()},
+                      {"settingsOpen", root->property("showSettings").toBool()}, {"visible", window && window->isVisible()},
 
                       {"search", search ? search->property("text").toString() : QString()},
                       {"category", root->property("categories").toMap().value(root->property("section").toString()).toString()}};
