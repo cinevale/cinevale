@@ -86,6 +86,25 @@ Item {
 
     function year(t) { return (t.release_date || t.first_air_date || "").slice(0, 4) }
     function nameOf(t) { return t.title || t.name || "" }
+    // Asked from elsewhere (a request's button or row): that title, on its tab.
+    function takeSelection() {
+        const want = app.voaSelect
+        if (!want) return
+        const t = Indexers.titles.find((x) => x.kind === want.kind && String(x.id) === want.id)
+        if (!t) return // not on the list (yet): left for when it is
+        app.voaSelect = null
+        kind = t.kind
+        select(t)
+    }
+    Connections {
+        target: app
+        function onVoaSelectChanged() { page.takeSelection() }
+    }
+    Connections {
+        target: Indexers
+        function onTitlesChanged() { page.takeSelection() }
+    }
+    Component.onCompleted: takeSelection()
     function select(t) {
         selected = t
         details = null

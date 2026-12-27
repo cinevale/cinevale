@@ -66,6 +66,14 @@ you choose when you build it, and a part you leave out isn't in the app at all.
   linked, with Change file, Show in folder and Unlink. A file that was moved or deleted shows as Missing, and Play
   becomes **Find file**. In a room, when the host plays a linked file, members who linked the very same file (same
   size and hash) to the same title open theirs on their own; nobody's file paths leave their computer.
+- **Requests** (`requests`, with `voa`): a round **+** on a movie's or series' page, on the Discover hero and on posters
+  (on hover or focus) requests it. A movie is added to VOA with the profile set in **Settings → VOA → Requests**,
+  searched at once, grabbed if a release is out, and otherwise monitored until one is (its minimum availability
+  decides when); a series first asks which episodes: **All seasons**, **Latest season on** or **Future episodes**.
+  The button then shows where the request is: 🔍 looking for it, the download's percentage, 🕒 waiting for its release
+  or new episodes, ✓ available; pressing it opens the title in VOA. The **Requests** page lists them newest first, with
+  **Open in VOA** and **Cancel** (asked first; it takes the title off VOA's list and leaves its files). Requests are
+  kept in `library.db` (`voa_requests`).
 - **Favourites:** star a movie or series on its page, or a channel (the ☆ on its tile, <kbd>F</kbd>, or the ☆ in the
   player's bar while it plays); the ☆ behind the header's < arrow opens them, with a hero of the latest and rows of Movies, Series
   and Channels. A starred channel gets the backdrop of a TMDB series with exactly its name, if there is one, else its

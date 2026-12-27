@@ -364,6 +364,16 @@ Flickable {
                         ToolTip.delay: 500
                         onClicked: Favorites.toggle(page.mediaType, String(page.tmdbId), page.details)
                     }
+                    Loader { // request it: found and downloaded by VOA, or waited for (build feature "requests")
+                        active: Features.requests && page.details !== null
+                        visible: active
+                        source: active ? "../requests/RequestButton.qml" : ""
+                        onLoaded: {
+                            item.kind = Qt.binding(() => page.mediaType)
+                            item.tmdbId = Qt.binding(() => String(page.tmdbId))
+                            item.details = Qt.binding(() => page.details)
+                        }
+                    }
                     IconButton { // files on this computer for it (Available)
                         id: linkButton
                         objectName: "linkButton" // DevHooks: click=linkButton

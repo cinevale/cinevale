@@ -317,6 +317,13 @@ ColumnLayout {
                 Layout.fillWidth: true
                 source: active ? "../voa/VoaSettings.qml" : ""
             }
+            // Requests (build feature, with VOA): RequestsSettings.qml, under VOA's tab.
+            Loader {
+                visible: page.tab === "voa"
+                active: Features.requests && page.tab === "voa"
+                Layout.fillWidth: true
+                source: active ? "../requests/RequestsSettings.qml" : ""
+            }
 
             // Extensions (build feature): ExtensionsSettings.qml, only in builds that have it.
             Loader {

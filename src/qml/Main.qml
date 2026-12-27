@@ -69,6 +69,12 @@ ApplicationWindow {
     }
     function playTrailer(videoId, title, player) { trailer?.play(videoId, title, player) }
 
+    // A title on VOA's page (requests' button and page): the section opens, and VoaPage selects it.
+    property var voaSelect: null // { kind, id }, taken by VoaPage
+    function openVoa(kind, id) {
+        voaSelect = { kind: kind, id: String(id) }
+        openSection("voa")
+    }
     function openSection(key) {
         showPlayer = false
         showSettings = false

@@ -77,6 +77,18 @@ AbstractButton {
                 font.weight: Font.DemiBold
             }
         }
+        Loader { // request it (build feature "requests"): shown on hover or focus, and always once requested
+            id: request
+            active: Features.requests && (card.mediaType === "movie" || card.mediaType === "tv") && card.item.id !== undefined
+            anchors { right: parent.right; bottom: parent.bottom; margins: 10 }
+            source: active ? "../requests/RequestButton.qml" : ""
+            visible: active && (card.hovered || card.visualFocus || (item && item.phase !== "") || (item && item.hovered))
+            onLoaded: {
+                item.kind = Qt.binding(() => card.mediaType)
+                item.tmdbId = Qt.binding(() => String(card.item.id))
+                item.details = Qt.binding(() => card.item)
+            }
+        }
         // Hover and keyboard focus ring.
         Rectangle {
             anchors.fill: parent

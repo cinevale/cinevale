@@ -36,6 +36,7 @@ OWNER = {
     "Extensions": "extensions", "ExtensionLoader": "extensions", "ExtensionsSettings": "extensions",
     "Downloads": "downloads", "DownloadsPage": "downloads", "DownloadsSettings": "downloads",
     "Indexers": "voa", "VoaPage": "voa", "VoaSettings": "voa", "ReleaseList": "voa", "VoaProfilesEditor": "voa", "VoaUsenetSettings": "usenet",
+    "RequestButton": "requests", "RequestsPage": "requests", "RequestsSettings": "requests",
     "Tray": "tray", "TraySettings": "tray", "Autostart": "tray",
 }
 QML_TROUBLE = ("qrc:", "ReferenceError", "TypeError", "is not a type", "is not defined", "Cannot assign", "Cannot read")

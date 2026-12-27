@@ -213,13 +213,26 @@ Item {
                     textFormat: Text.PlainText
                     lineHeight: 1.15
                 }
-                FlatButton {
+                RowLayout {
                     Layout.topMargin: 6
-                    accent: true
-                    icon.source: slide.channel || slide.recording ? "../../assets/icons/play.svg" : "../../assets/icons/info.svg" // Phosphor "play-fill", "info"
-                    text: slide.recording ? qsTr("Play") : slide.channel ? qsTr("Watch") : qsTr("More info")
-                    onClicked: slide.recording ? hero.playFile(slide.modelData.url)
-                               : slide.channel ? hero.play(slide.modelData.id) : hero.open(slide.modelData.media_type, slide.modelData.id)
+                    spacing: 12
+                    FlatButton {
+                        accent: true
+                        icon.source: slide.channel || slide.recording ? "../../assets/icons/play.svg" : "../../assets/icons/info.svg" // Phosphor "play-fill", "info"
+                        text: slide.recording ? qsTr("Play") : slide.channel ? qsTr("Watch") : qsTr("More info")
+                        onClicked: slide.recording ? hero.playFile(slide.modelData.url)
+                                   : slide.channel ? hero.play(slide.modelData.id) : hero.open(slide.modelData.media_type, slide.modelData.id)
+                    }
+                    Loader { // request it (build feature "requests"): a movie or series, not a channel or recording
+                        active: Features.requests && (slide.modelData.media_type === "movie" || slide.modelData.media_type === "tv")
+                        visible: active
+                        source: active ? "../requests/RequestButton.qml" : ""
+                        onLoaded: {
+                            item.kind = Qt.binding(() => slide.modelData.media_type)
+                            item.tmdbId = Qt.binding(() => String(slide.modelData.id))
+                            item.details = Qt.binding(() => slide.modelData)
+                        }
+                    }
                 }
             }
         }
