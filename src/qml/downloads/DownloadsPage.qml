@@ -8,6 +8,9 @@ import OpenRave
 // queue with each torrent's progress, speed and seeding. LibraryView loads this by name.
 Item {
     id: page
+    // Read once per change (about every second while torrents run), not once per row: each read converts the whole list
+    // (audit PERF-6).
+    readonly property var items: Downloads.items
     objectName: "downloadsPage"
     readonly property bool hasHero: false
     property real sidePadding: 48
@@ -97,7 +100,7 @@ Item {
         }
 
         EmptyState {
-            visible: Downloads.items.length === 0
+            visible: page.items.length === 0
             Layout.fillWidth: true
             Layout.fillHeight: true
             title: qsTr("No downloads yet")
@@ -108,18 +111,18 @@ Item {
 
         ListView {
             id: list
-            visible: Downloads.items.length > 0
+            visible: page.items.length > 0
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
             spacing: 8
             // By count, not the list: the list changes every second, and rows (with an open Remove menu) must stay.
-            model: Downloads.items.length
+            model: page.items.length
             ScrollBar.vertical: ScrollBar {}
             delegate: Rectangle {
                 id: row
                 required property int index
-                readonly property var modelData: Downloads.items[index] ?? ({ id: "", name: "", state: "", progress: 0, path: "" })
+                readonly property var modelData: page.items[index] ?? ({ id: "", name: "", state: "", progress: 0, path: "" })
                 width: list.width
                 height: content.implicitHeight + 24
                 radius: Theme.radiusTile

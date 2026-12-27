@@ -155,6 +155,15 @@ Indexers::Indexers(QObject *parent)
     // An import a quit or crash cut short is imported again (place() finds what already got there); left as
     // 'importing', it would block that title for good (audit ERR-1).
     q.exec(QStringLiteral("UPDATE voa_grabs SET state = 'downloading', message = '' WHERE state = 'importing'"));
+    // Read by state and by age on every check (audit PERF-10); and kept from growing without end: failed grabs past
+    // the newest 200 go (the imported ones say which files are VOA's, so they stay), and blocklist entries after a
+    // year, when a release that failed may well be fine again.
+    q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS voa_grabs_state ON voa_grabs (state)"));
+    q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS voa_grabs_added ON voa_grabs (added)"));
+    q.exec(QStringLiteral("DELETE FROM voa_grabs WHERE state = 'failed' AND id NOT IN (SELECT id FROM voa_grabs WHERE state = 'failed' ORDER BY added DESC LIMIT 200)"));
+    q.prepare(QStringLiteral("DELETE FROM voa_blocklist WHERE added < ?"));
+    q.addBindValue(QDateTime::currentMSecsSinceEpoch() - qint64(365) * 24 * 3600 * 1000);
+    q.exec();
     q.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS voa_titles (kind TEXT NOT NULL, id TEXT NOT NULL, added INTEGER NOT NULL,"
                           " info TEXT NOT NULL, PRIMARY KEY (kind, id))"));
     if (q.exec(QStringLiteral("SELECT info FROM voa_titles ORDER BY added DESC")))

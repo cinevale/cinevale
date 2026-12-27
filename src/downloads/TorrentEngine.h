@@ -5,6 +5,7 @@
 #include <QHash>
 #include <QSet>
 #include <QStringList>
+#include <QThreadPool>
 #include <QTimer>
 #include <QVariantMap>
 #include <memory>
@@ -55,5 +56,6 @@ private:
     DownloadsData::Options m_options;
     int m_pendingSaves = 0; // resume data asked for and not in yet
     QTimer m_poll;
+    QThreadPool m_writes; // resume files written off the GUI thread, one at a time, in order
     int m_ticks = 0;
 };

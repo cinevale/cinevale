@@ -16,5 +16,10 @@ QSqlDatabase LibraryDb::db()
     }
     QFile::setPermissions(AppHome::libraryFile(), QFile::ReadOwner | QFile::WriteOwner);
     QSqlQuery(d).exec(QStringLiteral("PRAGMA foreign_keys = ON"));
+    // Writes come from the GUI thread (VOA's states, links): a write-ahead log, synced at checkpoints, makes each a
+    // quick append instead of a full sync, and stays crash-safe for the database (audit PERF-11). Its -wal and -shm
+    // files sit beside it in the owner-only home.
+    QSqlQuery(d).exec(QStringLiteral("PRAGMA journal_mode = WAL"));
+    QSqlQuery(d).exec(QStringLiteral("PRAGMA synchronous = NORMAL"));
     return d;
 }

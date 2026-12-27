@@ -187,6 +187,13 @@ void Indexers::checkUsenet()
             if (it == waiting.cend() || job.state == QLatin1String("queued"))
                 continue;
             const auto &[grabId, grab] = *it;
+            // Still downloading now? The list was read before asking; meanwhile it may have been removed, have failed,
+            // or been imported by another path (audit THR-15).
+            QSqlQuery still(LibraryDb::db());
+            still.prepare(QStringLiteral("SELECT 1 FROM voa_grabs WHERE id = ? AND state = 'downloading'"));
+            still.addBindValue(grabId);
+            if (!still.exec() || !still.next())
+                continue;
             if (job.state == QLatin1String("completed")) {
                 import(grabId, grab, job.path);
                 continue;
