@@ -90,3 +90,7 @@ $RECYCLE.BIN/
 .Trash-*
 *~
 *.swp
+
+# Python bytecode (the tests import each other)
+__pycache__/
+*.pyc
