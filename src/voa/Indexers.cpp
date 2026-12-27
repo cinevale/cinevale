@@ -156,6 +156,8 @@ Indexers::Indexers(QObject *parent)
     q.exec(QStringLiteral("ALTER TABLE voa_monitor ADD COLUMN names TEXT")); // and the user's other names for a title
     q.exec(QStringLiteral("ALTER TABLE voa_monitor ADD COLUMN availability TEXT")); // and a movie's minimum availability
     q.exec(QStringLiteral("ALTER TABLE voa_monitor ADD COLUMN episodes TEXT")); // and which of a series' episodes it wants
+    q.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS voa_episode_monitor (id TEXT NOT NULL, season INTEGER NOT NULL,"
+                          " episode INTEGER NOT NULL, monitored INTEGER NOT NULL, PRIMARY KEY (id, season, episode))")); // switches
 #ifdef OPENRAVE_REQUESTS
     q.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS voa_requests (kind TEXT NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL,"
                           " PRIMARY KEY (kind, id))")); // what was requested from the library (VoaRequests.cpp)
@@ -224,6 +226,12 @@ void Indexers::remove(const QString &kind, const QString &id)
     q.addBindValue(id);
     if (!q.exec())
         qWarning("voa: couldn't save");
+    if (kind == QLatin1String("tv")) { // its season and episode switches go with it
+        q.prepare(QStringLiteral("DELETE FROM voa_episode_monitor WHERE id = ?"));
+        q.addBindValue(id);
+        if (!q.exec())
+            qWarning("voa: couldn't save");
+    }
     q.prepare(QStringLiteral("DELETE FROM voa_searched WHERE kind = ? AND id = ?"));
     q.addBindValue(kind);
     q.addBindValue(id);

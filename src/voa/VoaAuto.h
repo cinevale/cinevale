@@ -125,6 +125,18 @@ inline bool wantsEpisode(const QString &rule, int season, const QDate &aired)
     return true;
 }
 
+// Season and episode switches set on a series' page win over its rule: an episode's own switch first, then its
+// season's (episode -1), then the rule. Keys are (season, episode).
+using MonitorSwitches = QHash<std::pair<int, int>, bool>;
+inline bool episodeWanted(const QString &rule, const MonitorSwitches &switches, int season, int episode, const QDate &aired)
+{
+    if (const auto it = switches.constFind({season, episode}); it != switches.cend())
+        return *it;
+    if (const auto it = switches.constFind({season, -1}); it != switches.cend())
+        return *it;
+    return wantsEpisode(rule, season, aired);
+}
+
 // The rule a choice resolves to: "all", "latest" (the latest season with an aired episode, else the highest there is)
 // or "future" (from today). Seasons are (number, aired episodes) pairs.
 inline QString episodeRule(const QString &choice, const QList<std::pair<int, int>> &seasons, const QDate &today)

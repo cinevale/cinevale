@@ -221,6 +221,27 @@ def main():
         d.check(d.wait(lambda: request("movie", "6006") is None, 20) is not None, "a cancelled request is off the list")
         d.check(not any(t["kind"] == "movie" and t["id"] == "6006" for t in h.json("indexers")["titles"]), "and off VOA's list")
         d.check(os.path.exists(os.path.join(movies, "Asked Film (2006)")), "while what was imported stays")
+
+        # Season and episode switches (the series page), over its rule (future episodes, from just above).
+        def season(n):
+            return next((x for x in h.json("voa=seasons:5005") if x["season"] == n), {})
+        d.check(d.wait(lambda: season(3).get("monitored") == "on", 20) is not None and season(1).get("monitored") == "off",
+                "future episodes: season 3 (next month) on, season 1 off (%s / %s)" % (season(3).get("monitored"), season(1).get("monitored")))
+        d.check(season(2).get("episodes", [{}])[0].get("status") == "missing" and season(3).get("episodes", [{}])[0].get("status") == "unaired",
+                "episodes say missing or unaired (%s)" % [e.get("status") for e in season(2).get("episodes", []) + season(3).get("episodes", [])])
+        h("voa=season:5005|1|on")
+        d.check(season(1).get("monitored") == "on", "season 1 switched on, over the rule (%s)" % season(1).get("monitored"))
+        del SEASONS[:]
+        h("voa=missing:tv|5005")
+        d.wait(lambda: SEASONS, 20)
+        d.check(SEASONS == ["1"], "a search now looks for season 1 only (%s)" % SEASONS)
+        h("voa=episodeon:5005|1|2|off")
+        eps = {e["episode"]: e["monitored"] for e in season(1).get("episodes", [])}
+        d.check(season(1).get("monitored") == "partly" and eps.get(2) is False and eps.get(1) is True,
+                "episode 2 switched off: season 1 partly monitored (%s, %s)" % (season(1).get("monitored"), eps))
+        h("voa=episodes:5005|all")
+        d.check(d.wait(lambda: season(1).get("monitored") == "on" and season(2).get("monitored") == "on", 20) is not None,
+                "choosing All seasons clears the switches (%s / %s)" % (season(1).get("monitored"), season(2).get("monitored")))
         h("quit")
         proc.wait(20)
     except SystemExit:

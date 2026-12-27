@@ -118,6 +118,13 @@ public:
     // seasons first, to know which is the latest, then searches for what it wants now.
     Q_INVOKABLE QString episodesOf(const QString &id) const;
     Q_INVOKABLE void setEpisodes(const QString &id, const QString &choice);
+    // A series' seasons for its page, each { season, monitored: "on" | "off" | "partly", have, aired, episodes: [{ episode,
+    // name, aired, monitored, status: "downloaded" | "downloading" | "missing" | "unaired", quality }] }, newest season
+    // first. Its episodes must be loaded (prepareSeries; monitorChanged when they are). Switching a season or an
+    // episode wins over the series' rule (VoaAuto::episodeWanted); choosing all/latest/future clears the switches.
+    Q_INVOKABLE QVariantList seasonsOf(const QString &id);
+    Q_INVOKABLE void setSeasonMonitored(const QString &id, int season, bool on);
+    Q_INVOKABLE void setEpisodeMonitored(const QString &id, int season, int episode, bool on);
 #ifdef OPENRAVE_REQUESTS
     // A request from a title page: added to VOA with the requests profile, a series with which episodes (all, latest,
     // future), searched at once and monitored. Cancel takes it off VOA's list; files and downloads stay.
@@ -304,6 +311,7 @@ private:
     QHash<int, Movie> m_movies; // release dates from TMDB, kept 12 hours
     void loadMovie(int tmdbId, std::function<void()> then); // its release dates (minimum availability), then then
     bool saveEpisodeRule(const QString &id, const QString &choice); // the series must be loaded; true when saved
+    QHash<QString, VoaAuto::MonitorSwitches> monitorSwitches(const QString &id = {}) const; // series id -> its switches
 #ifdef OPENRAVE_REQUESTS
     void refreshRequests(); // m_requests again, at most every 2 s (Downloads changes about every second)
     void buildRequests();

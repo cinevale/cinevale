@@ -324,8 +324,108 @@ bool Indexers::saveEpisodeRule(const QString &id, const QString &choice)
         qWarning("voa: couldn't save which episodes a series wants");
         return false;
     }
+    q.prepare(QStringLiteral("DELETE FROM voa_episode_monitor WHERE id = ?")); // a choice starts afresh: switches go
+    q.addBindValue(id);
+    if (!q.exec())
+        qWarning("voa: couldn't clear a series' season switches");
     emit monitorChanged();
     return true;
+}
+
+QHash<QString, VoaAuto::MonitorSwitches> Indexers::monitorSwitches(const QString &id) const
+{
+    QHash<QString, VoaAuto::MonitorSwitches> out;
+    QSqlQuery q(LibraryDb::db());
+    if (id.isEmpty()) {
+        if (!q.exec(QStringLiteral("SELECT id, season, episode, monitored FROM voa_episode_monitor")))
+            return out;
+    } else {
+        q.prepare(QStringLiteral("SELECT id, season, episode, monitored FROM voa_episode_monitor WHERE id = ?"));
+        q.addBindValue(id);
+        if (!q.exec())
+            return out;
+    }
+    while (q.next())
+        out[q.value(0).toString()].insert({q.value(1).toInt(), q.value(2).toInt()}, q.value(3).toBool());
+    return out;
+}
+
+void Indexers::setSeasonMonitored(const QString &id, int season, bool on)
+{
+    QSqlQuery q(LibraryDb::db());
+    if (!LibraryDb::db().transaction())
+        return;
+    q.prepare(QStringLiteral("DELETE FROM voa_episode_monitor WHERE id = ? AND season = ?")); // its episodes' switches too
+    q.addBindValue(id);
+    q.addBindValue(season);
+    bool ok = q.exec();
+    q.prepare(QStringLiteral("INSERT INTO voa_episode_monitor (id, season, episode, monitored) VALUES (?, ?, -1, ?)"));
+    q.addBindValue(id);
+    q.addBindValue(season);
+    q.addBindValue(on ? 1 : 0);
+    ok = ok && q.exec();
+    if (!(ok && LibraryDb::db().commit())) {
+        LibraryDb::db().rollback();
+        qWarning("voa: couldn't save a season's switch");
+        return;
+    }
+    emit monitorChanged();
+}
+
+void Indexers::setEpisodeMonitored(const QString &id, int season, int episode, bool on)
+{
+    QSqlQuery q(LibraryDb::db());
+    q.prepare(QStringLiteral("INSERT OR REPLACE INTO voa_episode_monitor (id, season, episode, monitored) VALUES (?, ?, ?, ?)"));
+    q.addBindValue(id);
+    q.addBindValue(season);
+    q.addBindValue(episode);
+    q.addBindValue(on ? 1 : 0);
+    if (!q.exec()) {
+        qWarning("voa: couldn't save an episode's switch");
+        return;
+    }
+    emit monitorChanged();
+}
+
+QVariantList Indexers::seasonsOf(const QString &id)
+{
+    QSqlQuery q(LibraryDb::db());
+    q.prepare(QStringLiteral("SELECT episodes FROM voa_monitor WHERE kind = 'tv' AND id = ?"));
+    q.addBindValue(id);
+    const QString rule = q.exec() && q.next() ? q.value(0).toString() : QString();
+    const VoaAuto::MonitorSwitches switches = monitorSwitches(id).value(id);
+    const auto there = haveAll(QStringLiteral("tv"), id.toInt(), importedQualities());
+    const QList<QVariantMap> flying = inFlight();
+    const QDate today = QDate::currentDate();
+    QMap<int, QVariantList> bySeason; // in order, so the newest is last and the list is built backwards
+    QMap<int, std::tuple<int, int, int, int>> counts; // season -> (wanted, of episodes, have, aired)
+    for (const VoaAuto::Episode &e : m_series.value(id.toInt()).episodes) {
+        const bool wanted = VoaAuto::episodeWanted(rule, switches, e.season, e.episode, e.aired);
+        const auto have = there.constFind({e.season, e.episode});
+        const bool aired = e.aired.isValid() && e.aired <= today;
+        const bool downloading = std::any_of(flying.cbegin(), flying.cend(), [&](const QVariantMap &g) {
+            return g.value("kind") == QLatin1String("tv") && g.value("tmdbId").toString() == id && g.value("season").toInt() == e.season
+                && (g.value("episode").toInt() == e.episode || g.value("episode").toInt() == -1);
+        });
+        const QString status = have != there.cend() ? QStringLiteral("downloaded") : downloading ? QStringLiteral("downloading")
+                             : aired ? QStringLiteral("missing") : QStringLiteral("unaired");
+        bySeason[e.season].append(QVariantMap{{"episode", e.episode}, {"name", e.name}, {"aired", e.aired.toString(Qt::ISODate)},
+                                              {"monitored", wanted}, {"status", status},
+                                              {"quality", have != there.cend() ? have->first : QString()}});
+        auto &[w, n, h, a] = counts[e.season];
+        w += wanted ? 1 : 0;
+        ++n;
+        h += have != there.cend() ? 1 : 0;
+        a += aired ? 1 : 0;
+    }
+    QVariantList out;
+    for (auto it = bySeason.cend(); it != bySeason.cbegin();) {
+        --it;
+        const auto [w, n, h, a] = counts.value(it.key());
+        out.append(QVariantMap{{"season", it.key()}, {"monitored", w == n ? "on" : w == 0 ? "off" : "partly"},
+                               {"have", h}, {"aired", a}, {"episodes", it.value()}});
+    }
+    return out;
 }
 
 bool Indexers::released(const QString &id) const
@@ -421,6 +521,7 @@ QList<VoaAuto::Item> Indexers::wantedItems(const QString &kind, const QString &i
         while (q.next())
             settings.insert(q.value(0).toString() + QLatin1Char('/') + q.value(1).toString(),
                             {q.value(2).toBool(), q.value(3).toString(), q.value(4).toString(), q.value(5).toString(), q.value(6).toString()});
+    const QHash<QString, VoaAuto::MonitorSwitches> switches = monitorSwitches(); // every series', in one query
     for (const QVariant &v : std::as_const(m_titles)) {
         const QVariantMap t = v.toMap();
         const QString k = t.value("kind").toString(), tid = t.value("id").toString();
@@ -447,7 +548,7 @@ QList<VoaAuto::Item> Indexers::wantedItems(const QString &kind, const QString &i
         for (const VoaAuto::Episode &e : m_series.value(tid.toInt()).episodes) {
             if (!e.aired.isValid() || e.aired > today)
                 continue;
-            if (!VoaAuto::wantsEpisode(s.episodes, e.season, e.aired)) {
+            if (!VoaAuto::episodeWanted(s.episodes, switches.value(tid), e.season, e.episode, e.aired)) {
                 partly.insert(e.season);
                 continue;
             }

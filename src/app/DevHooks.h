@@ -515,6 +515,12 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
         else if (verb == QLatin1String("unrequest") && a.size() == 2) // unrequest:<kind>|<tmdb>: cancel it
             return voa->cancelRequest(a[0], a[1]), reply(true, QStringLiteral("voa unrequested"));
 #endif
+        else if (verb == QLatin1String("seasons") && a.size() == 1) // seasons:<tmdb id>: a series' seasons and episodes, switches, status
+            return reply(true, QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(voa->seasonsOf(a[0]))).toJson(QJsonDocument::Compact)));
+        else if (verb == QLatin1String("season") && a.size() == 3) // season:<tmdb id>|<season>|on|off
+            return voa->setSeasonMonitored(a[0], a[1].toInt(), a[2] == QLatin1String("on")), reply(true, QStringLiteral("voa season"));
+        else if (verb == QLatin1String("episodeon") && a.size() == 4) // episodeon:<tmdb id>|<season>|<episode>|on|off
+            return voa->setEpisodeMonitored(a[0], a[1].toInt(), a[2].toInt(), a[3] == QLatin1String("on")), reply(true, QStringLiteral("voa episode"));
         else if (verb == QLatin1String("backlog")) // one backlog step: the title searched longest ago
             return voa->backlogStep(), reply(true, QStringLiteral("voa backlog"));
         else if (verb == QLatin1String("add") && a.size() == 4) // add:<kind>|<tmdb id>|<title>|<year>, as the page's add field does

@@ -421,6 +421,17 @@ int main()
     expectText(VoaAuto::episodeRule("all", seasons, QDate(2026, 12, 27)), "all", "all");
     expectText(VoaAuto::episodeRule("odd", seasons, QDate(2026, 12, 27)), "all", "anything else: all");
 
+    // Season and episode switches over the rule.
+    VoaAuto::MonitorSwitches sw;
+    sw.insert({1, -1}, true); // season 1 switched on, though the rule (latest:2) leaves it out
+    sw.insert({1, 3}, false); // but not its episode 3
+    sw.insert({2, 5}, false); // and episode 5 of season 2 switched off
+    expect(VoaAuto::episodeWanted("latest:2", sw, 1, 1, QDate(2020, 1, 1)), true, "a season switched on beats the rule");
+    expect(VoaAuto::episodeWanted("latest:2", sw, 1, 3, QDate(2020, 1, 1)), false, "an episode switched off beats its season");
+    expect(VoaAuto::episodeWanted("latest:2", sw, 2, 4, QDate(2025, 1, 1)), true, "no switch: the rule decides");
+    expect(VoaAuto::episodeWanted("latest:2", sw, 2, 5, QDate(2025, 1, 1)), false, "an episode switched off beats the rule");
+    expect(VoaAuto::episodeWanted("latest:2", {}, 1, 1, QDate(2020, 1, 1)), false, "no switches at all: only the rule");
+
     if (failures == 0)
         std::printf("voa: all passed\n");
     return failures == 0 ? 0 : 1;
