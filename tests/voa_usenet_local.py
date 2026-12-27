@@ -157,6 +157,11 @@ def main():
         if not r:
             return None
         d.check(h("voa=grab:" + r[0]["key"]) == "ok voa grabbing", "%s: grabbed" % what)
+        d.check(d.wait(lambda: any(i["release"] == r[0]["title"] and i.get("protocol") == "usenet" for i in h.json("imports")), 15) is not None,
+                "%s: its grab is kept as a Usenet one (the tray counts those)" % what)
+        if h("tray").startswith("ok "):  # builds with the tray: its Usenet line while the job downloads
+            line = d.wait(lambda: next((e for e in h.json("tray") if e.startswith("(Usenet:")), None), 10)
+            d.check(line is not None and "downloading" in line, "%s: the tray shows it (%s)" % (what, line))
         return d.wait(lambda: next((i for i in h.json("imports") if i["release"] == r[0]["title"] and i["state"] in ("imported", "failed")), None), 60)
 
     h = None

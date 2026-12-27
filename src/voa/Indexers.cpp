@@ -631,6 +631,7 @@ QString Indexers::grabRelease(const TorznabData::Release &r, const Wanted &w, co
     const QVariantMap grab{{"score", score}, // kept, so an upgrade knows what's there
                            {"kind", kind}, {"tmdbId", w.tmdbId}, {"title", w.title}, {"year", year},
                            {"season", w.season}, {"episode", w.episode}, {"release", r.title},
+                           {"protocol", r.nzb ? QStringLiteral("usenet") : QStringLiteral("torrent")}, // the tray counts Usenet jobs
                            {"quality", quality == QLatin1String("Unknown") ? QString() : quality}, // no "Unknown" in names
                            {"episodeNames", context.value("episodeNames").toMap()}, {"info", info}};
 #ifdef OPENRAVE_USENET
