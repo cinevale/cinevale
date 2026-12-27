@@ -14,6 +14,13 @@
 // Indexers does the moving.
 namespace VoaImport {
 
+// One spelling per file: MediaLinks and VOA's records may each have reached it another way (macOS's /var is /private/var).
+inline QString same(const QString &path)
+{
+    const QString canonical = QFileInfo(path).canonicalFilePath();
+    return canonical.isEmpty() ? QDir::cleanPath(path) : canonical;
+}
+
 constexpr qint64 SampleSize = 300LL * 1024 * 1024; // a "sample" smaller than this is a preview, not the film
 
 struct File

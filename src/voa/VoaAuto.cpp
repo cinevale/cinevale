@@ -34,12 +34,7 @@ int stallSeconds() // how long a download may have nobody to download from befor
 
 QString kindOf(bool movie) { return movie ? QStringLiteral("movie") : QStringLiteral("tv"); }
 
-// One spelling per file: MediaLinks and VOA's records may each have reached it another way (macOS's /var is /private/var).
-QString same(const QString &path)
-{
-    const QString canonical = QFileInfo(path).canonicalFilePath();
-    return canonical.isEmpty() ? QDir::cleanPath(path) : canonical;
-}
+using VoaImport::same;
 } // namespace
 
 bool Indexers::monitored(const QString &kind, const QString &id) const
@@ -568,8 +563,8 @@ void Indexers::replaceOld(const QVariantMap &grab, const QStringList &newFiles)
             continue;
         if (kind == QLatin1String("tv") && !replaced.contains({f.value("season").toInt(), f.value("episode").toInt()}))
             continue;
-        media->unlink(f.value("id").toInt());
-        QFile::remove(path);
+        if (QFile::remove(path) || !QFileInfo::exists(path)) // still there (locked, read-only)? then it stays linked
+            media->unlink(f.value("id").toInt());
         const QString stem = path.left(path.size() - VoaImport::extension(path).size());
         for (const QString &sub : QDir(QFileInfo(path).absolutePath()).entryList({QFileInfo(stem).fileName() + QStringLiteral(".*")}, QDir::Files))
             if (VoaImport::isSubtitle(sub))

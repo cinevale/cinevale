@@ -14,6 +14,7 @@ import json
 import os
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -28,6 +29,7 @@ lt = d.lt
 KEY = "0123456789abcdef0123456789abcdef"
 RELEASES = {}  # Torznab mode -> (title, magnet, size)
 JACKETT = {}  # the same, as the pretend Jackett offers it (a /dl/ link that redirects to the magnet)
+UPGRADE = {}  # another release of the film at the same quality, a different size: it replaces VOA's own file
 
 
 class FakeProwlarr(http.server.BaseHTTPRequestHandler):
@@ -123,12 +125,14 @@ def main():
     for e in (1, 2):
         write(os.path.join(pack, "Big.Show.S01E%02d.720p.WEB-DL-GRP.mkv" % e), 3 * 1024 * 1024)
     write(os.path.join(movies, "Old Film (1999)", "Old.Film.1999.DVDRip.mkv"), 64 * 1024)  # already in the library
+    other = os.path.join(seed, "Sintel.2010.1080p.BluRay.x264-OTHER")  # the same quality, another group and size
+    write(os.path.join(other, "Sintel.2010.1080p.BluRay.x264-OTHER.mkv"), 6 * 1024 * 1024)
     dream = os.path.join(seed, "Elephants.Dream.2006.1080p.WEB-DL-GRP")  # found through the pretend Jackett
     write(os.path.join(dream, "Elephants.Dream.2006.1080p.WEB-DL-GRP.mkv"), 3 * 1024 * 1024)
 
     seeder = lt.session({"listen_interfaces": "127.0.0.1:0", "enable_dht": False, "enable_lsd": False,
                          "enable_upnp": False, "enable_natpmp": False})
-    for table, mode, top in ((RELEASES, "movie", film), (RELEASES, "tvsearch", pack), (JACKETT, "movie", dream)):
+    for table, mode, top in ((RELEASES, "movie", film), (RELEASES, "tvsearch", pack), (JACKETT, "movie", dream), (UPGRADE, "movie", other)):
         info = folder_torrent(top)
         atp = lt.add_torrent_params()
         atp.ti, atp.save_path = info, seed
@@ -196,17 +200,38 @@ def main():
         h("quit")
         proc.wait(20)
 
+        # A quit or crash in the middle of an import leaves it 'importing': the next start imports it again.
+        with sqlite3.connect(os.path.join(home, "library.db")) as db:
+            db.execute("UPDATE voa_grabs SET state = 'importing' WHERE grab LIKE '%Sintel.2010%'")
+        proc, h = start()
+        back = d.wait(lambda: next((i for i in h.json("imports") if i["title"] == "Sintel" and i["state"] == "imported"), None), 30)
+        d.check(back is not None and os.path.exists(target), "an import cut short is imported again at the next start")
+
+        # Another release at the same quality lands on the same name: it replaces VOA's own file.
+        RELEASES["movie"] = UPGRADE["movie"]
+        grab(h, "movie:45745|tt1727587|Sintel|2010", "same-quality upgrade")
+        d.check(os.path.exists(target) and os.path.getsize(target) == 6 * 1024 * 1024, "same-quality upgrade: it replaced VOA's own file")
+        h("quit")
+        proc.wait(20)
+
         # Jackett instead of Prowlarr (Settings → VOA writes the same keys), under a base path, with /dl/ links.
         open(os.path.join(home, "config.ini"), "w").write(
             "[voa]\nmanager=jackett\nprowlarrUrl=http://127.0.0.1:%d/jackett/\nprowlarrKey=%s\nmoviesFolder=%s\nseriesFolder=%s\n\n[downloads]\nfolder=%s\n"
             % (server.server_port, KEY, movies, series, dl))
+        # A file of the user's own already has the name the Jackett release will take, the same size: it's linked as it
+        # is, never recorded as VOA's (so an upgrade can't delete it), and never touched.
+        mine = os.path.join(movies, "Elephants Dream (2006)", "Elephants Dream (2006) WEBDL-1080p.mkv")
+        write(mine, 3 * 1024 * 1024)
+        mine_ino = os.stat(mine).st_ino
         proc, h = start()
         listed = d.wait(lambda: (lambda i: i if len(i["list"]) == 1 and i["list"][0]["search"] != "…" else None)(h.json("indexers")), 20) or {}
         d.check(listed.get("manager") == "jackett" and listed["list"][0]["name"] == "Pretend Jackett",
                 "Jackett: its configured indexer, not the unused one (%s)" % listed)
         grab(h, "movie:9761|tt0807840|Elephants Dream|2006", "Jackett movie")
-        d.check(os.path.exists(os.path.join(movies, "Elephants Dream (2006)", "Elephants Dream (2006) WEBDL-1080p.mkv")),
-                "Jackett movie: imported into Movies")
+        d.check(os.path.exists(mine) and os.stat(mine).st_ino == mine_ino, "Jackett movie: the user's file at that name was left alone")
+        dream_import = next((i for i in h.json("imports") if i["title"] == "Elephants Dream"), {})
+        d.check(dream_import.get("state") == "imported" and not any("Elephants Dream (2006)" in f for f in dream_import.get("files", [])),
+                "Jackett movie: linked, but not recorded as VOA's file (%s)" % dream_import.get("files"))
         h("quit")
         proc.wait(20)
     except SystemExit:

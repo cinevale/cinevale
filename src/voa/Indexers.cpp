@@ -11,7 +11,9 @@
 #endif
 #include "ReleaseParser.h"
 
+#include <QCoreApplication>
 #include <QCryptographicHash>
+#include <filesystem>
 #include <QDirIterator>
 #include <QThreadPool>
 #include <QJsonArray>
@@ -37,24 +39,56 @@ constexpr qint64 MaxAnswer = 16 * 1024 * 1024;
 
 constexpr int MaxFiles = 5000; // a download's files, or a library folder's: a scan stops here
 
-// A file into the library: a hardlink where the disk allows (no extra space, and the torrent keeps seeding), else a
-// copy. One already there with the same size counts as done. "" when it's in place, else why not.
-QString place(const QString &from, const QString &to)
+// A hardlink where the disk allows (no extra space, and the torrent keeps seeding), else a copy. False if neither.
+bool linkOrCopy(const QString &from, const QString &to)
 {
-    const QFileInfo target(to);
-    if (target.exists())
-        return target.size() == QFileInfo(from).size() ? QString() : QStringLiteral("%1 is already there, another file").arg(to);
-    if (!QDir().mkpath(target.absolutePath()))
-        return QStringLiteral("can't make the folder %1").arg(target.absolutePath());
 #ifdef Q_OS_WIN
     if (CreateHardLinkW(reinterpret_cast<const wchar_t *>(QDir::toNativeSeparators(to).utf16()),
                         reinterpret_cast<const wchar_t *>(QDir::toNativeSeparators(from).utf16()), nullptr))
-        return {};
+        return true;
 #else
     if (::link(QFile::encodeName(from).constData(), QFile::encodeName(to).constData()) == 0)
-        return {};
+        return true;
 #endif
-    return QFile::copy(from, to) ? QString() : QStringLiteral("can't copy %1 to %2").arg(from, to);
+    return QFile::copy(from, to);
+}
+
+// A file into the library. A file already at that name is VOA's own only if VOA recorded it (`ours`: canonical paths
+// of earlier imports) or it is this very download, hardlinked: then it is kept if it's the same size and replaced if
+// not (an upgrade at the same quality). Anyone else's is never touched: linked as it is if it's the same size, else
+// the import fails (audit ERR-2, ERR-4).
+struct Place {
+    QString error; // "" when it's in place
+    bool ours = true; // VOA's to record (and replace or remove later)
+    bool clash = false; // someone else's file has that name: this release can never import there
+};
+Place place(const QString &from, const QString &to, const QSet<QString> &ours)
+{
+    const QFileInfo target(to);
+    if (target.exists()) {
+        std::error_code ec;
+        const bool sameFile = std::filesystem::equivalent(QFile::encodeName(from).toStdString(), QFile::encodeName(to).toStdString(), ec);
+        if (sameFile)
+            return {};
+        const bool mine = ours.contains(VoaImport::same(to));
+        if (target.size() == QFileInfo(from).size())
+            return {{}, mine, false};
+        if (!mine)
+            return {QStringLiteral("%1 is already there, another file").arg(to), false, true};
+        const QString fresh = to + QStringLiteral(".voa-new"); // beside it, then over it in one step
+        QFile::remove(fresh);
+        if (!linkOrCopy(from, fresh))
+            return {QStringLiteral("can't copy %1 to %2").arg(from, fresh)};
+        std::filesystem::rename(QFile::encodeName(fresh).toStdString(), QFile::encodeName(to).toStdString(), ec);
+        if (ec) {
+            QFile::remove(fresh);
+            return {QStringLiteral("can't replace %1: %2").arg(to, QString::fromStdString(ec.message()))};
+        }
+        return {};
+    }
+    if (!QDir().mkpath(target.absolutePath()))
+        return {QStringLiteral("can't make the folder %1").arg(target.absolutePath())};
+    return linkOrCopy(from, to) ? Place{} : Place{QStringLiteral("can't copy %1 to %2").arg(from, to)};
 }
 
 QList<VoaImport::File> filesIn(const QString &path)
@@ -115,6 +149,9 @@ Indexers::Indexers(QObject *parent)
     q.exec(QStringLiteral("ALTER TABLE voa_monitor ADD COLUMN names TEXT")); // and the user's other names for a title
     q.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS voa_grabs (id INTEGER PRIMARY KEY, ids TEXT NOT NULL, grab TEXT NOT NULL,"
                           " state TEXT NOT NULL, message TEXT NOT NULL DEFAULT '', files TEXT NOT NULL DEFAULT '', added INTEGER NOT NULL)"));
+    // An import a quit or crash cut short is imported again (place() finds what already got there); left as
+    // 'importing', it would block that title for good (audit ERR-1).
+    q.exec(QStringLiteral("UPDATE voa_grabs SET state = 'downloading', message = '' WHERE state = 'importing'"));
     q.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS voa_titles (kind TEXT NOT NULL, id TEXT NOT NULL, added INTEGER NOT NULL,"
                           " info TEXT NOT NULL, PRIMARY KEY (kind, id))"));
     if (q.exec(QStringLiteral("SELECT info FROM voa_titles ORDER BY added DESC")))
@@ -684,7 +721,7 @@ void Indexers::sendToClient(const QString &title, const QString &magnet, const Q
         emit grabbed(title, tr("The download client isn't there."));
         return;
     }
-    const QString error = magnet.isEmpty() ? downloads->addTorrentData(torrent) : downloads->add(magnet);
+    QString error = magnet.isEmpty() ? downloads->addTorrentData(torrent) : downloads->add(magnet);
     const QStringList ids = magnet.isEmpty() ? DownloadsData::idsOfTorrent(torrent) : DownloadsData::idsOfMagnet(magnet);
     if (error.isEmpty() && !ids.isEmpty()) { // remembered, to import it once it's downloaded
         QSqlQuery q(LibraryDb::db());
@@ -692,8 +729,8 @@ void Indexers::sendToClient(const QString &title, const QString &magnet, const Q
         q.addBindValue(ids.join(QLatin1Char(',')));
         q.addBindValue(QString::fromUtf8(QJsonDocument(QJsonObject::fromVariantMap(grab)).toJson(QJsonDocument::Compact)));
         q.addBindValue(QDateTime::currentMSecsSinceEpoch());
-        if (!q.exec())
-            qWarning("voa: couldn't remember the grab");
+        if (!q.exec()) // the client has it, but VOA won't import what it doesn't remember: say so (audit ERR-10)
+            error = tr("Sent to the download client, but VOA couldn't remember it, so it won't be imported: %1").arg(q.lastError().text());
         emit importsChanged();
         watchDownloads();
     }
@@ -792,20 +829,31 @@ void Indexers::import(qint64 grabId, const QVariantMap &grab, const QString &pat
     setGrabState(grabId, QStringLiteral("importing"), {});
     QPointer<Indexers> self(this);
     const VoaAuto::EpisodeMap map = movie ? VoaAuto::EpisodeMap() : episodeMap(grab.value("tmdbId").toInt());
-    QThreadPool::globalInstance()->start([self, grabId, grab, path, root, movie, map] { // copying can take minutes
+    QSet<QString> ours; // what VOA imported before: the only files at a target name it may keep or replace (place)
+    QSqlQuery q(LibraryDb::db());
+    if (q.exec(QStringLiteral("SELECT files FROM voa_grabs WHERE state = 'imported'")))
+        while (q.next())
+            for (const QString &f : q.value(0).toString().split(QLatin1Char('\n'), Qt::SkipEmptyParts))
+                ours.insert(VoaImport::same(f));
+    QThreadPool::globalInstance()->start([self, grabId, grab, path, root, movie, map, ours] { // copying can take minutes
         const QList<VoaImport::File> files = filesIn(path);
         const QString title = grab.value("title").toString(), quality = grab.value("quality").toString();
         const int year = grab.value("year").toInt();
-        QStringList placed, errors;
+        QStringList placed, errors; // placed: VOA's own files, recorded so an upgrade may replace them
         QVariantList links; // [{ path, season, episode }] for MediaLinks
+        bool clash = false;
         auto put = [&](const QString &from, const QString &to, int season, int episode) {
-            if (const QString error = place(from, to); !error.isEmpty())
-                return errors.append(error);
-            placed.append(to);
+            const Place video = place(from, to, ours);
+            if (!video.error.isEmpty()) {
+                clash |= video.clash;
+                return errors.append(video.error);
+            }
+            if (video.ours)
+                placed.append(to);
             links.append(QVariantMap{{"path", to}, {"season", season}, {"episode", episode}});
             const QString stem = to.left(to.size() - VoaImport::extension(to).size());
             for (const auto &[sub, end] : VoaImport::subtitlesFor(from, files)) // subtitles come along, renamed the same
-                if (place(sub, stem + end).isEmpty())
+                if (const Place s = place(sub, stem + end, ours); s.error.isEmpty() && s.ours)
                     placed.append(stem + end);
         };
         if (movie) {
@@ -820,26 +868,45 @@ void Indexers::import(qint64 grabId, const QVariantMap &grab, const QString &pat
                                                    VoaImport::extension(p.path)), p.season, p.episodes.first());
         }
         QString error = errors.join(QStringLiteral("; "));
-        if (placed.isEmpty() && error.isEmpty())
+        if (links.isEmpty() && error.isEmpty())
             error = movie ? QStringLiteral("No video in the download.") : QStringLiteral("No episodes in the download could be told apart.");
-        QMetaObject::invokeMethod(self, [self, grabId, grab, placed, links, error] {
+        // Posted to the app, and self checked there: a QPointer can't be read safely on this thread (audit MEM-8).
+        QMetaObject::invokeMethod(qApp, [self, grabId, grab, placed, links, error, clash] {
             if (self)
-                self->finishImport(grabId, grab, placed, links, error);
+                self->finishImport(grabId, grab, placed, links, error, clash);
         }, Qt::QueuedConnection);
     });
 }
 
-void Indexers::finishImport(qint64 grabId, const QVariantMap &grab, const QStringList &files, const QVariantList &links, const QString &error)
+void Indexers::finishImport(qint64 grabId, const QVariantMap &grab, const QStringList &files, const QVariantList &links,
+                            const QString &error, bool clash)
 {
-    // Linked to its title, so its page plays it (Available, idea.md §7b).
-    if (auto *media = qmlEngine(this) ? qmlEngine(this)->singletonInstance<MediaLinks *>("OpenRave", "MediaLinks") : nullptr)
-        for (const QVariant &v : links) {
-            const QVariantMap l = v.toMap();
-            media->link(grab.value("kind").toString(), grab.value("tmdbId").toInt(), QUrl::fromLocalFile(l.value("path").toString()),
-                        grab.value("info").toMap(), l.value("season").toInt(), l.value("episode").toInt());
-        }
-    setGrabState(grabId, files.isEmpty() ? QStringLiteral("failed") : QStringLiteral("imported"), error, files);
-    replaceOld(grab, files); // an upgrade: the copy VOA put there before goes
+    // Linked to its title, so its page plays it (Available, idea.md §7b). Only what linked counts as imported, and
+    // only that may replace an older copy (audit ERR-3).
+    QStringList linked, why;
+    if (error.size())
+        why << error;
+    auto *media = qmlEngine(this) ? qmlEngine(this)->singletonInstance<MediaLinks *>("OpenRave", "MediaLinks") : nullptr;
+    for (const QVariant &v : links) {
+        const QVariantMap l = v.toMap();
+        const QString path = l.value("path").toString();
+        const QString failed = media ? media->link(grab.value("kind").toString(), grab.value("tmdbId").toInt(), QUrl::fromLocalFile(path),
+                                                   grab.value("info").toMap(), l.value("season").toInt(), l.value("episode").toInt())
+                                     : QString();
+        if (failed.isEmpty())
+            linked << path;
+        else
+            why << failed;
+    }
+    setGrabState(grabId, linked.isEmpty() ? QStringLiteral("failed") : QStringLiteral("imported"), why.join(QStringLiteral("; ")), files);
+    QStringList newOnes; // VOA's own new files that linked: an upgrade's old copy goes only for those
+    for (const QString &f : files)
+        if (linked.contains(f))
+            newOnes << f;
+    replaceOld(grab, newOnes);
+    // Someone else's file has the name this release would take: it can never import there, so don't grab it again.
+    if (clash && linked.isEmpty())
+        block(grab.value("release").toString(), tr("Another file already has its name in your library."));
 }
 
 QVariantList Indexers::scan(const QString &kind) const

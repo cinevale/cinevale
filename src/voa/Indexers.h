@@ -205,7 +205,8 @@ private:
     void watchDownloads();
     void checkDownloads();
     void import(qint64 grabId, const QVariantMap &grab, const QString &path);
-    void finishImport(qint64 grabId, const QVariantMap &grab, const QStringList &files, const QVariantList &links, const QString &error);
+    void finishImport(qint64 grabId, const QVariantMap &grab, const QStringList &files, const QVariantList &links, const QString &error,
+                      bool clash);
     void setGrabState(qint64 grabId, const QString &state, const QString &message, const QStringList &files = {});
 
     QNetworkAccessManager m_net;
