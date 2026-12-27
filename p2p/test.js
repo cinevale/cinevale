@@ -40,11 +40,12 @@ function sidecar (name, seed = b4a.toString(crypto.randomBytes(32), 'hex')) {
   }
 }
 
-const timer = setTimeout(() => { console.error('FAIL: timed out'); process.exit(1) }, 600000) // the whole run over the real DHT takes about 8 min
+const timer = setTimeout(() => { console.error('FAIL: timed out'); process.exit(1) }, 900000) // the whole run over the real DHT takes about 10 min
 const assert = (ok, what) => { if (!ok) throw new Error(what) }
 const throws = (fn) => { try { fn(); return false } catch { return true } }
 const count = (side, type) => side.events.filter((m) => m.type === type).length
 const until = async (side, type, ok) => { for (;;) { const m = await side.next(type); if (ok(m)) return m } }
+const waitFor = async (ok, ms) => { const end = Date.now() + ms; while (!ok() && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 100)); assert(ok(), 'timed out') }
 // JSON lines from a raw Hyperswarm link (a hand-made peer).
 const lines = (conn, cb) => {
   let buf = ''
@@ -457,6 +458,7 @@ async function joinRogue (h, others, made) {
     r.links.push(conn)
     lines(conn, (msg) => {
       if (msg.chain) r.latest = msg.chain
+      if (msg.roster) r.roster = msg.roster // the newest the host signed
       if (msg.secret) { r.secret = b4a.from(msg.secret, 'hex'); gotSecret() }
       if (!msg.auth || conn.answered) return
       conn.answered = true // a member's first line: ask to join, or once in, prove the secret
@@ -473,6 +475,14 @@ async function joinRogue (h, others, made) {
   // A takeover on its own word (all it can sign alone), built on with `then` entries, sent on every link.
   r.claim = (...then) => {
     let atk = roomstate.append(r.latest, r.swarm.keyPair, 'succeed', null, null, { fallback: true }).chain
+    for (const [op, key] of then) atk = roomstate.append(atk, r.swarm.keyPair, op, key).chain
+    for (const conn of r.links) conn.write(JSON.stringify({ chain: atk }) + '\n')
+  }
+  // An elected takeover with only its own vote, on the given roster: a majority of it when it lists only the rogue.
+  r.elect = (rosterToUse, ...then) => {
+    const s = roomstate.replay(r.latest).at(-1)
+    const votes = [{ by: r.id, sig: roomstate.signVote(s, r.swarm.keyPair, r.latest.length, 0, r.id) }]
+    let atk = roomstate.append(r.latest, r.swarm.keyPair, 'succeed', null, null, { attempt: 0, roster: rosterToUse, votes }).chain
     for (const [op, key] of then) atk = roomstate.append(atk, r.swarm.keyPair, op, key).chain
     for (const conn of r.links) conn.write(JSON.stringify({ chain: atk }) + '\n')
   }
@@ -531,28 +541,67 @@ async function catchUp () {
 }
 
 // A member takes the host role while the host is there, and builds on it (it kicks the host) so a fork rule that
-// looked only at the tip would let it stand. The other member stays with the host; a second claim, on a link that
-// could see the host, gets the claimant removed.
+// looked only at the tip would let it stand. The other member stays with the host, and the claimant is removed: its
+// link had the host's state, so it could see the host was there.
 async function takeover () {
   const h = sidecar('th')
   const m = sidecar('tm')
   const { made, hostId } = await hostRoom(h, [m], 'M')
   const rogue = await joinRogue(h, [m], made)
-  rogue.claim(['kick', hostId])
-  await new Promise((resolve) => setTimeout(resolve, 3000))
-  assert(hosts(m).every((x) => x === hostId) && hosts(h).every((x) => x === hostId), 'the takeover took: ' + hosts(m))
-  console.log('a member claiming the host role while the host is there did not take it')
-
   const removed = until(h, 'error', (e) => e.message.includes('claimed to be host'))
   const mDropped = until(m, 'peer-left', (e) => e.id === rogue.id)
-  rogue.claim(['kick', hostId]) // on the state the host answered with: a link that has synced with the host could see it
+  rogue.claim(['kick', hostId])
   await removed
   await mDropped
-  assert(hosts(m).every((x) => x === hostId), 'member followed the claimant')
-  console.log('a member that claims again is removed')
+  await new Promise((resolve) => setTimeout(resolve, 1000))
+  assert(hosts(m).every((x) => x === hostId) && hosts(h).every((x) => x === hostId), 'the takeover took: ' + hosts(m))
+  console.log('a member claiming the host role while the host is there did not take it, and was removed')
   await rogue.swarm.destroy()
   h.kill()
   m.kill()
+}
+
+// An "elected" takeover needs a majority of a roster the host signed. The host's roster lists the members linked to it,
+// so the only guest of a room holds one where its own vote is a majority, and the first guest of any room keeps one
+// from before the others came. Neither may take the host role while the host is there (audit SEC-1).
+// The rogue's copy of the room lists it (the roster can arrive before the state that adds it).
+const listed = (r) => r.latest && roomstate.replay(r.latest).at(-1).members.includes(r.id)
+async function electedTakeover () {
+  // The first guest keeps the roster from when it was alone with the host; a second member joins, and the host's
+  // rosters list both from then on. The stale roster must not elect it.
+  const h = sidecar('xh')
+  const m = sidecar('xm')
+  const { made, hostId } = await hostRoom(h, [], 'M')
+  const rogue = await joinRogue(h, [], made)
+  await waitFor(() => listed(rogue) && rogue.roster && rogue.roster.members.includes(rogue.id), 10000)
+  const stale = rogue.roster // [rogue]: its own vote is a majority of it
+  m.send({ type: 'join', code: made.code, name: 'M' })
+  const req = await h.next('join-request')
+  const joined = m.next('joined')
+  h.send({ type: 'approve', id: req.id, allow: true })
+  await joined
+  await waitFor(() => rogue.roster && rogue.roster.members.length === 2 && roomstate.replay(rogue.latest).at(-1).members.length === 3, 15000)
+  rogue.elect(stale, ['kick', hostId])
+  await new Promise((resolve) => setTimeout(resolve, 3000))
+  assert(hosts(m).every((x) => x === hostId) && hosts(h).every((x) => x === hostId), 'a stale roster elected the first guest: ' + hosts(m))
+  console.log("the first guest can't elect itself on a roster from before the others came")
+  await rogue.swarm.destroy()
+  h.kill()
+  m.kill()
+
+  // A room with one guest: every roster the host signs lists only it. It still can't elect itself while the host is
+  // there, and is removed for trying.
+  const h2 = sidecar('xh2')
+  const room2 = await hostRoom(h2, [], 'M')
+  const only = await joinRogue(h2, [], room2.made)
+  await waitFor(() => listed(only) && only.roster && only.roster.members.includes(only.id), 10000)
+  const refused = until(h2, 'error', (e) => e.message.includes('claimed to be host'))
+  only.elect(only.roster, ['kick', room2.hostId])
+  const answered = await Promise.race([refused, new Promise((resolve) => setTimeout(() => resolve(null), 5000))])
+  assert(answered !== null && hosts(h2).every((x) => x === room2.hostId), "the only guest took the host role with its own vote: " + hosts(h2))
+  console.log("a room's only guest can't elect itself while the host is there")
+  await only.swarm.destroy()
+  h2.kill()
 }
 
 // The host leaves. A rogue last in line claims the role at once, on its own word: nobody takes it, and the members
@@ -738,9 +787,16 @@ async function main () {
   if (process.argv.includes('--limits')) { // just the room limits, takeover and election (about 2 min)
     await limits()
     await takeover()
+    await electedTakeover()
     await election()
     await catchUp()
     console.log('PASS (limits)')
+    clearTimeout(timer)
+    return
+  }
+  if (process.argv.includes('--elected')) { // just the elected-takeover checks (about 1 min)
+    await electedTakeover()
+    console.log('PASS (elected)')
     clearTimeout(timer)
     return
   }
@@ -870,6 +926,7 @@ async function main () {
   await hostControl()
   await limits()
   await takeover()
+  await electedTakeover()
   await election()
   await catchUp()
   await playback()

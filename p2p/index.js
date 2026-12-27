@@ -55,7 +55,7 @@ const APPROVAL_TIMEOUT = 60000 // for someone in the room to click Allow; unansw
 const FIND_HOST_TIMEOUT = 60000 // for a guest to reach anyone in the room
 const SHUTDOWN_TIMEOUT = 3000 // leave the swarm cleanly if we can, but never hang the app
 const FLUSH_TIMEOUT = 1000 // part of the above: for our last lines (e.g. the room's end) to reach peers
-const MAX_PENDING = 8 // open join requests at once; a new one pushes out the oldest unanswered
+const MAX_PENDING = 8 // open join requests at once; when full, a new one is refused unless one address holds two
 const MAX_PENDING_PER_HOST = 2 // of those, from one address, so one machine can't fill the list
 const REQUEST_INTERVAL = 1000 // at most one new join request this often
 const MAX_UNPROVEN_BYTES = 2 * 256 * 1024 // what a link may send before it proves anything (a room state fits)
@@ -119,6 +119,7 @@ let chain = [] // the signed room state (roomstate.js); view is its replayed res
 let view = null
 let lastRequestAt = 0 // when we last showed a join request (REQUEST_INTERVAL)
 let alone = false // every member link dropped and none has synced since: a takeover now is fair (adopt)
+let aloneSince = 0 // when that happened: a takeover only moments later can't come from a real election
 let myReady = 'none' // what we last told members about our player
 let myCasting = false // and whether it plays on a TV
 let lastMedia = null // host: the last playback state we sent, for members who arrive between states
@@ -322,6 +323,7 @@ function onConnection (conn, info) {
     else emit({ type: 'peer', id, name })
     ping(conn) // a clock sample at once, so the host's first state is placed right (see 'media' below)
     if (chain.length && !chainSent) send(conn, { chain }) // now that they're in: our copy of the room state
+    if (chain.length) conn.synced = true // it has our state: what it signs from now on, it signed seeing us (adopt)
     if (knownCode()) send(conn, { code: knownCode() })
     send(conn, { ready: myReady, casting: myCasting }) // every member keeps it, so a new host already knows who is ready
     if (roster && view && view.host !== me) send(conn, { roster }) // a member who joined after the host left
@@ -473,7 +475,13 @@ function onConnection (conn, info) {
       // push a real guest's request out. Hyperswarm retries, so an honest guest refused now gets through later.
       if (now() - lastRequestAt < REQUEST_INTERVAL) return conn.destroy()
       if ([...pending.values()].filter((c) => addressOf(c) === addressOf(conn)).length >= MAX_PENDING_PER_HOST) return conn.destroy()
-      if (pending.size >= MAX_PENDING) pending.values().next().value.destroy() // the oldest unanswered (Map order)
+      if (pending.size >= MAX_PENDING) { // full: room only by dropping one of two requests from one address (audit SEC-4)
+        const from = new Map()
+        for (const c of pending.values()) from.set(addressOf(c), [...(from.get(addressOf(c)) || []), c])
+        const doubled = [...from.values()].find((cs) => cs.length >= MAX_PENDING_PER_HOST)
+        if (!doubled) return conn.destroy()
+        doubled[doubled.length - 1].destroy() // that address's newer one: its older one stays
+      }
       lastRequestAt = now()
       state = 'requesting'
       clearTimeout(timer)
@@ -508,7 +516,10 @@ function onConnection (conn, info) {
     if (state !== 'member' || peers.get(id) !== conn) return // never admitted, or replaced by a newer connection
     peers.delete(id)
     emit({ type: 'peer-left', id, name })
-    if (peers.size === 0) alone = true // nobody could reach us: a takeover from now on is fair (adopt)
+    if (peers.size === 0) { // nobody could reach us: a takeover from now on is fair (adopt), once it could be real
+      alone = true
+      aloneSince = now()
+    }
     if (view && id === view.host) lastSawHost = now() // the election counts from here (electionTick)
     sendRoster()
   })
@@ -656,15 +667,37 @@ function adopt (theirs, from) {
     return true
   }
   for (let i = Math.max(r.d, 1); i < r.chain.length; i++) {
-    // An elected takeover proves a majority of the host's roster lost it: taken as is, even by the old host.
-    if (r.chain[i].op !== 'succeed' || !roomstate.fallback(r.chain[i])) continue
+    if (r.chain[i].op !== 'succeed') continue
     const old = r.states[i - 1].host
     const claimant = r.chain[i].by
-    // A takeover of us: only a question while our own chain still says we're host (a rejoining ex-host has none).
-    if (old === me && view && view.host === me) {
-      // We lost every link and no member has synced with us since, and this claim comes on a fresh link (signed out
-      // of our sight): fair, step down, however long we were gone. A link that has synced could see us.
-      if (alone && !(from && from.synced)) break
+    const ofUs = old === me && view && view.host === me // only a question while our own chain says we're host
+    const soon = alone && now() - aloneSince < VOTE_AFTER // we lost every link only moments ago
+    if (!roomstate.fallback(r.chain[i])) {
+      // An elected takeover proves a majority of the host's roster lost it: taken as is, even by the old host, unless
+      // its roster is older than one that host signed since (a smaller room's, where the claimant may have been a
+      // majority on its own), its author has a link to us that has synced (it could see us), or it comes on a fresh
+      // link moments after we lost every link, too soon for a real election (audit SEC-1).
+      if (roster && view && old === view.host && r.chain[i].proof.roster.seq < roster.seq) {
+        send(from, { chain })
+        return true
+      }
+      const seen = peers.get(claimant) // on this link or another one still open
+      if (ofUs && seen && seen.synced) {
+        misbehaved(seen, 'claimed to be host while the host was there')
+        return true
+      }
+      if (ofUs && soon) {
+        send(from, { chain })
+        return true
+      }
+      continue
+    }
+    // A takeover of us on one member's word.
+    if (ofUs) {
+      // We lost every link a while ago and no member has synced with us since, and this claim comes on a fresh link
+      // (signed out of our sight): fair, step down. A link that has synced could see us, and a claim moments after
+      // we lost every link is someone bouncing its link to look like it lost us (audit SEC-1).
+      if (alone && !soon && !(from && from.synced)) break
       if (from && from.peerId === claimant && from.synced) { // signed while linked to us: it could see we're here
         misbehaved(from, 'claimed to be host while the host was there')
         return true

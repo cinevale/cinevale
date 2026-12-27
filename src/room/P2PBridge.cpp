@@ -20,6 +20,13 @@ namespace {
 
 constexpr qint64 MaxUnterminatedOutput = 4 * 1024 * 1024; // the sidecar caps its own lines far below this
 
+// An iptv-org channel ID and stream index from a peer, as the sidecar checks them (p2p/index.js channelOk).
+bool validChannel(const QString &id, int stream)
+{
+    static const QRegularExpression channelId(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$"));
+    return channelId.match(id).hasMatch() && stream >= 0 && stream <= 999;
+}
+
 } // namespace
 
 P2PBridge::P2PBridge(QObject *parent)
@@ -378,6 +385,14 @@ void P2PBridge::handle(const QJsonObject &msg)
         QJsonObject state = msg;
         if (QJsonObject file = state.value("file").toObject(); !file.isEmpty()) {
             file.insert("name", PeerName::clean(file.value("name").toString(), MaxFileNameLength));
+            // A web video's ID, an iptv-org channel and stream: checked here too, as for a member's request below.
+            if (file.contains("video") && !VideoLink::isId(file.value("video").toString()))
+                file.remove("video");
+            if ((file.contains("channel") || file.contains("stream"))
+                && !validChannel(file.value("channel").toString(), file.value("stream").toInt(-1))) {
+                file.remove("channel");
+                file.remove("stream");
+            }
             // A linked title (MediaLinks.h): TMDB IDs, episode and hash only, each checked (the sidecar did too).
             if (file.contains("title")) {
                 static const QRegularExpression hash(QStringLiteral("^[0-9a-f]{40}$"));
@@ -413,10 +428,9 @@ void P2PBridge::handle(const QJsonObject &msg)
             return;
         }
         if (action == QLatin1String("channel")) { // the sidecar checked it too
-            static const QRegularExpression channelId(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$"));
             const QString id = msg.value("channel").toString();
             const int stream = msg.value("stream").toInt(-1);
-            if (channelId.match(id).hasMatch() && stream >= 0 && stream <= 999)
+            if (validChannel(id, stream))
                 emit channelRequested(msg.value("from").toString(), id, stream);
             return;
         }
