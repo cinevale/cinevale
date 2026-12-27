@@ -23,10 +23,10 @@ aspect ratio and crop, full screen, keyboard shortcuts, and recording what you w
 | **iptv** 📚 | Free live TV channels from around the world, on a TV-style screen. |
 | **available** 📚 | Everything on this computer in one place: your linked movies and series, and your recordings. |
 | **downloads** 📚 | *Experimental.* A torrent client: add a magnet link or a .torrent file, watch it download and seed, with speed limits, seeding, queue and network options. Built in, or through your own qBittorrent. Closing the window keeps it (and VOA) running; quit with Ctrl+Q. |
-| **voa** 📚 | *Experimental.* Find movies and series on your own indexers (through your Prowlarr or Jackett), download them and file them into your library, like Radarr and Sonarr in one. OpenRave comes with no indexers. |
+| **voa** 📚 | *Experimental.* Find movies and series on your own indexers (through your Prowlarr or Jackett), download them and file them into your library, like Radarr and Sonarr in one. It files only what it downloaded, never touches your own files, and imports only from a download client on this computer. OpenRave comes with no indexers. |
 | **usenet** 📚 | *Experimental.* VOA's Usenet releases, sent to your own SABnzbd or NZBGet on this computer. Off unless you ask: VOA uses torrents only without it. |
 | **requests** 📚 | Its own page in the library, for what comes next. |
-| **rooms** | Watch together with friends, in step, peer to peer: no accounts, no servers. Invite with a code; chat included. |
+| **rooms** | Watch together with friends, in step, peer to peer: no accounts, no servers. Invite with a code; chat included. Nobody can take over the room while its host is there. |
 | **cast** | *Experimental.* Play on a TV on your home network: Cast devices and DLNA smart TVs. |
 | **web-video** | Play links from the video site, and trailers on title pages. Off until you turn it on. |
 | **tray** | *Experimental.* A tray (menu bar) icon, like a desktop app's: close the window and OpenRave runs on, with downloads, VOA, a TV or a room showing there; shortcuts to Downloads, Requests, VOA and Settings; Quit; start at login. |

@@ -162,10 +162,14 @@ film-strip button behind the header's **<** arrow). It's being built in stages (
   its episodes; samples stay behind; subtitles come along, renamed the same. Each file is a hardlink of the download
   where the disk allows, so it keeps seeding with no extra space, and a copy where it doesn't. It's linked to its
   title, so Play on its page plays it. **Activity**, on the VOA page, shows what was grabbed and how its import went.
-  Without the folder set, a finished download waits and is imported once it is.
+  Without the folder set, a finished download waits and is imported once it is. An import cut short by quitting or a
+  crash runs again at the next start. A file already at the name VOA would use is left alone unless VOA put it there:
+  if it's the same size it's linked as it is (and stays yours: an upgrade never deletes it), if not the import fails
+  and that release isn't grabbed again. A file VOA did put there is replaced by an upgrade at the same quality.
 - **An existing library.** **Find movies in my folder** (or series) reads the folder, matches each entry to TMDB by
   name and year, and lists them: sure matches can be added together, the rest one by one after a look. Added ones
-  join VOA's list and are linked where they are; nothing moves.
+  join VOA's list and are linked where they are; nothing moves. The folder is read without holding up the window, and
+  an empty one says so.
 - **Quality profiles and custom formats**, as in Radarr: a profile is the qualities wanted (worst to best), the one
   that's good enough (the cutoff), whether to upgrade, and how custom formats score with a minimum score; a custom
   format is a named set of conditions on a release (its name or group matching a pattern, its resolution, source,
@@ -188,9 +192,11 @@ film-strip button behind the header's **<** arrow). It's being built in stages (
   names** on a title's page are names releases use that TMDB doesn't know (a fansub group's romanization, say
   "Sousou no Frieren"): they count like its title in searches, RSS and imports. A name carrying two titles
   ("Romaji (English)", "A | B") matches either.
-- **Local clients only.** VOA imports only from a download client on this
-  computer: with qBittorrent on another one (or in a container that saves under other paths), Downloads still works,
-  but imports fail with "The files aren't on this computer".
+- **Local clients only.** VOA imports only from a download client on this computer: with qBittorrent on another one,
+  Downloads still works, but imports fail ("qBittorrent is on another computer"), and the same for one in a container
+  that saves under other paths ("The files aren't on this computer"). A download the client says is a whole disk or
+  your home folder isn't imported either. Prowlarr indexers set to "Redirect" work: OpenRave follows the redirect to the
+  indexer's .torrent itself.
 - What you search for and download is up to you and the law where you live. Prowlarr's and Jackett's links carry their API key, so
   OpenRave never shows, logs or shares them; the key is kept in `config.ini`, like the TMDB key.
 
@@ -243,7 +249,9 @@ looked after from there.
 - **Host control.** Each install has its own key, and each room gets a key derived from it, so nobody can pass as
   another member. The host signs the room's rules: who may let people in, who may control playback, who's a member.
   The host can remove someone, end the room, or hand over; if the host leaves, the next member in line takes over,
-  and nobody can take over while the host is still there. Members who reconnect get straight back in.
+  and nobody can take over while the host is still there: not by claiming the role, not with an election on an old,
+  smaller list of members, and not by dropping and rejoining to look as if the host were gone. A member who tries while
+  it can see the host is removed. Members who reconnect get straight back in.
 - **Limits on who gets in.** The host can make a new invite code (the old one stops working) or close invitations. Where
   anyone can let people in, each person the host let in can bring in up to 8 more, and removing someone removes
   everyone they brought in.
@@ -337,7 +345,9 @@ build it only for testing. The commands are in [build.md](build.md#controlling-t
 
 Everything OpenRave saves lives in `~/.openrave` (override with `OPENRAVE_HOME`), readable only by you:
 `config.ini` for settings (and which extensions are on), `library.db` for your favourites, linked files, and VOA's list and its grabs (only with
-`library`; an older `favorites.json` is read into it once), `downloads/` for the built-in torrent client's state (each
+`library`; an older `favorites.json` is read into it once; beside it, SQLite's `library.db-wal` and `-shm`; VOA keeps
+the newest 200 failed grabs and forgets a blocked release after a year), `instance.sock` while OpenRave runs (so a
+second start shows the running one; in builds with downloads or the tray), `downloads/` for the built-in torrent client's state (each
 torrent's resume data, and the session; only with `downloads`; the files themselves go to the download folder; with
 the debug log on, `client.log` too), `voa-profiles.json` for VOA's quality profiles and custom formats (only with
 `voa`; Prowlarr's and the Usenet client's keys are in `config.ini`), `node_priv_key.json` for your identity (keep it private;
@@ -358,5 +368,11 @@ who is asking. If a code gets around, the host makes a new one. Details and know
 Downloads and VOA keep their keys (qBittorrent's login, Prowlarr's API key, SABnzbd's key or NZBGet's login) in
 `config.ini`, readable only by you. Prowlarr's and SABnzbd's keys travel in their URLs, so VOA never logs those URLs
 and hides the keys in any error it shows. Results from indexers are untrusted: a release can only point back at your
-own Prowlarr, and the names it brings are made safe before they become file names, so nothing can land outside your
-library folders.
+own Prowlarr or Jackett, and the names it brings are made safe before they become file names, so nothing can land
+outside your library folders.
+
+Answers from the network (indexers, download and Usenet clients, TVs, iptv-org, TMDB) are cut off once they're bigger
+than OpenRave would ever read, as they arrive. Requests nobody clicked on (IPTV checks and logos) only go to public
+hosts, a redirect's target checked by the address it resolves to. While casting, OpenRave's file server answers only
+the TV, a few links at a time, and a TV keeps the address it was first heard from, so another machine can't answer in
+its name. In a room, a link that hasn't proved it knows the room must do so within two seconds.

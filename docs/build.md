@@ -132,7 +132,7 @@ kind. It's meant for your own machines: build it on the oldest one you'll run it
 ### Tests
 
 ```sh
-ctest --test-dir build                  # unit tests: C++ (including IPTV's list, stream pick and tile colours, casting, the download client's data, VOA's release names, Torznab, profiles, automation and Usenet answers), extension manifests, and the feature menu and setup (with Python)
+ctest --test-dir build                  # unit tests: C++ (including IPTV's list, stream pick and tile colours, casting, the cast file server, redirect checks, the download client's data, VOA's release names, Torznab, profiles, automation and Usenet answers), extension manifests, and the feature menu and setup (with Python)
 cd p2p && npx bare test.js --offline    # P2P core, quick checks; `npm test` runs the full one over the real DHT
 cd resolver && npm test                 # web-video stream pick, offline
 sh tests/watch_party.sh [host|free|video|request|channel|linked] build/test   # two app copies in one room (needs `make test`)
@@ -143,6 +143,7 @@ python3 tests/cast_room.py build/test/openrave.app/Contents/MacOS/openrave   # c
 python3 tests/voa_auto_local.py build/test/openrave.app/Contents/MacOS/openrave   # VOA's automation: grab on add, RSS upgrades, the cutoff, dead downloads (make test runs it)
 python3 tests/voa_usenet_local.py build/test/openrave.app/Contents/MacOS/openrave # VOA's Usenet (usenet): a pretend SABnzbd and NZBGet (make test runs it)
 python3 tests/voa_local.py build/test/openrave.app/Contents/MacOS/openrave   # VOA search, grab and import, with a pretend Prowlarr and Jackett (make test runs it)
+python3 tests/voa_qbt_local.py build/test/openrave.app/Contents/MacOS/openrave   # VOA imports only from a qBittorrent on this computer (make test runs it)
 python3 tests/tray_local.py build/test/openrave.app/Contents/MacOS/openrave   # the tray: its menu, closing to it, a start at login, a room kept (make test runs it)
 python3 tests/downloads_local.py build/test/openrave.app/Contents/MacOS/openrave   # the torrent client, seeded on this computer only (make test runs it; needs libtorrent's Python bindings)
 ```
