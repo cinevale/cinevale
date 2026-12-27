@@ -2,6 +2,7 @@
 
 #include <QHash>
 #include <QNetworkAccessManager>
+#include <QThreadPool>
 #include <QPointer>
 #include <QQuickAsyncImageProvider>
 #include <QSet>
@@ -26,5 +27,6 @@ private:
     QHash<QUrl, QList<Waiter>> m_inflight; // downloads under way and who waits for each; main thread only
     QHash<QUrl, QPointer<QNetworkReply>> m_replies; // their replies, once started
     QNetworkAccessManager m_net; // lives on the main thread, where the provider is made; used only from there
+    QThreadPool m_pool; // decoding and saving; its own, so quitting waits for these only (audit THR-4)
     QSet<QString> m_gone; // quiet downloads that failed this run (dead logos): not asked again; main thread only
 };

@@ -242,6 +242,14 @@ static mpv_handle *createMpv()
     return mpv_create();
 }
 
+// mpv cores shut down here, not on the shared pool, where one stuck on a slow stream would hold up TMDB answers and
+// pictures (audit THR-5). Destroyed at exit, after the last player, waiting for those still shutting down.
+static QThreadPool &teardownPool()
+{
+    static QThreadPool pool;
+    return pool;
+}
+
 MpvPlayer::MpvPlayer(QQuickItem *parent)
     : QQuickFramebufferObject(parent)
     , m_link(std::make_shared<MpvLink>())
@@ -252,7 +260,7 @@ MpvPlayer::MpvPlayer(QQuickItem *parent)
         // while the core still sends events as it shuts down on the pool.
         if (mpv) {
             mpv_set_wakeup_callback(mpv, nullptr, nullptr);
-            QThreadPool::globalInstance()->start([mpv] { mpv_terminate_destroy(mpv); });
+            teardownPool().start([mpv] { mpv_terminate_destroy(mpv); });
         }
     })
 {
@@ -326,7 +334,17 @@ MpvPlayer::MpvPlayer(QQuickItem *parent)
 
 MpvPlayer::~MpvPlayer()
 {
+    // A recording still running stops and is saved like any other (audit THR-10): its trim finishes on m_trimming,
+    // and the answers it and earlier trims posted to us are handled now, while we're still here, instead of dropped.
+    // A picture mpv hasn't taken yet can't come any more: those are saved without one.
+    if (recording())
+        stopRecording();
     m_trimming.waitForDone(); // a recording being trimmed is replaced whole, not left half-written
+    QCoreApplication::sendPostedEvents(this, QEvent::MetaCall);
+    for (const QString &file : m_saving.keys()) {
+        m_saving[file].waiting = 1;
+        savedPart(file); // its note, so Available lists it
+    }
     QObject::disconnect(m_swapped);
     // From here on mpv's threads can't post to us. Calls already queued go with this object (Qt drops them).
     QMutexLocker guard(&m_link->lock);

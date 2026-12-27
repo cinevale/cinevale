@@ -10,7 +10,10 @@
 #include <QObject>
 #include <QDate>
 #include <QPointer>
+#include <QThreadPool>
 #include <QTimer>
+#include <atomic>
+#include <memory>
 #include <functional>
 #include <QUrl>
 #include <QVariantList>
@@ -65,6 +68,7 @@ class Indexers : public QObject
 
 public:
     explicit Indexers(QObject *parent = nullptr);
+    ~Indexers() override; // stops a copy in progress and waits for it
 
     QString prowlarrUrl() const { return m_base.toString(); }
     QString manager() const { return m_jackett ? QStringLiteral("jackett") : QStringLiteral("prowlarr"); }
@@ -210,6 +214,11 @@ private:
     void setGrabState(qint64 grabId, const QString &state, const QString &message, const QStringList &files = {});
 
     QNetworkAccessManager m_net;
+    // Imports copy here, one at a time, off the shared pool: a copy can take minutes (audit THR-4, THR-5). At quit the
+    // copy stops (m_stopImports) and is imported again at the next start.
+    QThreadPool m_imports;
+    bool m_checkingDownloads = false; // checkDownloads is running (it mustn't re-enter itself)
+    std::shared_ptr<std::atomic<bool>> m_stopImports = std::make_shared<std::atomic<bool>>(false);
     QUrl m_base;
     QString m_key, m_problem;
     bool m_jackett = false; // the indexer manager is Jackett (torrents only), not Prowlarr

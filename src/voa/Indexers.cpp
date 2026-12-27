@@ -22,6 +22,7 @@
 #include <QNetworkReply>
 #include <QQmlEngine>
 #include <QSaveFile>
+#include <QScopedValueRollback>
 #include <QHostInfo>
 #include <QSettings>
 #include <QSqlError>
@@ -40,7 +41,7 @@ constexpr qint64 MaxAnswer = 16 * 1024 * 1024;
 constexpr int MaxFiles = 5000; // a download's files, or a library folder's: a scan stops here
 
 // A hardlink where the disk allows (no extra space, and the torrent keeps seeding), else a copy. False if neither.
-bool linkOrCopy(const QString &from, const QString &to)
+bool linkOrCopy(const QString &from, const QString &to, const std::atomic<bool> &stop)
 {
 #ifdef Q_OS_WIN
     if (CreateHardLinkW(reinterpret_cast<const wchar_t *>(QDir::toNativeSeparators(to).utf16()),
@@ -50,7 +51,7 @@ bool linkOrCopy(const QString &from, const QString &to)
     if (::link(QFile::encodeName(from).constData(), QFile::encodeName(to).constData()) == 0)
         return true;
 #endif
-    return QFile::copy(from, to);
+    return VoaImport::copyStoppable(from, to, stop);
 }
 
 // A file into the library. A file already at that name is VOA's own only if VOA recorded it (`ours`: canonical paths
@@ -62,7 +63,7 @@ struct Place {
     bool ours = true; // VOA's to record (and replace or remove later)
     bool clash = false; // someone else's file has that name: this release can never import there
 };
-Place place(const QString &from, const QString &to, const QSet<QString> &ours)
+Place place(const QString &from, const QString &to, const QSet<QString> &ours, const std::atomic<bool> &stop)
 {
     const QFileInfo target(to);
     if (target.exists()) {
@@ -77,7 +78,7 @@ Place place(const QString &from, const QString &to, const QSet<QString> &ours)
             return {QStringLiteral("%1 is already there, another file").arg(to), false, true};
         const QString fresh = to + QStringLiteral(".voa-new"); // beside it, then over it in one step
         QFile::remove(fresh);
-        if (!linkOrCopy(from, fresh))
+        if (!linkOrCopy(from, fresh, stop))
             return {QStringLiteral("can't copy %1 to %2").arg(from, fresh)};
         std::filesystem::rename(QFile::encodeName(fresh).toStdString(), QFile::encodeName(to).toStdString(), ec);
         if (ec) {
@@ -88,7 +89,7 @@ Place place(const QString &from, const QString &to, const QSet<QString> &ours)
     }
     if (!QDir().mkpath(target.absolutePath()))
         return {QStringLiteral("can't make the folder %1").arg(target.absolutePath())};
-    return linkOrCopy(from, to) ? Place{} : Place{QStringLiteral("can't copy %1 to %2").arg(from, to)};
+    return linkOrCopy(from, to, stop) ? Place{} : Place{QStringLiteral("can't copy %1 to %2").arg(from, to)};
 }
 
 QList<VoaImport::File> filesIn(const QString &path)
@@ -115,6 +116,7 @@ QString keyOf(const TorznabData::Release &r)
 Indexers::Indexers(QObject *parent)
     : QObject(parent)
 {
+    m_imports.setMaxThreadCount(1); // one import at a time: copies to one disk go no faster in parallel
     QSettings s(AppHome::configFile(), QSettings::IniFormat);
     m_base = QUrl(s.value("voa/prowlarrUrl").toString()); // the indexer manager's, Prowlarr's or Jackett's (voa/manager)
     m_key = s.value("voa/prowlarrKey").toString();
@@ -209,6 +211,12 @@ QVariantList Indexers::list() const
                                               ? (QStringList{i.caps.movie.join(','), i.caps.tv.join(',')}.join(QStringLiteral(" / ")))
                                               : i.caps.error}});
     return out;
+}
+
+Indexers::~Indexers()
+{
+    m_stopImports->store(true); // a copy in progress stops at its next chunk; the import runs again at the next start
+    m_imports.waitForDone();
 }
 
 QString Indexers::setup(const QString &url, const QString &key, const QString &manager)
@@ -778,6 +786,11 @@ void Indexers::watchDownloads()
 
 void Indexers::checkDownloads()
 {
+    // Removing a stalled download (checkStalled) changes the list, which calls this again at once: that inner run
+    // would handle the same stall a second time and grab twice (audit THR-6). The next tick sees the new list.
+    if (m_checkingDownloads)
+        return;
+    const QScopedValueRollback<bool> checking(m_checkingDownloads, true);
 #ifdef OPENRAVE_USENET
     checkUsenet();
 #endif
@@ -835,7 +848,7 @@ void Indexers::import(qint64 grabId, const QVariantMap &grab, const QString &pat
         while (q.next())
             for (const QString &f : q.value(0).toString().split(QLatin1Char('\n'), Qt::SkipEmptyParts))
                 ours.insert(VoaImport::same(f));
-    QThreadPool::globalInstance()->start([self, grabId, grab, path, root, movie, map, ours] { // copying can take minutes
+    m_imports.start([self, grabId, grab, path, root, movie, map, ours, stop = m_stopImports] { // copying can take minutes
         const QList<VoaImport::File> files = filesIn(path);
         const QString title = grab.value("title").toString(), quality = grab.value("quality").toString();
         const int year = grab.value("year").toInt();
@@ -843,7 +856,7 @@ void Indexers::import(qint64 grabId, const QVariantMap &grab, const QString &pat
         QVariantList links; // [{ path, season, episode }] for MediaLinks
         bool clash = false;
         auto put = [&](const QString &from, const QString &to, int season, int episode) {
-            const Place video = place(from, to, ours);
+            const Place video = place(from, to, ours, *stop);
             if (!video.error.isEmpty()) {
                 clash |= video.clash;
                 return errors.append(video.error);
@@ -853,7 +866,7 @@ void Indexers::import(qint64 grabId, const QVariantMap &grab, const QString &pat
             links.append(QVariantMap{{"path", to}, {"season", season}, {"episode", episode}});
             const QString stem = to.left(to.size() - VoaImport::extension(to).size());
             for (const auto &[sub, end] : VoaImport::subtitlesFor(from, files)) // subtitles come along, renamed the same
-                if (const Place s = place(sub, stem + end, ours); s.error.isEmpty() && s.ours)
+                if (const Place s = place(sub, stem + end, ours, *stop); s.error.isEmpty() && s.ours)
                     placed.append(stem + end);
         };
         if (movie) {

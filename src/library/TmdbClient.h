@@ -5,6 +5,7 @@
 #include <QJSValue>
 #include <QUrl>
 #include <QNetworkAccessManager>
+#include <QThreadPool>
 #include <QObject>
 #include <QtQml/qqmlregistration.h>
 
@@ -38,6 +39,7 @@ private:
     void answer(QJSValue callback, const QVariant &data, const QString &error);
 
     QNetworkAccessManager m_net; // at most 6 requests at a time to one host, well under TMDB's rate limit
+    QThreadPool m_pool; // cache reads and writes; its own, so quitting waits for these only, not a VOA copy (audit THR-4)
     QString m_token;
     struct Kept { QVariant data; qint64 at; }; // at: when TMDB gave it (ms since the epoch)
     static constexpr int MemoryEntries = 200; // recent answers; the oldest goes when full

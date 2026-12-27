@@ -5,14 +5,36 @@
 #include "VoaAuto.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QList>
 #include <QString>
+#include <atomic>
 
 // Where a finished download's files go, and which (build feature "voa", idea.md §7e stage 3): named as Radarr and
 // Sonarr name them by default, inside the user's Movies and Series folders. Pure, so it's tested in tests/voa_test.cpp;
 // Indexers does the moving.
 namespace VoaImport {
+
+// A copy that stops when told to (the app quitting): written beside the target as .part, then renamed into place, so
+// a stopped or failed copy leaves nothing half-written at the target.
+inline bool copyStoppable(const QString &from, const QString &to, const std::atomic<bool> &stop)
+{
+    QFile in(from), out(to + QStringLiteral(".part"));
+    if (!in.open(QIODevice::ReadOnly) || !out.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        return false;
+    QByteArray chunk(4 * 1024 * 1024, Qt::Uninitialized);
+    for (qint64 got; !stop && (got = in.read(chunk.data(), chunk.size())) > 0;)
+        if (out.write(chunk.constData(), got) != got)
+            break;
+    const bool done = !stop && in.atEnd() && out.error() == QFileDevice::NoError;
+    out.close();
+    if (!done || !QFile::rename(out.fileName(), to)) {
+        QFile::remove(out.fileName());
+        return false;
+    }
+    return true;
+}
 
 // One spelling per file: MediaLinks and VOA's records may each have reached it another way (macOS's /var is /private/var).
 inline QString same(const QString &path)

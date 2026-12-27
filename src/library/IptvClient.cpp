@@ -173,6 +173,9 @@ void IptvClient::fetched()
         }, Qt::QueuedConnection);
     });
     connect(worker, &QThread::finished, worker, &QObject::deleteLater);
+    // Quitting mid-parse waits for it: left running, it would read file-scope data as the app's statics are torn down
+    // (audit THR-9). A parse takes a few seconds; one that already ended took this connection with it.
+    connect(qApp, &QCoreApplication::aboutToQuit, worker, [worker] { worker->wait(); });
     worker->start();
 }
 

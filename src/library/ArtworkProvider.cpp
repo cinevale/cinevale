@@ -178,7 +178,7 @@ QQuickImageResponse *ArtworkProvider::requestImageResponse(const QString &id, co
 
 ArtworkProvider::~ArtworkProvider()
 {
-    QThreadPool::globalInstance()->waitForDone(); // nothing left that could reach m_net once it's gone
+    m_pool.waitForDone(); // nothing left that could reach m_net once it's gone
 }
 
 #ifdef OPENRAVE_IPTV
@@ -224,7 +224,7 @@ void ArtworkProvider::fetch(QQuickImageResponse *r, const QString &dir, const QS
     auto *response = static_cast<ArtResponse *>(r);
     response->setOnCancel(nullptr);
     const QString file = dir + QLatin1Char('/') + name;
-    QThreadPool::globalInstance()->start([this, response, file, dir, url, requestedSize, quiet, name, radius] {
+    m_pool.start([this, response, file, dir, url, requestedSize, quiet, name, radius] {
         QFile cached(file);
         if (cached.open(QIODevice::ReadOnly)) {
             const QImage image = decode(cached.readAll(), requestedSize, quiet, radius);
@@ -312,7 +312,7 @@ void ArtworkProvider::finishWaiting(const QUrl &url, const QByteArray &bytes, co
         static_cast<ArtResponse *>(w.response)->setOnCancel(nullptr); // decoding now: too late to cancel
     if (quiet && !ok)
         m_gone.insert(name);
-    QThreadPool::globalInstance()->start([waiting, bytes, ok, error, file, dir, quiet, name] {
+    m_pool.start([waiting, bytes, ok, error, file, dir, quiet, name] {
         bool saved = false;
         for (const Waiter &w : waiting) {
             const QImage image = ok ? decode(bytes, w.size, quiet, w.radius) : QImage();

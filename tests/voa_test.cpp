@@ -6,6 +6,7 @@
 #include "VoaProfiles.h"
 #include "VoaUsenet.h"
 
+#include <QTemporaryDir>
 #include <cstdio>
 
 static int failures = 0;
@@ -207,6 +208,21 @@ int main()
     jackettError.clear();
     parseIndexers("<html><body>Login</body></html>", &jackettError);
     expectText(jackettError, "not a Torznab answer", "Jackett: a login page isn't a list");
+
+    // A copy into the library: whole, or (stopped, as at quit) nothing at the target and no .part left behind.
+    {
+        QTemporaryDir dir;
+        const QString from = dir.filePath("film.mkv"), to = dir.filePath("Film (2020).mkv");
+        QFile src(from);
+        expect(src.open(QIODevice::WriteOnly) && src.write(QByteArray(9 * 1024 * 1024 + 7, 'x')) > 0, true, "copy: the test file"); // more than one chunk, not a whole number
+        src.close();
+        const std::atomic<bool> go{false}, stop{true};
+        expect(VoaImport::copyStoppable(from, to, go) && QFileInfo(to).size() == 9 * 1024 * 1024 + 7
+               && !QFile::exists(to + ".part"), true, "copy: whole, and no .part left");
+        QFile::remove(to);
+        expect(!VoaImport::copyStoppable(from, to, stop) && !QFile::exists(to) && !QFile::exists(to + ".part"), true,
+               "copy stopped: nothing at the target, no .part");
+    }
 
     // Import: names and files
     using namespace VoaImport;

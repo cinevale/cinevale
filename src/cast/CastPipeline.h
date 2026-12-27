@@ -23,6 +23,12 @@ struct Source {
     bool live = false; // live TV: no seeking, sent to the TV as live
 };
 
+// Cast work on threads of its own (a stream being made, a probe) is counted, so the app can wait for it at quit instead
+// of leaving it running while its statics are torn down (audit THR-9). waitForWorkers gives up after ms.
+void workerStarted();
+void workerDone();
+void waitForWorkers(int ms);
+
 // What's in a file or link: its container and streams (a web video's: the picture's, with the sound's audio). nullopt
 // if FFmpeg can't open it.
 std::optional<CastFormats::Probe> probe(const Source &source);

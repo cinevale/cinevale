@@ -1,5 +1,6 @@
 #include "CastPipeline.h"
 
+#include <QDeadlineTimer>
 #include <QMetaObject>
 #include <QRegularExpression>
 #include <cstring>
@@ -72,6 +73,32 @@ QString tag(AVStream *s, const char *key)
 }
 
 } // namespace
+
+namespace {
+QMutex workersLock;
+QWaitCondition workersDone;
+int workers = 0;
+} // namespace
+
+void CastPipeline::workerStarted()
+{
+    QMutexLocker lock(&workersLock);
+    ++workers;
+}
+
+void CastPipeline::workerDone()
+{
+    QMutexLocker lock(&workersLock);
+    if (--workers == 0)
+        workersDone.wakeAll();
+}
+
+void CastPipeline::waitForWorkers(int ms)
+{
+    QDeadlineTimer deadline(ms);
+    QMutexLocker lock(&workersLock);
+    while (workers > 0 && workersDone.wait(&workersLock, deadline)) {}
+}
 
 std::optional<CastFormats::Probe> CastPipeline::probe(const Source &source)
 {
@@ -227,7 +254,11 @@ CastStream::CastStream(const CastPipeline::Source &source, const CastFormats::Pl
     m_state->maxHeight = maxHeight;
     m_state->owner = this;
     open(QIODevice::ReadOnly);
-    std::thread([state = m_state] { run(state); }).detach();
+    CastPipeline::workerStarted();
+    std::thread([state = m_state] {
+        run(state);
+        CastPipeline::workerDone();
+    }).detach();
 }
 
 CastStream::~CastStream()
@@ -343,10 +374,10 @@ void CastStream::run(const std::shared_ptr<State> &s)
 
     const auto fail = [&why](const QString &text) { if (why.isEmpty()) why = text; return false; };
     const auto setup = [&]() -> bool {
-        if (!in.open(s->source.video, s->source, nullptr))
+        if (!in.open(s->source.video, s->source, &s->stop)) // Stop (or quitting) interrupts a stalled read
             return fail(s->source.video.contains(QLatin1String("://")) ? CastStream::tr("Couldn't open the stream.") : CastStream::tr("Couldn't open the file."));
         if (!s->source.audio.isEmpty()) {
-            if (!sound.open(s->source.audio, s->source, nullptr))
+            if (!sound.open(s->source.audio, s->source, &s->stop))
                 return fail(CastStream::tr("Couldn't open the stream's sound."));
             ain = &sound;
         }

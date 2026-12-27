@@ -3,6 +3,7 @@
 #include "CastV2Client.h"
 #include "DlnaClient.h"
 
+#include <QScopeGuard>
 #include <QCoreApplication>
 #include <QFileInfo>
 #include <QMimeDatabase>
@@ -22,6 +23,8 @@ CastSession::~CastSession()
 {
     if (m_client)
         m_client->close(); // the TV stops with the app
+    m_server.clear(); // streams being made stop (CastStream's destructor)
+    CastPipeline::waitForWorkers(3000); // and their threads end before the app's statics go (audit THR-9)
 }
 
 // The TV picked: a client for what it speaks, followed here.
@@ -201,8 +204,10 @@ void CastSession::relay(double start)
     const int generation = ++m_generation;
     const CastPipeline::Source source = m_source;
     QPointer<CastSession> self(this);
+    CastPipeline::workerStarted();
     std::thread([self, source, generation, start] {
         const auto probe = CastPipeline::probe(source);
+        const QScopeGuard done([] { CastPipeline::workerDone(); });
         QMetaObject::invokeMethod(qApp, [self, probe, generation, start] {
             if (!self || generation != self->m_generation || !self->m_stream || !self->m_client)
                 return; // stopped, or the TV went, while the stream was probed

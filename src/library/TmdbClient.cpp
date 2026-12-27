@@ -23,7 +23,7 @@ TmdbClient::TmdbClient(QObject *parent) : QObject(parent)
 
 TmdbClient::~TmdbClient()
 {
-    QThreadPool::globalInstance()->waitForDone();
+    m_pool.waitForDone(); // its tasks post back to this
 }
 
 void TmdbClient::get(const QString &path, const QVariantMap &query, int maxAgeHours, const QJSValue &callback)
@@ -65,7 +65,7 @@ void TmdbClient::get(const QString &path, const QVariantMap &query, int maxAgeHo
         return;
 
     // Reading and parsing (a dozen of these when a page opens) happen off the main thread.
-    QThreadPool::globalInstance()->start([this, file, maxAgeMs] {
+    m_pool.start([this, file, maxAgeMs] {
         QFile f(file);
         const QFileInfo info(file);
         const bool fresh = info.exists() && info.lastModified().msecsTo(QDateTime::currentDateTime()) < maxAgeMs;
@@ -107,7 +107,7 @@ void TmdbClient::fromDisk(const QString &file, const QVariant &data, bool fresh,
                               : status != 0 ? tr("TMDB answered %1.").arg(status)
                                             : reply->errorString();
         // Parsed once, and saved (QSaveFile syncs to disk), off the main thread.
-        QThreadPool::globalInstance()->start([this, file, body = reply->readAll(), error, stale] {
+        m_pool.start([this, file, body = reply->readAll(), error, stale] {
             const QJsonDocument doc = error.isEmpty() ? QJsonDocument::fromJson(body) : QJsonDocument();
             if (doc.isObject()) {
                 QDir().mkpath(QFileInfo(file).path());
