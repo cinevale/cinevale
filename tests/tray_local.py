@@ -21,6 +21,15 @@ work = tempfile.mkdtemp(prefix="openrave-tray-")
 fails = 0
 
 
+SANITIZERS = ("AddressSanitizer", "runtime error:", "ThreadSanitizer", "LeakSanitizer")  # as downloads_local.py
+
+
+def sanitizer_reports(work):
+    """app.log files under work that a sanitizer wrote in (a report doesn't always stop the app)."""
+    return [os.path.join(d, n) for d, _, names in os.walk(work) for n in names
+            if n == "app.log" and any(s in open(os.path.join(d, n), errors="replace").read() for s in SANITIZERS)]
+
+
 def check(ok, what):
     global fails
     fails += not ok
@@ -147,6 +156,7 @@ finally:
     for line in os.popen("pgrep -f " + work).read().split():
         os.system("kill " + line)
 
+check(not sanitizer_reports(work), "no sanitizer report from the app (see app.log)")
 if fails:
     print("FAIL (%d): logs in %s" % (fails, work))
     sys.exit(1)

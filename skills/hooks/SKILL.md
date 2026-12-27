@@ -104,6 +104,9 @@ visible match.
   `error <name>: not in this build`, and `state` leaves out what isn't there (no `room` without rooms).
 - **A failed open** leaves what was playing alone and puts the reason in `player.error`. Its dialog stays up until
   dismissed: `click=errorClose`.
+- A `click=` on a button in a dialog that is still fading in answers `error ... still opening; try again` rather than
+  pressing the dimmed background (which would close the dialog, as a click outside does). Retry until it answers `ok`,
+  and check the reply's `pressed 1` when the press itself matters.
 - **Screenshots** are of the window. Read the image back to check what the user would see.
 - **Rooms** act as the user: chat is sent in their name. Only create, join, chat or approve when the user asked.
 - **Done:** leave the app as you found it (`fullscreen=off`, `stop`), and `quit` only an app you started.

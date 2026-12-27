@@ -186,6 +186,15 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
         QQuickItem *item = findItem(root, window, arg);
         if (!item || !window)
             return reply(false, QStringLiteral("click %1: no such item").arg(arg));
+        // In a dialog still fading in, the press would land on the dimmed background and close it, as a user's
+        // click outside does: say so, and let the caller try again once it's open.
+        for (QQuickItem *a = item; a; a = a->parentItem())
+            if (a->inherits("QQuickPopupItem")) {
+                const QVariant opened = a->parent() ? a->parent()->property("opened") : QVariant();
+                if (opened.isValid() && !opened.toBool())
+                    return reply(false, QStringLiteral("click %1: its dialog is still opening; try again").arg(arg));
+                break;
+            }
         const QPointF at = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
         for (const QPointF &p : {at - QPointF(item->width(), -item->height()), at}) { // around it first: hover-only items appear
             QMouseEvent move(QEvent::MouseMove, p, p, window->mapToGlobal(p), Qt::NoButton, Qt::NoButton, Qt::NoModifier);

@@ -44,6 +44,23 @@ def check(ok, what):
         failures.append(what)
 
 
+SANITIZERS = ("AddressSanitizer", "runtime error:", "ThreadSanitizer", "LeakSanitizer")
+
+
+def sanitizer_reports(work):
+    """The app.log files under a test's folder that a sanitizer wrote in: in an ASan or TSan build a report doesn't
+    always stop the app, and a test that only checks behaviour would pass over it."""
+    found = []
+    for d, _, names in os.walk(work):
+        for n in names:
+            if n == "app.log":
+                path = os.path.join(d, n)
+                with open(path, errors="replace") as f:
+                    if any(s in f.read() for s in SANITIZERS):
+                        found.append(path)
+    return found
+
+
 class Hooks:
     def __init__(self, home):
         info = json.load(open(os.path.join(home, "hooks.json")))
@@ -331,7 +348,7 @@ def main():
         h("torrent=remove:%s:delete" % film_id)
         check(wait(lambda: all(t["id"] != film_id for t in h.json("torrents")["items"]), 10), "remove takes it off the list")
         check(wait(lambda: not os.path.exists(got), 10), "remove with delete deletes its file")
-        check(not os.path.exists(os.path.join(home, "downloads", film_id + ".resume")), "and forgets it")
+        check(wait(lambda: not os.path.exists(os.path.join(home, "downloads", film_id + ".resume")), 10), "and forgets it")
         check(os.path.exists(os.path.join(folder, "Second File.mkv")), "the other torrent's file stays")
         quit(proc, h)
         options(start, quit, home, folder, lt.make_magnet_uri(infos["Slow File.mkv"]) + "&x.pe=" + peer)
@@ -341,6 +358,8 @@ def main():
     finally:
         if proc.poll() is None:
             proc.kill()
+    log.flush()
+    check(not sanitizer_reports(work), "no sanitizer report from the app (see app.log)")
     print("PASS" if not failures else "FAIL (%d): logs in %s" % (len(failures), work))
     if not failures and len(sys.argv) < 3:
         shutil.rmtree(work, ignore_errors=True)

@@ -30,6 +30,15 @@ CONTENT = {"path": ""}  # what the pretend client says the download is
 fails = 0
 
 
+SANITIZERS = ("AddressSanitizer", "runtime error:", "ThreadSanitizer", "LeakSanitizer")  # as downloads_local.py
+
+
+def sanitizer_reports(work):
+    """app.log files under work that a sanitizer wrote in (a report doesn't always stop the app)."""
+    return [os.path.join(d, n) for d, _, names in os.walk(work) for n in names
+            if n == "app.log" and any(s in open(os.path.join(d, n), errors="replace").read() for s in SANITIZERS)]
+
+
 def check(ok, what):
     global fails
     fails += not ok
@@ -165,6 +174,7 @@ def main():
               "qBittorrent on this computer, a real download: imported (%s)" % got.get("message"))
     finally:
         server.shutdown()
+    check(not sanitizer_reports(WORK), "no sanitizer report from the app (see app.log)")
     if fails:
         print("FAIL (%d): logs in %s" % (fails, WORK))
         sys.exit(1)

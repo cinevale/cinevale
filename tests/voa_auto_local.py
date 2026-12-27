@@ -130,6 +130,7 @@ def main():
         if proc.poll() is None:
             proc.kill()
         server.shutdown()
+    d.check(not d.sanitizer_reports(work), "no sanitizer report from the app (see app.log)")
     print("PASS" if not d.failures else "FAIL (%d): logs in %s" % (len(d.failures), work))
     if not d.failures and len(sys.argv) < 3:
         shutil.rmtree(work, ignore_errors=True)

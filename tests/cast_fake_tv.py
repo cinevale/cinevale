@@ -26,6 +26,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 failures = []
 
 
+SANITIZERS = ("AddressSanitizer", "runtime error:", "ThreadSanitizer", "LeakSanitizer")  # as downloads_local.py
+
+
+def sanitizer_reports(work):
+    """app.log files under work that a sanitizer wrote in (a report doesn't always stop the app)."""
+    return [os.path.join(d, n) for d, _, names in os.walk(work) for n in names
+            if n == "app.log" and any(s in open(os.path.join(d, n), errors="replace").read() for s in SANITIZERS)]
+
+
 def check(ok, what):
     print(("ok    " if ok else "FAIL  ") + what, flush=True)
     if not ok:
@@ -277,7 +286,8 @@ def main():
         h("file=" + os.path.join(files, "direct.mp4"))
         check(bool(wait(lambda: local().get("loaded"), 15)), "a file opens in the player")
         h("play")
-        time.sleep(2)
+        # Played a little first, waited for rather than slept: a slow build (ASan) can take seconds to start.
+        check(bool(wait(lambda: local().get("position", 0) >= 2, 20)), "it plays here first")
         check(cast_button().startswith("ok"), "the cast button opens its list")
         time.sleep(0.5)
         check(h("click=castTo:Cast Test TV").startswith("ok"), "the pretend TV is in the list")
@@ -457,6 +467,7 @@ def main():
         tv.wait(timeout=5)
         dlna.terminate()
         dlna.wait(timeout=5)
+    check(not sanitizer_reports(work), "no sanitizer report from the app (see app.log)")
     print("PASS" if not failures else "FAIL (%d): logs in %s" % (len(failures), work))
     if not failures and len(sys.argv) < 3:
         shutil.rmtree(work, ignore_errors=True)
