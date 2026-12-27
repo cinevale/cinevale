@@ -217,6 +217,7 @@ Indexers::~Indexers()
 {
     m_stopImports->store(true); // a copy in progress stops at its next chunk; the import runs again at the next start
     m_imports.waitForDone();
+    m_scans.waitForDone();
 }
 
 QString Indexers::setup(const QString &url, const QString &key, const QString &manager)
@@ -379,6 +380,7 @@ void Indexers::searchEpisode(int tmdbId, int tvdbId, const QString &title, int s
     w.aliases = cleanAliases(aliases);
     cancel(); // shown as searching while TMDB's episodes load, not as the last search's results
     m_releases.clear();
+    m_ranked.clear();
     m_results.clear();
     m_failures.clear();
     m_pending = 1;
@@ -461,6 +463,7 @@ void Indexers::start(const Wanted &wanted)
     m_wanted = wanted;
     const int generation = ++m_generation;
     m_releases.clear();
+    m_ranked.clear();
     m_results.clear();
     m_failures.clear();
     m_pending = 0;
@@ -514,8 +517,10 @@ void Indexers::take(const Indexer &indexer, const QByteArray &xml)
 #endif
         const QString key = keyOf(release);
         const auto it = m_releases.constFind(key);
-        if (it == m_releases.cend() || release.seeders > it->first.seeders) // the better-seeded copy of a duplicate
+        if (it == m_releases.cend() || release.seeders > it->first.seeders) { // the better-seeded copy of a duplicate
             m_releases.insert(key, {release, indexer.name});
+            m_ranked.remove(key); // this copy is judged afresh
+        }
     }
 }
 
@@ -592,10 +597,15 @@ void Indexers::rank()
     const VoaAuto::EpisodeMap map = m_wanted.movie ? VoaAuto::EpisodeMap() : episodeMap(m_wanted.tmdbId);
     const VoaProfiles::Profile *profile = m_profiles.profile(profileOf(m_wanted.movie ? QStringLiteral("movie") : QStringLiteral("tv"),
                                                                        QString::number(m_wanted.tmdbId)));
-    struct Row { QVariantMap map; bool matches; bool seeded; int quality; int score; int proper; int seeders; qint64 size; };
+    using Row = Ranked;
     QList<Row> rows;
     const QDateTime now = QDateTime::currentDateTimeUtc();
     for (auto it = m_releases.cbegin(); it != m_releases.cend(); ++it) {
+        // Parsed and judged once per search: this runs again as each indexer answers (audit PERF-7).
+        if (const auto done = m_ranked.constFind(it.key()); done != m_ranked.cend()) {
+            rows.append(*done);
+            continue;
+        }
         const TorznabData::Release &r = it->first;
         ReleaseParser::Parsed p = ReleaseParser::parse(r.title);
         if (!m_wanted.movie)
@@ -628,6 +638,7 @@ void Indexers::rank()
                          {"codec", p.codec}, {"group", p.group}, {"proper", p.proper}, {"seasons", seasons},
                          {"episodes", episodes}, {"fullSeason", p.fullSeason}, {"matches", why.isEmpty()}, {"why", why}},
                      why.isEmpty(), r.nzb || r.seeders != 0, verdict.rank, verdict.score, p.proper, r.seeders, r.size});
+        m_ranked.insert(it.key(), rows.last());
     }
     std::sort(rows.begin(), rows.end(), [](const Row &a, const Row &b) {
         if (a.matches != b.matches)
@@ -739,7 +750,7 @@ void Indexers::sendToClient(const QString &title, const QString &magnet, const Q
         q.addBindValue(QDateTime::currentMSecsSinceEpoch());
         if (!q.exec()) // the client has it, but VOA won't import what it doesn't remember: say so (audit ERR-10)
             error = tr("Sent to the download client, but VOA couldn't remember it, so it won't be imported: %1").arg(q.lastError().text());
-        emit importsChanged();
+        importsTouched();
         watchDownloads();
     }
     emit grabbed(title, error);
@@ -747,7 +758,13 @@ void Indexers::sendToClient(const QString &title, const QString &magnet, const Q
 
 QVariantList Indexers::imports() const
 {
-    QVariantList out;
+    // Read again only after a change: QML reads this on every importsChanged, from the VOA page and the tray, and each
+    // read was a query plus 50 JSON parses (audit PERF-5).
+    if (m_importsFresh)
+        return m_imports50;
+    m_importsFresh = true;
+    QVariantList &out = m_imports50;
+    out.clear();
     QSqlQuery q(LibraryDb::db());
     if (!q.exec(QStringLiteral("SELECT grab, state, message, files FROM voa_grabs ORDER BY added DESC LIMIT 50")))
         return out;
@@ -818,15 +835,18 @@ void Indexers::checkDownloads()
 
 void Indexers::setGrabState(qint64 grabId, const QString &state, const QString &message, const QStringList &files)
 {
+    // Only when something changed: a finished download waiting for its library folder comes here on every downloads
+    // tick, and each write was a commit plus a refresh of every list of imports (audit PERF-4).
+    const QString m = message.isEmpty() ? QStringLiteral("") : message; // a null QString is NULL to SQLite: not allowed here
+    const QString f = files.isEmpty() ? QStringLiteral("") : files.join(QLatin1Char('\n'));
     QSqlQuery q(LibraryDb::db());
-    q.prepare(QStringLiteral("UPDATE voa_grabs SET state = ?, message = ?, files = ? WHERE id = ?"));
-    q.addBindValue(state);
-    q.addBindValue(message.isEmpty() ? QStringLiteral("") : message); // a null QString is NULL to SQLite: not allowed here
-    q.addBindValue(files.isEmpty() ? QStringLiteral("") : files.join(QLatin1Char('\n')));
-    q.addBindValue(grabId);
+    q.prepare(QStringLiteral("UPDATE voa_grabs SET state = ?, message = ?, files = ? WHERE id = ? AND NOT (state = ? AND message = ? AND files = ?)"));
+    for (const QVariant &v : {QVariant(state), QVariant(m), QVariant(f), QVariant(grabId), QVariant(state), QVariant(m), QVariant(f)})
+        q.addBindValue(v);
     if (!q.exec())
         qWarning("voa: couldn't save an import's state: %s", qPrintable(q.lastError().text()));
-    emit importsChanged();
+    else if (q.numRowsAffected() > 0)
+        importsTouched();
 }
 
 void Indexers::import(qint64 grabId, const QVariantMap &grab, const QString &path)
@@ -922,10 +942,10 @@ void Indexers::finishImport(qint64 grabId, const QVariantMap &grab, const QStrin
         block(grab.value("release").toString(), tr("Another file already has its name in your library."));
 }
 
-QVariantList Indexers::scan(const QString &kind) const
+// A library folder's entries, each with the videos in it and the title and year its name gives. Runs off the GUI
+// thread (scanLater): it can walk thousands of files on a network drive (audit THR-8).
+static QVariantList scanFolder(const QString &root, bool movie)
 {
-    const bool movie = kind == QLatin1String("movie");
-    const QString root = movie ? m_moviesFolder : m_seriesFolder;
     QVariantList out;
     if (root.isEmpty())
         return out;
@@ -949,6 +969,25 @@ QVariantList Indexers::scan(const QString &kind) const
         out.append(QVariantMap{{"path", entry.absoluteFilePath()}, {"title", p.title}, {"year", p.year}, {"files", found}});
     }
     return out;
+}
+
+QVariantList Indexers::scan(const QString &kind) const
+{
+    const bool movie = kind == QLatin1String("movie");
+    return scanFolder(movie ? m_moviesFolder : m_seriesFolder, movie);
+}
+
+void Indexers::scanLater(const QString &kind)
+{
+    const bool movie = kind == QLatin1String("movie");
+    QPointer<Indexers> self(this);
+    m_scans.start([self, kind, movie, root = movie ? m_moviesFolder : m_seriesFolder] {
+        const QVariantList entries = scanFolder(root, movie);
+        QMetaObject::invokeMethod(qApp, [self, kind, entries] {
+            if (self)
+                emit self->scanned(kind, entries);
+        }, Qt::QueuedConnection);
+    });
 }
 
 int Indexers::linkExisting(const QString &kind, const QString &id, const QVariantMap &info, const QVariantList &files)

@@ -26,6 +26,7 @@ Item {
     property var episodeNames: ({}) // the chosen season's, by number, for file names
     property var scanned: [] // a library folder scan, matched to TMDB: [{ entry, match, sure }]
     property bool scanning: false
+    property bool looked: false // the scan is in: "nothing found" rather than "still looking"
     onSeasonChanged: loadSeason()
     function loadSeason() {
         episodeNames = ({})
@@ -41,8 +42,21 @@ Item {
     // An existing library: each folder matched to TMDB's first answer; sure when the title and year agree.
     function scan() {
         scanning = true
-        const k = kind, entries = Indexers.scan(k), rows = []
-        if (entries.length === 0) { scanned = []; return }
+        looked = false
+        scanned = []
+        Indexers.scanLater(kind) // the folder is walked off the GUI thread: answered in onScanned below
+    }
+    Connections {
+        target: Indexers
+        function onScanned(k, entries) {
+            if (!page.scanning || k !== page.kind)
+                return // closed, or switched to the other kind, meanwhile
+            page.matchScanned(k, entries)
+        }
+    }
+    function matchScanned(k, entries) {
+        const rows = []
+        if (entries.length === 0) { looked = true; return }
         let left = entries.length
         entries.forEach((entry, i) => {
             const query = k === "movie" ? { query: entry.title, year: entry.year || undefined } : { query: entry.title, first_air_date_year: entry.year || undefined }
@@ -51,7 +65,7 @@ Item {
                 const year = match ? Number(page.year(match)) : 0
                 rows[i] = { entry: entry, match: match, added: false,
                             sure: !!match && Indexers.sameTitle(page.nameOf(match), entry.title) && (!entry.year || Math.abs(year - entry.year) <= 1) }
-                if (--left === 0 && page.kind === k) page.scanned = rows
+                if (--left === 0 && page.kind === k) { page.scanned = rows; page.looked = true }
             })
         })
     }
@@ -392,7 +406,8 @@ Item {
                     Layout.fillWidth: true
                     Label {
                         Layout.fillWidth: true
-                        text: page.scanned.length === 0 ? qsTr("Looking…") : qsTr("Found %1 in your folder").arg(page.scanned.length)
+                        text: page.scanned.length > 0 ? qsTr("Found %1 in your folder").arg(page.scanned.length)
+                              : page.looked ? qsTr("Nothing in your folder VOA could read as a title.") : qsTr("Looking…")
                         color: Theme.textPrimary
                         font.pixelSize: Theme.fontTitle
                         font.weight: Font.DemiBold
@@ -408,6 +423,7 @@ Item {
                 }
                 Label {
                     Layout.fillWidth: true
+                    visible: page.scanned.length > 0 // nothing found: nothing to check
                     text: qsTr("Matched by name and year on TMDB. Check the ones marked “not sure” before adding them; files stay where they are.")
                     color: Theme.textTertiary
                     font.pixelSize: Theme.fontSmall

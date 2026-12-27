@@ -98,6 +98,9 @@ private:
     bool m_stream = false, m_relayed = false; // a stream; going through OpenRave
     int m_generation = 0; // a probe that comes back after something else was sent is dropped
     int m_subtitleStream = -1;
+    QString m_vttKey; // the subtitles read last ("<file>|<stream>"), as WebVTT from the film's start: retimed per send
+    QByteArray m_vtt;
+    bool m_preparing = false; // reading the subtitles before the TV is sent the film: shown as loading
     CastFormats::Plan m_plan;
     double m_offset = 0, m_duration = 0, m_last = 0;
     bool m_wasCasting = false;

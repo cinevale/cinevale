@@ -84,6 +84,8 @@ QString CastSession::state() const
 {
     if (!active())
         return {};
+    if (m_preparing)
+        return QStringLiteral("loading"); // the film's subtitles are being read: the TV is sent it next
     switch (m_client ? m_client->state() : CastTarget::State::Idle) {
     case CastTarget::State::Idle:
     case CastTarget::State::Connecting:
@@ -116,6 +118,7 @@ bool CastSession::start(const QString &deviceId)
 void CastSession::stop()
 {
     ++m_generation; // a stream probe still running is for what just stopped: its answer is dropped
+    m_preparing = false;
     adopt(nullptr); // lets go of the TV
     m_server.clear();
     m_device.clear();
@@ -231,6 +234,7 @@ void CastSession::relay(double start)
 
 void CastSession::send(double start)
 {
+    m_preparing = false;
     m_server.clear(); // the last stream's links stop working
     const QHostAddress tv(m_device.value("host").toString()), local = m_client->localAddress();
     QString url, type = QStringLiteral("video/mp4");
@@ -270,9 +274,31 @@ void CastSession::send(double start)
     // Subtitles: WebVTT, timed to the stream (which may start later in the film).
     QString vtt;
     if (!m_subtitles.isEmpty() || m_subtitleStream >= 0) {
-        const QByteArray text = CastPipeline::webvtt(m_subtitles.isEmpty() ? m_path : m_subtitles,
-                                                     m_subtitles.isEmpty() ? m_subtitleStream : -1, m_offset);
-        if (!text.isEmpty())
+        const QString input = m_subtitles.isEmpty() ? m_path : m_subtitles;
+        const int stream = m_subtitles.isEmpty() ? m_subtitleStream : -1;
+        const QString key = input + QLatin1Char('|') + QString::number(stream);
+        if (key != m_vttKey) {
+            // Read once, off this thread: subtitles inside the film mean reading the whole film, which froze the
+            // window on every send and seek (audit THR-1). The TV is sent the film once they're in.
+            const int generation = ++m_generation;
+            QPointer<CastSession> self(this);
+            m_preparing = true;
+            emit stateChanged();
+            CastPipeline::workerStarted();
+            std::thread([self, input, stream, key, generation, start] {
+                const QByteArray text = CastPipeline::webvtt(input, stream, 0);
+                QMetaObject::invokeMethod(qApp, [self, text, key, generation, start] {
+                    if (!self || generation != self->m_generation || !self->m_client)
+                        return; // something else was sent, or casting stopped, meanwhile
+                    self->m_vttKey = key;
+                    self->m_vtt = text;
+                    self->send(start);
+                });
+                CastPipeline::workerDone();
+            }).detach();
+            return;
+        }
+        if (const QByteArray text = CastFormats::shiftWebVtt(m_vtt, m_offset); !text.isEmpty())
             vtt = m_server.shareData(text, QStringLiteral("subtitles.vtt"), QStringLiteral("text/vtt"), tv, local);
     }
     const bool direct = !m_stream && m_plan.mode == CastFormats::Plan::Direct;

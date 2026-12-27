@@ -3,6 +3,8 @@
 #include "LibraryDb.h"
 #include "VoaUsenet.h"
 
+#include <QDateTime>
+
 #include <QHostInfo>
 #include <QHttpMultiPart>
 #include <QJsonObject>
@@ -135,7 +137,7 @@ void Indexers::sendNzb(const QString &title, const QByteArray &nzb, const QVaria
         q.addBindValue(QDateTime::currentMSecsSinceEpoch());
         if (!q.exec())
             qWarning("voa: couldn't remember the grab");
-        emit importsChanged();
+        importsTouched();
         watchDownloads();
         emit grabbed(title, {});
     });
@@ -146,6 +148,12 @@ void Indexers::checkUsenet()
 {
     if (m_usenet.client.isEmpty() || m_usenet.checking)
         return;
+    // At most every 15 s (the downloads tick): checkDownloads also runs on every torrent update, about once a second,
+    // and NZBGet's history comes whole each time (audit PERF-3).
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (now - m_usenet.lastCheck < 15 * 1000)
+        return;
+    m_usenet.lastCheck = now;
     const QString prefix = m_usenet.client == QLatin1String("sabnzbd") ? QStringLiteral("sab:") : QStringLiteral("nzbget:");
     QSqlQuery q(LibraryDb::db());
     q.prepare(QStringLiteral("SELECT id, ids, grab FROM voa_grabs WHERE state = 'downloading' AND ids LIKE ?"));

@@ -35,6 +35,15 @@ static QByteArray record(const QByteArray &owner, int type, const QByteArray &da
 
 int main()
 {
+    { // subtitles read from the film's start, retimed for a stream that starts 10 s in (a seek)
+        const QByteArray vtt = "WEBVTT\n\n00:00:02.000 --> 00:00:04.000\nGone by then\n\n"
+                               "00:00:09.000 --> 00:00:12.500\nSpans the start\n\n"
+                               "01:00:10.250 --> 01:00:11.000\nAn hour in\nTwo lines\n\n";
+        const QByteArray shifted = CastFormats::shiftWebVtt(vtt, 10);
+        expect(shifted == "WEBVTT\n\n00:00:00.000 --> 00:00:02.500\nSpans the start\n\n"
+                          "01:00:00.250 --> 01:00:01.000\nAn hour in\nTwo lines\n\n", "webvtt shift: dropped, clamped, moved back");
+        expect(CastFormats::shiftWebVtt(vtt, 0) == vtt, "webvtt shift: none at the start");
+    }
     using namespace MdnsData;
     const QByteArray q = query("_googlecast._tcp.local");
     expect(q.size() == 12 + 24 + 4 && q[5] == 1 && q.endsWith(QByteArray("\x00\x0c\x80\x01", 4)), "a PTR question asking for a unicast answer");

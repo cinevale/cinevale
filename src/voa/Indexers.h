@@ -118,6 +118,8 @@ public:
     // An existing library: what's in the Movies (kind "movie") or Series folder, by folder: [{ path, title, year,
     // files: [{ path, season, episode }] }], for the page to match to TMDB.
     Q_INVOKABLE QVariantList scan(const QString &kind) const;
+    // The same, off the GUI thread: answered by scanned(kind, entries). The page uses this one.
+    Q_INVOKABLE void scanLater(const QString &kind);
     // Link a scanned folder's files to a TMDB title where they are (nothing moves), and add it to VOA's list.
     Q_INVOKABLE int linkExisting(const QString &kind, const QString &id, const QVariantMap &info, const QVariantList &files);
     Q_INVOKABLE bool sameTitle(const QString &a, const QString &b) const; // ReleaseParser::normalize
@@ -153,6 +155,7 @@ signals:
     void usenetChanged();
 #endif
     void grabbed(const QString &title, const QString &error); // after grab(): error "" when the client took it
+    void scanned(const QString &kind, const QVariantList &entries); // after scanLater()
 
 private:
     struct Indexer
@@ -186,9 +189,12 @@ private:
     using Found = QList<std::pair<TorznabData::Release, QString>>; // release, indexer
     void runSearch(const Wanted &w, std::function<void(const Found &)> done);
     QList<VoaAuto::Item> wantedItems(const QString &kind = {}, const QString &id = {});
-    std::pair<QString, int> have(const QString &kind, int tmdbId, int season, int episode) const;
+    QHash<QString, std::pair<QString, int>> importedQualities() const;
+    QHash<std::pair<int, int>, std::pair<QString, int>> haveAll(const QString &kind, int tmdbId,
+                                                                 const QHash<QString, std::pair<QString, int>> &imported) const;
     int decide(const Found &found, const QList<VoaAuto::Item> &items, bool rss);
-    bool busy(const VoaAuto::Item &item) const;
+    QList<QVariantMap> inFlight() const;
+    static bool busy(const VoaAuto::Item &item, const QList<QVariantMap> &inFlight);
     bool blocked(const QString &release) const;
     void block(const QString &release, const QString &reason);
     void loadEpisodes(int tmdbId, std::function<void()> then);
@@ -217,7 +223,19 @@ private:
     // Imports copy here, one at a time, off the shared pool: a copy can take minutes (audit THR-4, THR-5). At quit the
     // copy stops (m_stopImports) and is imported again at the next start.
     QThreadPool m_imports;
+    QThreadPool m_scans; // scanLater's folder walks
     bool m_checkingDownloads = false; // checkDownloads is running (it mustn't re-enter itself)
+    struct Ranked { QVariantMap map; bool matches; bool seeded; int quality; int score; int proper; int seeders; qint64 size; };
+    QHash<QString, Ranked> m_ranked; // rank()'s row for each release of this search, by key
+    mutable QVariantList m_imports50; // imports(), as last read
+    mutable bool m_importsFresh = false; // and still true
+    // voa_grabs changed: imports() reads it again, and QML hears so. Not a slot on importsChanged: QML bindings are
+    // told before any slot runs, and would read the old list.
+    void importsTouched()
+    {
+        m_importsFresh = false;
+        emit importsChanged();
+    }
     std::shared_ptr<std::atomic<bool>> m_stopImports = std::make_shared<std::atomic<bool>>(false);
     QUrl m_base;
     QString m_key, m_problem;
@@ -246,7 +264,7 @@ private:
     QHash<int, Series> m_series; // from TMDB, kept 12 hours
     QHash<qint64, qint64> m_stalledSince; // grab -> when its torrent last had nobody to download from
 #ifdef OPENRAVE_USENET
-    struct Usenet { QString client, user, secret, problem; QUrl url; bool checking = false; } m_usenet;
+    struct Usenet { QString client, user, secret, problem; QUrl url; bool checking = false; qint64 lastCheck = 0; } m_usenet;
 #endif
     QTimer m_rss, m_tick; // tick: downloads checked though nothing changed (a stalled one doesn't)
     QString m_automation;

@@ -88,41 +88,66 @@ void Indexers::block(const QString &release, const QString &reason)
 }
 
 // A grab on its way for this item (or a season's pack, for one of its episodes): nothing more for it until it's in.
-bool Indexers::busy(const VoaAuto::Item &item) const
+// Grabs on their way (downloading or importing): read once per decision, not once per wanted item (audit PERF-2).
+QList<QVariantMap> Indexers::inFlight() const
 {
+    QList<QVariantMap> out;
     QSqlQuery q(LibraryDb::db());
-    if (!q.exec(QStringLiteral("SELECT grab FROM voa_grabs WHERE state IN ('downloading', 'importing')")))
-        return false;
-    while (q.next()) {
-        const QVariantMap g = QJsonDocument::fromJson(q.value(0).toByteArray()).object().toVariantMap();
+    if (q.exec(QStringLiteral("SELECT grab FROM voa_grabs WHERE state IN ('downloading', 'importing')")))
+        while (q.next())
+            out.append(QJsonDocument::fromJson(q.value(0).toByteArray()).object().toVariantMap());
+    return out;
+}
+
+// Something for this item is already on its way: a movie's any grab for it; an episode's, a grab of it or of its
+// season's pack (or, for a season pack, any grab in that season).
+bool Indexers::busy(const VoaAuto::Item &item, const QList<QVariantMap> &inFlight)
+{
+    for (const QVariantMap &g : inFlight) {
         if (g.value("kind") != kindOf(item.movie) || g.value("tmdbId").toInt() != item.tmdbId)
             continue;
-        if (item.movie || g.value("season").toInt() != item.season)
+        if (item.movie)
+            return true;
+        if (g.value("season").toInt() != item.season)
             continue;
         if (g.value("episode").toInt() < 0 || item.episode < 0 || g.value("episode").toInt() == item.episode)
             return true;
     }
-    return item.movie && [&] { // a movie: any grab for it at all
-        QSqlQuery m(LibraryDb::db());
-        if (!m.exec(QStringLiteral("SELECT grab FROM voa_grabs WHERE state IN ('downloading', 'importing')")))
-            return false;
-        while (m.next()) {
-            const QVariantMap g = QJsonDocument::fromJson(m.value(0).toByteArray()).object().toVariantMap();
-            if (g.value("kind") == QLatin1String("movie") && g.value("tmdbId").toInt() == item.tmdbId)
-                return true;
-        }
-        return false;
-    }();
+    return false;
 }
 
-// What's there now for a movie or an episode: the best of its linked files, with the quality and score VOA recorded when
-// it imported one, else the quality its name gives (and a score that asks for nothing more).
-std::pair<QString, int> Indexers::have(const QString &kind, int tmdbId, int season, int episode) const
+// What's there now for each of a title's movie or episodes: the best of its linked files, with the quality and score VOA
+// recorded when it imported one, else the quality its name gives (and a score that asks for nothing more). Keyed by
+// (season, episode); a movie's is (-1, -1). Worked out once per title, not once per episode: each look used to run a
+// query and resolve every file's path, seconds per check on a long series (audit PERF-1).
+QHash<std::pair<int, int>, std::pair<QString, int>> Indexers::haveAll(const QString &kind, int tmdbId,
+                                                                       const QHash<QString, std::pair<QString, int>> &imported) const
 {
+    QHash<std::pair<int, int>, std::pair<QString, int>> best;
     auto *media = qmlEngine(this) ? qmlEngine(this)->singletonInstance<MediaLinks *>("OpenRave", "MediaLinks") : nullptr;
     if (!media)
-        return {};
-    QHash<QString, std::pair<QString, int>> imported; // library path -> (quality, score)
+        return best;
+    const bool movie = kind == QLatin1String("movie");
+    for (const QVariant &v : media->files(kind, tmdbId)) {
+        const QVariantMap f = v.toMap();
+        if (f.value("missing").toBool())
+            continue;
+        const QString path = f.value("path").toString();
+        std::pair<QString, int> quality = imported.value(same(path), {ReleaseParser::qualityName(ReleaseParser::parse(QFileInfo(path).fileName())), 100000});
+        if (quality.first.isEmpty())
+            quality.first = QStringLiteral("Unknown");
+        const std::pair<int, int> key = movie ? std::pair{-1, -1} : std::pair{f.value("season").toInt(), f.value("episode").toInt()};
+        const auto it = best.constFind(key);
+        if (it == best.cend() || VoaProfiles::qualities().indexOf(quality.first) > VoaProfiles::qualities().indexOf(it->first))
+            best.insert(key, quality);
+    }
+    return best;
+}
+
+// The quality and score VOA recorded for each file it imported, by path (one spelling: same()).
+QHash<QString, std::pair<QString, int>> Indexers::importedQualities() const
+{
+    QHash<QString, std::pair<QString, int>> imported;
     QSqlQuery q(LibraryDb::db());
     if (q.exec(QStringLiteral("SELECT grab, files FROM voa_grabs WHERE state = 'imported'")))
         while (q.next()) {
@@ -130,20 +155,7 @@ std::pair<QString, int> Indexers::have(const QString &kind, int tmdbId, int seas
             for (const QString &f : q.value(1).toString().split(QLatin1Char('\n'), Qt::SkipEmptyParts))
                 imported.insert(same(f), {g.value("quality").toString(), g.value("score").toInt()});
         }
-    QString bestQuality;
-    int bestScore = 0;
-    for (const QVariant &v : media->files(kind, tmdbId)) {
-        const QVariantMap f = v.toMap();
-        if (f.value("missing").toBool() || (kind == QLatin1String("tv") && (f.value("season").toInt() != season || f.value("episode").toInt() != episode)))
-            continue;
-        const QString path = f.value("path").toString();
-        std::pair<QString, int> quality = imported.value(same(path), {ReleaseParser::qualityName(ReleaseParser::parse(QFileInfo(path).fileName())), 100000});
-        if (quality.first.isEmpty())
-            quality.first = QStringLiteral("Unknown");
-        if (VoaProfiles::qualities().indexOf(quality.first) > VoaProfiles::qualities().indexOf(bestQuality))
-            bestQuality = quality.first, bestScore = quality.second;
-    }
-    return {bestQuality, bestScore};
+    return imported;
 }
 
 // A series as TMDB has it, kept 12 hours: its episodes, its Absolute episode group's order (anime), its other titles, and
@@ -303,6 +315,7 @@ QList<VoaAuto::Item> Indexers::wantedItems(const QString &kind, const QString &i
 {
     QList<VoaAuto::Item> out;
     const QDate today = QDate::currentDate();
+    const QHash<QString, std::pair<QString, int>> imported = importedQualities(); // once for every title
     for (const QVariant &v : std::as_const(m_titles)) {
         const QVariantMap t = v.toMap();
         const QString k = t.value("kind").toString(), tid = t.value("id").toString();
@@ -313,8 +326,9 @@ QList<VoaAuto::Item> Indexers::wantedItems(const QString &kind, const QString &i
             continue;
         const QString title = (t.value("title").toString().isEmpty() ? t.value("name") : t.value("title")).toString();
         const int year = (t.value("release_date").toString().isEmpty() ? t.value("first_air_date") : t.value("release_date")).toString().left(4).toInt();
+        const auto there = haveAll(k, tid.toInt(), imported);
         if (k == QLatin1String("movie")) {
-            const auto [quality, score] = have(k, tid.toInt(), -1, -1);
+            const auto [quality, score] = there.value({-1, -1});
             if (VoaProfiles::wantsMore(*profile, quality, score))
                 out.append({true, tid.toInt(), year, -1, -1, title, quality, score, otherNames(k, tid).split(QLatin1Char('\n'), Qt::SkipEmptyParts)});
             continue;
@@ -324,7 +338,7 @@ QList<VoaAuto::Item> Indexers::wantedItems(const QString &kind, const QString &i
         for (const VoaAuto::Episode &e : m_series.value(tid.toInt()).episodes) {
             if (!e.aired.isValid() || e.aired > today)
                 continue;
-            const auto [quality, score] = have(k, tid.toInt(), e.season, e.episode);
+            const auto [quality, score] = there.value({e.season, e.episode});
             ++seasons[e.season].first;
             if (quality.isEmpty())
                 ++seasons[e.season].second;
@@ -342,21 +356,45 @@ QList<VoaAuto::Item> Indexers::wantedItems(const QString &kind, const QString &i
 int Indexers::decide(const Found &found, const QList<VoaAuto::Item> &items, bool rss)
 {
     QList<ReleaseParser::Parsed> parsed;
-    for (const auto &[r, indexer] : found)
+    QList<bool> blockedRelease; // looked up once per release, not once per release and item (audit PERF-2)
+    for (const auto &[r, indexer] : found) {
         parsed.append(ReleaseParser::parse(r.title));
+        blockedRelease.append(blocked(r.title));
+    }
+    // Which releases carry a title's name (or one of its other names): worked out once per title, not per episode.
+    QHash<int, QList<bool>> named;
+    QHash<int, VoaAuto::EpisodeMap> maps; // and each series' episode map, built once
+    QList<QVariantMap> onItsWay = inFlight(); // grabs made below join it, so a season's pack keeps its episodes out
+    const auto namesFor = [&](const VoaAuto::Item &item) -> const QList<bool> & {
+        auto it = named.find(item.tmdbId);
+        if (it == named.end()) {
+            QList<bool> matches;
+            matches.reserve(parsed.size());
+            for (const ReleaseParser::Parsed &p : std::as_const(parsed))
+                matches.append(ReleaseParser::sameName(p.title, item.title)
+                               || std::any_of(item.aliases.cbegin(), item.aliases.cend(), [&](const QString &a) { return ReleaseParser::sameName(p.title, a); }));
+            it = named.insert(item.tmdbId, matches);
+        }
+        return *it;
+    };
     int grabbed = 0;
     // Season packs first: one pack does a whole season's episodes.
     QList<VoaAuto::Item> ordered = items;
     std::stable_sort(ordered.begin(), ordered.end(), [](const VoaAuto::Item &a, const VoaAuto::Item &b) { return (a.episode < 0) > (b.episode < 0); });
     for (const VoaAuto::Item &item : std::as_const(ordered)) {
-        if (busy(item))
+        if (busy(item, onItsWay))
             continue;
         const VoaProfiles::Profile *profile = m_profiles.profile(profileOf(kindOf(item.movie), QString::number(item.tmdbId)));
         if (!profile)
             continue;
         QList<VoaAuto::Candidate> candidates;
-        const VoaAuto::EpisodeMap map = item.movie ? VoaAuto::EpisodeMap() : episodeMap(item.tmdbId);
+        if (!item.movie && !maps.contains(item.tmdbId))
+            maps.insert(item.tmdbId, episodeMap(item.tmdbId));
+        const VoaAuto::EpisodeMap map = item.movie ? VoaAuto::EpisodeMap() : maps.value(item.tmdbId);
+        const QList<bool> &carries = namesFor(item);
         for (int i = 0; i < found.size(); ++i) {
+            if (!carries[i] || blockedRelease[i])
+                continue;
             const TorznabData::Release &r = found[i].first;
             ReleaseParser::Parsed placed = parsed[i];
             VoaAuto::resolve(placed, map); // anime numbered straight through, daily shows by date
@@ -365,7 +403,7 @@ int Indexers::decide(const Found &found, const QList<VoaAuto::Item> &items, bool
 #else
             const bool nzbUnusable = r.nzb; // never here: dropped as they come in
 #endif
-            if (nzbUnusable || !VoaAuto::isFor(placed, item, rss) || blocked(r.title))
+            if (nzbUnusable || !VoaAuto::isFor(placed, item, rss))
                 continue;
             candidates.append({i, VoaProfiles::judge(*profile, m_profiles.formats, placed, r.title, r.nzb ? -1 : r.seeders), r.seeders, placed.proper});
         }
@@ -383,8 +421,10 @@ int Indexers::decide(const Found &found, const QList<VoaAuto::Item> &items, bool
         for (const VoaAuto::Episode &e : m_series.value(item.tmdbId).episodes)
             if (e.season == item.season && !e.name.isEmpty())
                 names.insert(QString::number(e.episode), e.name);
-        if (grabRelease(found[pick].first, w, {{"year", item.year}, {"episodeNames", names}}).isEmpty())
+        if (grabRelease(found[pick].first, w, {{"year", item.year}, {"episodeNames", names}}).isEmpty()) {
             ++grabbed;
+            onItsWay.append({{"kind", kindOf(item.movie)}, {"tmdbId", item.tmdbId}, {"season", item.season}, {"episode", item.episode}});
+        }
     }
     return grabbed;
 }

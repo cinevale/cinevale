@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QList>
+#include <QByteArray>
 #include <QString>
 #include <QStringList>
 #include <algorithm>
@@ -10,6 +11,52 @@
 // MP4 as they are, or convert the ones the TV can't decode. Pure, so it's tested without FFmpeg (tests/cast_test.cpp);
 // CastPipeline fills in a Probe and carries out the Plan.
 namespace CastFormats {
+
+// WebVTT made from the film's start (CastPipeline::webvtt, offset 0), retimed for a stream that starts `offset` seconds
+// in: each cue moved back, the ones over by then dropped, as webvtt would write them. A seek retimes it instead of
+// reading the whole film again (audit THR-1).
+inline QByteArray shiftWebVtt(const QByteArray &vtt, double offset)
+{
+    if (offset <= 0)
+        return vtt;
+    const auto seconds = [](QByteArrayView t) { // HH:MM:SS.mmm
+        const QList<QByteArray> p = t.toByteArray().split(':');
+        return p.size() == 3 ? p[0].toInt() * 3600.0 + p[1].toInt() * 60.0 + p[2].toDouble() : -1.0;
+    };
+    const auto stamp = [](double s) {
+        const qint64 ms = qint64(qMax(0.0, s) * 1000 + 0.5);
+        return QByteArray::number(ms / 3600000).rightJustified(2, '0') + ':' + QByteArray::number(ms / 60000 % 60).rightJustified(2, '0') + ':'
+             + QByteArray::number(ms / 1000 % 60).rightJustified(2, '0') + '.' + QByteArray::number(ms % 1000).rightJustified(3, '0');
+    };
+    QByteArray out;
+    // Blocks are separated by a blank line; the first is the header.
+    QList<QByteArray> cue;
+    bool header = true;
+    const auto flush = [&] {
+        if (cue.isEmpty())
+            return;
+        if (header) {
+            out += cue.join('\n') + "\n\n";
+            header = false;
+        } else if (const int arrow = cue.first().indexOf(" --> "); arrow > 0) {
+            const double from = seconds(cue.first().left(arrow)) - offset, to = seconds(cue.first().mid(arrow + 5)) - offset;
+            if (to > 0) {
+                cue.first() = stamp(from) + " --> " + stamp(to);
+                out += cue.join('\n') + "\n\n";
+            }
+        }
+        cue.clear();
+    };
+    for (const QByteArray &line : QByteArray(vtt).replace("\r\n", "\n").split('\n')) {
+        if (line.isEmpty())
+            flush();
+        else
+            cue.append(line);
+    }
+    flush();
+    return out;
+}
+
 
 // What a receiver takes. Cast's Default Media Receiver, by default: MP4 or WebM with H.264 (8-bit 4:2:0) / VP8 / VP9
 // and AAC / MP3 / Opus / Vorbis / FLAC, at most 1080p for converted video.
