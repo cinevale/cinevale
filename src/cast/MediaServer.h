@@ -48,7 +48,7 @@ private:
     };
     QString add(const QString &name, Shared shared, const QHostAddress &local);
 
-    QTcpServer m_server;
     QHash<QString, Shared> m_shared; // by "/<token>/<name>"
     QHash<QTcpSocket *, Transfer> m_transfers;
+    QTcpServer m_server; // last, so destroyed first: its sockets' destroyed handlers still find m_transfers
 };

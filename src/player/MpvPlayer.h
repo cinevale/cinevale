@@ -205,7 +205,8 @@ private:
     void stopCurrent(); // a new choice: let go of what plays now, so the loading mark shows while the new one opens
     void setString(const char *name, const QByteArray &value); // set an mpv property without waiting for it
 
-    // Declared before m_mpv, so it outlives it: mpv's threads reach this item only through the link (MpvPlayer.cpp).
+    // Declared before m_mpv: mpv's threads reach this item only through the link, and m_mpv's deleter unhooks mpv's
+    // wakeup callback from it before the core shuts down on the pool (MpvPlayer.cpp).
     std::shared_ptr<MpvLink> m_link;
     std::shared_ptr<mpv_handle> m_mpv; // shared with the renderer, which can outlive this item on the render thread
     bool m_loaded = false;

@@ -403,6 +403,11 @@ if(NOT ANDROID AND NOT IOS)
         target_include_directories(cast_test PRIVATE ${OPENRAVE_SRC_DIRS})
         target_link_libraries(cast_test PRIVATE Qt6::Core Qt6::Network) # QHostAddress
         add_test(NAME cast COMMAND cast_test)
+        qt_add_executable(mediaserver_test tests/mediaserver_test.cpp src/cast/MediaServer.h src/cast/MediaServer.cpp)
+        set_target_properties(mediaserver_test PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+        target_include_directories(mediaserver_test PRIVATE ${OPENRAVE_SRC_DIRS})
+        target_link_libraries(mediaserver_test PRIVATE Qt6::Core Qt6::Network)
+        add_test(NAME mediaserver COMMAND mediaserver_test) # destroyed mid-transfer (run it in the ASan build)
     endif()
 
     if(OPENRAVE_TRAY)

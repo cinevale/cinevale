@@ -112,6 +112,7 @@ bool CastSession::start(const QString &deviceId)
 
 void CastSession::stop()
 {
+    ++m_generation; // a stream probe still running is for what just stopped: its answer is dropped
     adopt(nullptr); // lets go of the TV
     m_server.clear();
     m_device.clear();
@@ -203,8 +204,8 @@ void CastSession::relay(double start)
     std::thread([self, source, generation, start] {
         const auto probe = CastPipeline::probe(source);
         QMetaObject::invokeMethod(qApp, [self, probe, generation, start] {
-            if (!self || generation != self->m_generation || !self->m_stream)
-                return;
+            if (!self || generation != self->m_generation || !self->m_stream || !self->m_client)
+                return; // stopped, or the TV went, while the stream was probed
             if (!probe) {
                 self->m_error = tr("Couldn't open the stream to send it to the TV.");
                 const QString why = self->m_error;

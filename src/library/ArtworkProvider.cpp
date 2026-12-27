@@ -196,8 +196,11 @@ void ArtworkProvider::fetchLogo(QQuickImageResponse *response, const QString &ch
             const QString status = IptvClient::instance()->status();
             if (status != QLatin1String("ready") && status != QLatin1String("error"))
                 return;
-            wait->deleteLater();
-            fetchLogo(response, channel, requestedSize);
+            const QString logo = channel;
+            const QSize size = requestedSize;
+            // Gone at once, not later: a cancel already posted must see it gone and leave the response to fetchLogo.
+            delete wait;
+            fetchLogo(response, logo, size);
         });
         static_cast<ArtResponse *>(response)->setOnCancel([this, wait = QPointer<QObject>(wait), response] {
             QMetaObject::invokeMethod(&m_net, [wait, response] {
@@ -250,7 +253,10 @@ void ArtworkProvider::fetch(QQuickImageResponse *r, const QString &dir, const QS
             response->setOnCancel([this, response, url] {
                 QMetaObject::invokeMethod(&m_net, [this, response, url] {
                     // Still waiting? Only then is it ours to answer (once decoding starts, finishWaiting answers it).
-                    QList<Waiter> &waiting = m_inflight[url];
+                    const auto it = m_inflight.find(url);
+                    if (it == m_inflight.end())
+                        return; // already answered (finishWaiting took them all); don't put the url back
+                    QList<Waiter> &waiting = *it;
                     if (waiting.removeIf([response](const Waiter &w) { return w.response == response; }) == 0)
                         return;
                     static_cast<ArtResponse *>(response)->finish({}, {});

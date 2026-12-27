@@ -493,7 +493,7 @@ void CastStream::run(const std::shared_ptr<State> &s)
                     at.enc->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
                 if (avcodec_open2(at.enc, ec, nullptr) < 0)
                     return fail(CastStream::tr("This sound can't be converted."));
-                AVChannelLayout inLayout;
+                AVChannelLayout inLayout{}; // zeroed: av_channel_layout_copy frees what the target held
                 if (at.dec->ch_layout.order == AV_CHANNEL_ORDER_UNSPEC)
                     av_channel_layout_default(&inLayout, at.dec->ch_layout.nb_channels);
                 else
@@ -604,12 +604,14 @@ void CastStream::run(const std::shared_ptr<State> &s)
                 at.samples = qMax<int64_t>(0, av_rescale_q(shift(ts, tb), tb, {1, AudioRate}));
             uint8_t **converted = nullptr;
             const int max = swr_get_out_samples(at.swr, at.frame->nb_samples);
-            av_samples_alloc_array_and_samples(&converted, nullptr, 2, max, AV_SAMPLE_FMT_FLTP, 0);
-            const int got = swr_convert(at.swr, converted, max, const_cast<const uint8_t **>(at.frame->extended_data), at.frame->nb_samples);
-            if (got > 0)
-                av_audio_fifo_write(at.fifo, reinterpret_cast<void **>(converted), got);
-            av_freep(&converted[0]);
-            av_freep(&converted);
+            if (max > 0 && av_samples_alloc_array_and_samples(&converted, nullptr, 2, max, AV_SAMPLE_FMT_FLTP, 0) >= 0) {
+                const int got = swr_convert(at.swr, converted, max, const_cast<const uint8_t **>(at.frame->extended_data), at.frame->nb_samples);
+                if (got > 0)
+                    av_audio_fifo_write(at.fifo, reinterpret_cast<void **>(converted), got);
+                av_freep(&converted[0]);
+                av_freep(&converted);
+            } // else this frame's sound is dropped: nothing to convert into
+
             av_frame_unref(at.frame);
             if (!audioOut(false))
                 return false;

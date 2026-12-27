@@ -248,8 +248,12 @@ MpvPlayer::MpvPlayer(QQuickItem *parent)
     , m_mpv(createMpv(), [](mpv_handle *mpv) {
         // mpv_terminate_destroy waits for the core to stop (a slow stream can take a while): never on the GUI or
         // render thread, whichever lets go last. The render context was already freed on the render thread.
-        if (mpv)
+        // The wakeup callback goes first, here: the link it points at is freed right after this deleter returns,
+        // while the core still sends events as it shuts down on the pool.
+        if (mpv) {
+            mpv_set_wakeup_callback(mpv, nullptr, nullptr);
             QThreadPool::globalInstance()->start([mpv] { mpv_terminate_destroy(mpv); });
+        }
     })
 {
     if (!m_mpv)
