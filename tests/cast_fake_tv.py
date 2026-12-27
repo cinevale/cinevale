@@ -324,8 +324,9 @@ def main():
         # A plain HLS link: the TV fetches it straight from its host; OpenRave isn't in the way.
         st, seen = opened("open=" + base + "/plain/film.m3u8", "/plain/film.m3u8")
         check(bool(st), "an HLS link plays on the TV")
-        check(("loading " + base + "/plain/film.m3u8") in seen and "hls" in seen and "REFUSED" not in seen,
-              "the TV fetched the link itself, as HLS")
+        # From its own load on: the TV may still be refusing the step before's file, which OpenRave stopped serving.
+        hls = seen[seen.find("loading " + base + "/plain/film.m3u8"):] if ("loading " + base + "/plain/film.m3u8") in seen else ""
+        check(bool(hls) and "hls" in hls and "REFUSED" not in hls, "the TV fetched the link itself, as HLS")
 
         # A channel whose host wants headers: through OpenRave, which sends them; the TV fetches only from OpenRave.
         del requests[:]
