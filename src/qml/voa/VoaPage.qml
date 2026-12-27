@@ -3,181 +3,191 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import OpenRave
 
-// VOA's section (build feature "voa", Indexers.h): your movies and series, added from TMDB, each searched on your
-// Prowlarr's or Jackett's indexers: a movie, a series' episode, or a whole season as packs. LibraryView loads this by name.
+// VOA's section (build feature "voa", Indexers.h): your movies and series as a poster grid, what's still wanted, and
+// what's coming; a title opens its own page (VoaDetail.qml) with its files, seasons, history and indexer search.
+// LibraryView loads this by name.
 Item {
     id: page
     objectName: "voaPage"
     readonly property bool hasHero: false
     property real sidePadding: 48
     property real topInset: 0
-    property string kind: "movie" // the tab: "movie" or "tv"
-    property var selected: null // the title chosen on the left
-    property var details: null // its TMDB details (seasons, external IDs)
-    property int season: 1
-    property string profile: "" // the chosen title's quality profile
-    property bool monitored: false // and whether VOA grabs and upgrades it by itself
-    property bool anime: false // a series numbered straight through (guessed from TMDB, or set)
-    property string availability: "" // a movie's minimum availability: announced, cinemas or released
-    property bool released: true // and whether it has reached it (its release dates once in)
-    property string episodes: "" // a series': all, latest (its latest season on) or future (what airs from now)
-    Connections { // a title's TMDB data came in (a series' anime guess, a movie's dates), or something was set
-        target: Indexers
-        function onMonitorChanged() {
-            if (page.selected && page.selected.kind === "tv") page.anime = Indexers.isAnime(page.selected.id)
-            if (page.selected && page.selected.kind === "tv") page.episodes = Indexers.episodesOf(page.selected.id)
-            if (page.selected && page.selected.kind === "movie") page.released = Indexers.released(page.selected.id)
+    property string tab: "movie" // "movie", "tv", "wanted" or "calendar"
+    readonly property string kind: tab === "tv" ? "tv" : "movie" // what Add and the folder scan are for
+    property var selected: null // the title whose page is open; null shows the tabs
+    property string sortBy: "title" // "title", "year" or "added"
+    property string filter: "all" // "all", "monitored", "missing", "downloaded" or "waiting"
+    property bool scanning: false // the folder scan's results are showing instead of the grid
+
+    // Read once per change, never per card (AGENTS.md section 9): the grid's statuses and the Wanted list.
+    property var overview: ({})
+    property var wantedList: []
+    property var wantedBy: ({}) // "kind/id" -> { missing, cutoff, quality }
+    function refresh() {
+        if (!visible) { stale = true; return } // hidden: done once it shows again
+        stale = false
+        // Replaced only when it changed (AGENTS.md section 12): the grid and lists keep their delegates otherwise.
+        const o = Indexers.overview()
+        if (JSON.stringify(o) !== JSON.stringify(overview)) overview = o
+        const list = Indexers.wanted(), by = {}
+        if (JSON.stringify(list) === JSON.stringify(wantedList)) return
+        for (const w of list) {
+            const key = w.kind + "/" + w.id
+            const b = by[key] ?? (by[key] = { missing: 0, cutoff: 0, quality: "" })
+            if (w.why === "missing") b.missing++
+            else { b.cutoff++; b.quality = w.quality }
         }
+        wantedBy = by
+        wantedList = list
     }
-    property var found: [] // TMDB's answers to the add field
-    property var episodeNames: ({}) // the chosen season's, by number, for file names
-    property var scanned: [] // a library folder scan, matched to TMDB: [{ entry, match, sure }]
-    property bool scanning: false
-    property bool looked: false // the scan is in: "nothing found" rather than "still looking"
-    onSeasonChanged: loadSeason()
-    function loadSeason() {
-        episodeNames = ({})
-        if (kind !== "tv" || !selected) return
-        const t = selected, s = season
-        TmdbClient.get("tv/" + t.id + "/season/" + s, {}, 24, (data) => {
-            if (page.selected?.id !== t.id || page.season !== s) return
-            const names = {}
-            for (const e of data?.episodes ?? []) names[String(e.episode_number)] = e.name
-            page.episodeNames = names
-        })
-    }
-    // An existing library: each folder matched to TMDB's first answer; sure when the title and year agree.
-    function scan() {
-        scanning = true
-        looked = false
-        scanned = []
-        Indexers.scanLater(kind) // the folder is walked off the GUI thread: answered in onScanned below
-    }
+    property bool stale: true
+    Timer { id: refreshLater; interval: 0; onTriggered: page.refresh() } // a burst of changes (TMDB loads) refreshes once
     Connections {
         target: Indexers
-        function onScanned(k, entries) {
-            if (!page.scanning || k !== page.kind)
-                return // closed, or switched to the other kind, meanwhile
-            page.matchScanned(k, entries)
+        function onTitlesChanged() {
+            refreshLater.restart()
+            page.takeSelection()
+            if (page.selected && !Indexers.has(page.selected.kind, String(page.selected.id))) page.selected = null // removed
         }
+        function onImportsChanged() { refreshLater.restart() }
+        function onMonitorChanged() { refreshLater.restart() }
     }
-    function matchScanned(k, entries) {
-        const rows = []
-        if (entries.length === 0) { looked = true; return }
-        let left = entries.length
-        entries.forEach((entry, i) => {
-            const query = k === "movie" ? { query: entry.title, year: entry.year || undefined } : { query: entry.title, first_air_date_year: entry.year || undefined }
-            TmdbClient.get(k === "movie" ? "search/movie" : "search/tv", query, 24, (data) => {
-                const match = data?.results?.[0] ?? null
-                const year = match ? Number(page.year(match)) : 0
-                rows[i] = { entry: entry, match: match, added: false,
-                            sure: !!match && Indexers.sameTitle(page.nameOf(match), entry.title) && (!entry.year || Math.abs(year - entry.year) <= 1) }
-                if (--left === 0 && page.kind === k) { page.scanned = rows; page.looked = true }
-            })
-        })
+    property bool prepared: false
+    function shownNow() {
+        if (stale) refresh()
+        if (!prepared) { prepared = true; Indexers.prepareCalendar() } // dates and episodes for statuses: cached 12 h
     }
-    function addScanned(i) {
-        const r = scanned[i]
-        Indexers.linkExisting(kind, String(r.match.id), r.match, r.entry.files)
-        const copy = scanned.slice()
-        copy[i] = Object.assign({}, r, { added: true })
-        scanned = copy
+    onVisibleChanged: {
+        if (!visible) { addPopup.close(); return } // a dialog closes with its page (AGENTS.md section 12)
+        shownNow()
     }
+    Component.onCompleted: { if (visible) shownNow(); takeSelection() }
 
     function year(t) { return (t.release_date || t.first_air_date || "").slice(0, 4) }
     function nameOf(t) { return t.title || t.name || "" }
-    // Asked from elsewhere (a request's button or row): that title, on its tab.
+    function count(n, one, many) { return n === 1 ? one : many.arg(n) }
+    function episodeCode(s, e) { return "S" + String(s).padStart(2, "0") + "E" + String(e).padStart(2, "0") }
+
+    // A card's status line: { state: complete | partial | missing | waiting | unmonitored, text, color, fill (0..1) }.
+    function statusOf(t) {
+        const key = t.kind + "/" + t.id
+        const o = overview[key] ?? { monitored: true, have: 0 }
+        const w = wantedBy[key]
+        if (o.monitored === false)
+            return { state: "unmonitored", text: qsTr("Unmonitored"), color: Theme.textTertiary, fill: o.have > 0 ? 1 : 0 }
+        if (t.kind === "movie") {
+            if (o.have > 0)
+                return { state: w && w.cutoff > 0 ? "partial" : "complete", text: "✓ " + (o.quality || qsTr("Unknown")),
+                         color: w && w.cutoff > 0 ? Theme.olive500 : Theme.accent, fill: 1 }
+            if (o.waiting) return { state: "waiting", text: qsTr("Waiting"), color: Theme.gray300, fill: 0 }
+            return { state: "missing", text: qsTr("Missing"), color: Theme.textTertiary, fill: 0 }
+        }
+        if (o.aired === undefined || o.aired < 0) // its episodes aren't in yet
+            return o.have > 0 ? { state: "partial", text: count(o.have, qsTr("1 episode"), qsTr("%1 episodes")), color: Theme.olive500, fill: 0.5 }
+                              : { state: "unknown", text: "", color: Theme.textTertiary, fill: 0 }
+        if (o.aired === 0) return { state: "waiting", text: qsTr("Waiting"), color: Theme.gray300, fill: 0 }
+        if (o.have >= o.aired) // all here; olive while some are below the profile's cutoff
+            return { state: "complete", text: qsTr("%1/%2 episodes").arg(o.have).arg(o.aired), color: w && w.cutoff > 0 ? Theme.olive500 : Theme.accent, fill: 1 }
+        if (o.have > 0) return { state: "partial", text: qsTr("%1/%2 episodes").arg(o.have).arg(o.aired), color: Theme.olive500, fill: o.have / o.aired }
+        return { state: "missing", text: qsTr("Missing"), color: Theme.textTertiary, fill: 0 }
+    }
+    readonly property var shown: {
+        const k = tab, f = filter, by = sortBy
+        if (k !== "movie" && k !== "tv") return []
+        const list = Indexers.titles.filter((t) => {
+            if (t.kind !== k) return false
+            if (f === "all") return true
+            const s = page.statusOf(t)
+            if (f === "monitored") return s.state !== "unmonitored"
+            if (f === "missing") return s.state === "missing" || (s.state === "partial" && t.kind === "tv")
+            if (f === "downloaded") return (page.overview[t.kind + "/" + t.id]?.have ?? 0) > 0
+            return s.state === "waiting"
+        })
+        if (by === "title") list.sort((a, b) => page.nameOf(a).localeCompare(page.nameOf(b)))
+        else if (by === "year") list.sort((a, b) => page.year(b).localeCompare(page.year(a)))
+        else list.sort((a, b) => (b.added ?? 0) - (a.added ?? 0))
+        return list
+    }
+
+    // Asked from elsewhere (a request's button or row, app.openVoa): that title's page.
     function takeSelection() {
         const want = app.voaSelect
         if (!want) return
         const t = Indexers.titles.find((x) => x.kind === want.kind && String(x.id) === want.id)
         if (!t) return // not on the list (yet): left for when it is
         app.voaSelect = null
-        kind = t.kind
-        select(t)
+        open(t)
     }
     Connections {
         target: app
         function onVoaSelectChanged() { page.takeSelection() }
     }
-    Connections {
-        target: Indexers
-        function onTitlesChanged() { page.takeSelection() }
-    }
-    Component.onCompleted: takeSelection()
-    function select(t) {
+    function open(t) {
+        addPopup.close()
+        scanning = false
+        tab = t.kind
         selected = t
-        details = null
-        profile = Indexers.profileOf(t.kind, t.id)
-        monitored = Indexers.monitored(t.kind, t.id)
-        namesField.text = Indexers.otherNames(t.kind, t.id).split("\n").join(", ")
-        anime = t.kind === "tv" && Indexers.isAnime(t.id)
-        availability = t.kind === "movie" ? Indexers.availabilityOf(t.id) : ""
-        episodes = t.kind === "tv" ? Indexers.episodesOf(t.id) : ""
-        released = t.kind !== "movie" || Indexers.released(t.id)
-        if (t.kind === "tv") Indexers.prepareSeries(t.id)
-        else Indexers.prepareMovie(t.id)
-        TmdbClient.get((t.kind === "movie" ? "movie/" : "tv/") + t.id, { append_to_response: "external_ids,alternative_titles" }, 24, (data) => {
-            if (page.selected?.id === t.id && page.selected?.kind === t.kind) { // a var holding a map is a copy: by ID
-                page.details = data
-                const seasons = (data?.seasons ?? []).filter((s) => s.season_number > 0)
-                page.season = seasons.length > 0 ? seasons[0].season_number : 1
-                page.loadSeason()
-            }
-        })
     }
-    // Other names it goes by, which count as a match: TMDB's original title and alternative titles.
-    function aliases() {
-        const alt = details?.alternative_titles
-        return [details?.original_title, details?.original_name].concat((alt?.titles ?? alt?.results ?? []).map((a) => a.title))
-                   .filter((t) => !!t)
+    // Esc and Back (LibraryView.back): a title's page or a folder scan goes back to the tabs.
+    function goBack() {
+        if (selected !== null) { selected = null; return true }
+        if (scanning) { scanning = false; return true }
+        return false
     }
-    function allAliases() { // TMDB's, and the user's other names
-        return Indexers.otherNames(selected.kind, selected.id).split("\n").filter((n) => n !== "").concat(aliases()) // the user's first
-    }
-    function searchMovie() {
-        Indexers.searchMovie(Number(selected.id), details?.imdb_id ?? details?.external_ids?.imdb_id ?? "", nameOf(selected),
-                             Number(year(selected)) || 0, allAliases())
-    }
-    function searchEpisode(episode) {
-        Indexers.searchEpisode(Number(selected.id), details?.external_ids?.tvdb_id ?? 0, nameOf(selected), season, episode, allAliases())
-    }
-    Timer { // TMDB, once typing pauses
-        id: findDelay
-        interval: 400
-        onTriggered: {
-            const text = addField.text.trim()
-            if (text === "") { page.found = []; return }
-            TmdbClient.get(page.kind === "movie" ? "search/movie" : "search/tv", { query: text }, 24, (data) => {
-                if (addField.text.trim() === text) page.found = (data?.results ?? []).slice(0, 8)
-            })
-        }
+    function openById(kind, id) {
+        const t = Indexers.titles.find((x) => x.kind === kind && String(x.id) === String(id))
+        if (t) open(t)
     }
 
+    // The tabs: header, toolbar, and one of grid, Wanted, Calendar or a folder scan.
     ColumnLayout {
+        visible: page.selected === null
         anchors { fill: parent; topMargin: page.topInset + 24; leftMargin: page.sidePadding; rightMargin: page.sidePadding; bottomMargin: 24 }
         spacing: 16
 
         RowLayout {
+            Layout.fillWidth: true
             spacing: 16
             Label { text: qsTr("VOA"); color: Theme.textPrimary; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold }
             Repeater {
-                model: [["movie", qsTr("Movies")], ["tv", qsTr("Series")]]
+                model: [["movie", qsTr("Movies")], ["tv", qsTr("Series")], ["wanted", qsTr("Wanted")], ["calendar", qsTr("Calendar")]]
                 delegate: FlatButton {
                     required property var modelData
                     objectName: "voaTab:" + modelData[0]
                     text: modelData[1]
-                    accent: page.kind === modelData[0]
-                    onClicked: { page.kind = modelData[0]; page.selected = null; page.found = []; addField.text = ""; page.scanning = false }
+                    accent: page.tab === modelData[0]
+                    leftPadding: 16
+                    rightPadding: 16
+                    onClicked: { page.tab = modelData[0]; page.scanning = false }
                 }
             }
             Item { Layout.fillWidth: true }
             FlatButton {
-                objectName: "voaScan"
-                readonly property string folder: page.kind === "movie" ? Indexers.moviesFolder : Indexers.seriesFolder
-                visible: folder !== ""
-                text: page.kind === "movie" ? qsTr("Find movies in my folder") : qsTr("Find series in my folder")
-                onClicked: { page.selected = null; page.scan() }
+                objectName: "voaAdd"
+                text: qsTr("Add")
+                icon.source: "../../assets/icons/plus.svg"
+                accent: true
+                leftPadding: 16
+                rightPadding: 16
+                onClicked: addPopup.open()
+            }
+            FlatButton {
+                objectName: "voaSearchAll"
+                text: Indexers.searchAllLeft > 0 ? qsTr("Searching, %1 left").arg(Indexers.searchAllLeft) : qsTr("Search all missing")
+                enabled: Indexers.configured && Indexers.searchAllLeft === 0
+                leftPadding: 16
+                rightPadding: 16
+                onClicked: Indexers.searchAllMissing()
+            }
+            FlatButton {
+                objectName: "voaRss"
+                text: qsTr("RSS now")
+                enabled: Indexers.configured
+                leftPadding: 16
+                rightPadding: 16
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Check the indexers' newest releases for anything wanted (done every 15 minutes anyway)")
+                onClicked: Indexers.rssSync()
             }
         }
 
@@ -190,382 +200,151 @@ Item {
             textFormat: Text.PlainText
         }
 
+        // Sort and filter (the grid's), and what the automation did last
         RowLayout {
             Layout.fillWidth: true
+            spacing: 6
+            visible: (page.tab === "movie" || page.tab === "tv") && !page.scanning
+            Label { text: qsTr("Sort"); color: Theme.textTertiary; rightPadding: 4 }
+            Repeater {
+                model: [["title", qsTr("Title")], ["year", qsTr("Year")], ["added", qsTr("Added")]]
+                delegate: Chip {
+                    required property var modelData
+                    objectName: "voaSort:" + modelData[0]
+                    text: modelData[1]
+                    on: page.sortBy === modelData[0]
+                    onClicked: page.sortBy = modelData[0]
+                }
+            }
+            Label { text: qsTr("Show"); color: Theme.textTertiary; leftPadding: 16; rightPadding: 4 }
+            Repeater {
+                model: [["all", qsTr("All")], ["monitored", qsTr("Monitored")], ["missing", qsTr("Missing")],
+                        ["downloaded", qsTr("Downloaded")], ["waiting", qsTr("Waiting")]]
+                delegate: Chip {
+                    required property var modelData
+                    objectName: "voaFilter:" + modelData[0]
+                    text: modelData[1]
+                    on: page.filter === modelData[0]
+                    onClicked: page.filter = modelData[0]
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignRight
+                text: Indexers.automation
+                color: Theme.textTertiary
+                font.pixelSize: Theme.fontSmall
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+            }
+        }
+
+        StackLayout {
+            Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 24
+            currentIndex: page.scanning ? 3 : page.tab === "wanted" ? 1 : page.tab === "calendar" ? 2 : 0
 
-            // Your titles, and adding one
-            ColumnLayout {
-                Layout.preferredWidth: 320
-                Layout.maximumWidth: 320
-                Layout.fillHeight: true
-                spacing: 8
-                UnderlineField {
-                    id: addField
-                    objectName: "voaAddField"
-                    Layout.fillWidth: true
-                    placeholderText: page.kind === "movie" ? qsTr("Add a movie") : qsTr("Add a series")
-                    onTextChanged: findDelay.restart()
-                }
-                Repeater { // what TMDB found for the add field
-                    model: page.found
-                    delegate: ItemDelegate {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        objectName: "voaFound:" + modelData.id
-                        contentItem: Label {
-                            text: page.nameOf(modelData) + (page.year(modelData) ? " (" + page.year(modelData) + ")" : "")
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            color: Theme.textPrimary
-                        }
-                        background: Rectangle { color: parent.hovered ? Theme.controlHover : Theme.surface; radius: Theme.radiusButton }
-                        onClicked: {
-                            Indexers.add(page.kind, String(modelData.id), modelData)
-                            addField.text = ""
-                            page.found = []
-                        }
-                    }
-                }
-                ListView {
-                    id: titles
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
+            Item { // the poster grid
+                GridView {
+                    id: grid
+                    anchors.fill: parent
+                    visible: page.shown.length > 0
                     clip: true
-                    spacing: 4
-                    model: Indexers.titles.filter((t) => t.kind === page.kind)
+                    // As many 160-220 px columns as fit, filling the width.
+                    readonly property int columns: Math.max(1, Math.floor((width + 16) / 196))
+                    cellWidth: Math.floor(width / columns)
+                    cellHeight: (cellWidth - 16) * 1.5 + 72
+                    model: page.shown
+                    keyNavigationEnabled: true
                     ScrollBar.vertical: ScrollBar {}
-                    delegate: ItemDelegate {
-                        id: titleRow
+                    delegate: Item {
                         required property var modelData
-                        width: titles.width
-                        objectName: "voaTitle:" + modelData.id
-                        readonly property bool current: page.selected !== null && page.selected.id === modelData.id
-                        contentItem: RowLayout {
-                            Label {
-                                Layout.fillWidth: true
-                                text: page.nameOf(titleRow.modelData) + (page.year(titleRow.modelData) ? " (" + page.year(titleRow.modelData) + ")" : "")
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                color: Theme.textPrimary
-                                font.weight: titleRow.current ? Font.DemiBold : Font.Normal
-                            }
-                            IconButton {
-                                objectName: "voaRemove:" + titleRow.modelData.id
-                                icon.source: "../../assets/icons/x.svg"
-                                Accessible.name: qsTr("Remove from VOA")
-                                ToolTip.visible: hovered
-                                ToolTip.text: Accessible.name
-                                onClicked: {
-                                    if (titleRow.current) page.selected = null
-                                    Indexers.remove(titleRow.modelData.kind, titleRow.modelData.id)
-                                }
-                            }
+                        width: grid.cellWidth
+                        height: grid.cellHeight
+                        VoaTitleCard {
+                            anchors { fill: parent; rightMargin: 16; bottomMargin: 16 }
+                            item: parent.modelData
+                            status: page.statusOf(parent.modelData)
+                            onClicked: page.open(parent.modelData)
                         }
-                        background: Rectangle { color: titleRow.current ? Theme.control : titleRow.hovered ? Theme.surface : "transparent"; radius: Theme.radiusButton }
-                        onClicked: page.select(modelData)
                     }
                 }
-                Label { // what was grabbed, and its import
-                    visible: Indexers.imports.length > 0
-                    text: qsTr("Activity")
-                    color: Theme.textSecondary
-                    font.weight: Font.DemiBold
-                    Layout.topMargin: 8
-                }
-                Repeater {
-                    model: Indexers.imports.slice(0, 6)
-                    delegate: Label {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        objectName: "voaImport:" + modelData.state
-                        text: modelData.release + "\n" + ({ downloading: qsTr("Downloading"), importing: qsTr("Importing…"),
-                                                            imported: qsTr("In your library"), failed: qsTr("Not imported") })[modelData.state]
-                              + (modelData.message ? ": " + modelData.message : "")
-                        textFormat: Text.PlainText
-                        elide: Text.ElideRight
-                        maximumLineCount: 2
-                        color: modelData.state === "failed" ? Theme.danger : modelData.state === "imported" ? Theme.accent : Theme.textTertiary
-                        font.pixelSize: Theme.fontSmall
-                    }
-                }
-                Label {
-                    Layout.fillWidth: true
-                    visible: titles.count === 0 && page.found.length === 0
-                    text: page.kind === "movie" ? qsTr("No movies yet. Add one above.") : qsTr("No series yet. Add one above.")
-                    color: Theme.textTertiary
-                    wrapMode: Text.Wrap
+                EmptyState {
+                    anchors.fill: parent
+                    visible: page.shown.length === 0
+                    title: page.filter !== "all" ? qsTr("Nothing matches") : page.tab === "movie" ? qsTr("No movies yet") : qsTr("No series yet")
+                    text: page.filter !== "all" ? qsTr("Try another filter.") : qsTr("Add one from TMDB, or import the ones already in your folder.")
+                    action: page.filter !== "all" ? qsTr("Show all") : qsTr("Add")
+                    onTriggered: page.filter !== "all" ? (page.filter = "all") : addPopup.open()
                 }
             }
+            VoaWanted { voa: page }
+            VoaCalendar { voa: page; shown: page.visible && page.tab === "calendar" && !page.scanning }
+            VoaScan { id: scanView; voa: page }
+        }
+    }
 
-            // The chosen title: what to search, and the releases
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                spacing: 12
-                visible: page.selected !== null
+    // A title's page
+    Loader {
+        anchors { fill: parent; topMargin: page.topInset }
+        active: page.selected !== null
+        sourceComponent: VoaDetail {
+            voa: page
+            title: page.selected ?? ({ kind: "", id: "" }) // briefly, as the page closes
+            sidePadding: page.sidePadding
+            onBack: page.selected = null
+        }
+    }
 
-                Label {
-                    Layout.fillWidth: true
-                    text: page.selected ? page.nameOf(page.selected) + (page.year(page.selected) ? " (" + page.year(page.selected) + ")" : "") : ""
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                    color: Theme.textPrimary
-                    font.pixelSize: Theme.fontTitle
-                    font.weight: Font.DemiBold
-                }
-                RowLayout { // monitored: grabbed and upgraded by itself
-                    Layout.fillWidth: true
-                    spacing: 12
-                    SettingSwitch {
-                        objectName: "voaMonitored"
-                        text: qsTr("Monitored")
-                        checked: page.monitored
-                        onToggled: { Indexers.setMonitored(page.selected.kind, page.selected.id, checked); page.monitored = checked }
-                    }
-                    SettingSwitch {
-                        visible: page.kind === "tv"
-                        objectName: "voaAnime"
-                        text: qsTr("Anime")
-                        checked: page.anime
-                        ToolTip.visible: hovered
-                        ToolTip.text: qsTr("Numbered straight through (episode 12, not S01E12): searched that way too")
-                        onToggled: { Indexers.setAnime(page.selected.id, checked); page.anime = checked }
-                    }
-                    FlatButton {
-                        objectName: "voaSearchMissing"
-                        text: qsTr("Search now")
-                        enabled: Indexers.configured
-                        onClicked: Indexers.searchMissing(page.selected.kind, page.selected.id)
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        text: Indexers.automation
-                        color: Theme.textTertiary
-                        font.pixelSize: Theme.fontSmall
-                        elide: Text.ElideRight
-                        textFormat: Text.PlainText
-                    }
-                }
-                UnderlineField { // names releases use that TMDB doesn't know
-                    id: namesField
-                    objectName: "voaOtherNames"
-                    Layout.fillWidth: true
-                    placeholderText: qsTr("Other names releases use, comma-separated (e.g. a fansub group's romanized title)")
-                    onEditingFinished: Indexers.setOtherNames(page.selected.kind, page.selected.id, text.split(",").map((n) => n.trim()).join("\n"))
-                }
-                Flow { // its quality profile (Settings → VOA has them)
-                    Layout.fillWidth: true
-                    spacing: 6
-                    Label { text: qsTr("Profile"); color: Theme.textTertiary; height: 32; verticalAlignment: Text.AlignVCenter; rightPadding: 6 }
-                    Repeater {
-                        model: Indexers.profiles
-                        delegate: FlatButton {
-                            required property var modelData
-                            objectName: "voaProfile:" + modelData.name
-                            text: modelData.name
-                            accent: page.profile === modelData.name
-                            leftPadding: 12
-                            rightPadding: 12
-                            onClicked: { Indexers.setProfile(page.selected.kind, page.selected.id, modelData.name); page.profile = modelData.name }
-                        }
-                    }
-                }
-                Flow { // which of a series' episodes it wants
-                    visible: page.kind === "tv"
-                    Layout.fillWidth: true
-                    spacing: 6
-                    Label { text: qsTr("Monitor"); color: Theme.textTertiary; height: 32; verticalAlignment: Text.AlignVCenter; rightPadding: 6 }
-                    Repeater {
-                        model: [["all", qsTr("All seasons")], ["latest", qsTr("Latest season on")], ["future", qsTr("Future episodes")]]
-                        delegate: FlatButton {
-                            required property var modelData
-                            objectName: "voaEpisodes:" + modelData[0]
-                            text: modelData[1]
-                            accent: page.episodes === modelData[0]
-                            leftPadding: 12
-                            rightPadding: 12
-                            ToolTip.visible: hovered
-                            ToolTip.text: modelData[0] === "latest" ? qsTr("Its latest season and every season after it")
-                                        : modelData[0] === "future" ? qsTr("Only episodes that air from today on") : qsTr("Every episode, aired and to come")
-                            onClicked: { Indexers.setEpisodes(page.selected.id, modelData[0]); page.episodes = modelData[0] }
-                        }
-                    }
-                }
-                Flow { // a movie's minimum availability: when VOA may grab it
-                    visible: page.kind === "movie"
-                    Layout.fillWidth: true
-                    spacing: 6
-                    Label { text: qsTr("Grab from"); color: Theme.textTertiary; height: 32; verticalAlignment: Text.AlignVCenter; rightPadding: 6 }
-                    Repeater {
-                        model: [["announced", qsTr("Announced")], ["cinemas", qsTr("In cinemas")], ["released", qsTr("Released")]]
-                        delegate: FlatButton {
-                            required property var modelData
-                            objectName: "voaAvailability:" + modelData[0]
-                            text: modelData[1]
-                            accent: page.availability === modelData[0]
-                            leftPadding: 12
-                            rightPadding: 12
-                            ToolTip.visible: hovered
-                            ToolTip.text: modelData[0] === "released" ? qsTr("Once it's out to watch at home: no cinema recordings")
-                                        : modelData[0] === "cinemas" ? qsTr("From its first day in cinemas") : qsTr("Any time, even before it's out")
-                            onClicked: {
-                                Indexers.setAvailability(page.selected.id, modelData[0])
-                                page.availability = modelData[0]
-                                page.released = Indexers.released(page.selected.id)
-                            }
-                        }
-                    }
-                    Label {
-                        visible: !page.released && page.monitored
-                        objectName: "voaWaitingRelease"
-                        text: qsTr("Waiting for its release")
-                        color: Theme.textSecondary
-                        height: 32
-                        verticalAlignment: Text.AlignVCenter
-                        leftPadding: 6
-                    }
-                }
-                FlatButton {
-                    visible: page.kind === "movie"
-                    objectName: "voaSearchMovie"
-                    text: qsTr("Search indexers")
-                    accent: true
-                    enabled: Indexers.configured && page.details !== null
-                    onClicked: page.searchMovie()
-                }
-                // A series: a season, then its pack or one of its episodes
-                Flow {
-                    visible: page.kind === "tv"
-                    Layout.fillWidth: true
-                    spacing: 6
-                    Repeater {
-                        model: (page.details?.seasons ?? []).filter((s) => s.season_number > 0)
-                        delegate: FlatButton {
-                            required property var modelData
-                            objectName: "voaSeason:" + modelData.season_number
-                            text: qsTr("Season %1").arg(modelData.season_number)
-                            accent: page.season === modelData.season_number
-                            onClicked: page.season = modelData.season_number
-                        }
-                    }
-                }
-                Flow {
-                    visible: page.kind === "tv" && page.details !== null
-                    Layout.fillWidth: true
-                    spacing: 6
-                    FlatButton {
-                        objectName: "voaSearchSeason"
-                        text: qsTr("Whole season")
-                        accent: true
-                        enabled: Indexers.configured
-                        onClicked: page.searchEpisode(-1)
-                    }
-                    Repeater {
-                        model: (page.details?.seasons ?? []).find((s) => s.season_number === page.season)?.episode_count ?? 0
-                        delegate: FlatButton {
-                            required property int index
-                            objectName: "voaSearchEpisode:" + (index + 1)
-                            text: qsTr("E%1").arg(index + 1)
-                            leftPadding: 12
-                            rightPadding: 12
-                            enabled: Indexers.configured
-                            onClicked: page.searchEpisode(index + 1)
-                        }
-                    }
-                }
-                ReleaseList {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    context: ({ episodeNames: page.episodeNames, year: page.selected ? Number(page.year(page.selected)) || 0 : 0 })
-                }
-            }
-            // A scan of the library folder: what was found, matched to TMDB; sure matches can be added together
-            ColumnLayout {
-                visible: page.selected === null && page.scanning
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                spacing: 8
-                RowLayout {
-                    Layout.fillWidth: true
-                    Label {
-                        Layout.fillWidth: true
-                        text: page.scanned.length > 0 ? qsTr("Found %1 in your folder").arg(page.scanned.length)
-                              : page.looked ? qsTr("Nothing in your folder VOA could read as a title.") : qsTr("Looking…")
-                        color: Theme.textPrimary
-                        font.pixelSize: Theme.fontTitle
-                        font.weight: Font.DemiBold
-                    }
-                    FlatButton {
-                        objectName: "voaAddSure"
-                        text: qsTr("Add the %1 sure matches").arg(page.scanned.filter((r) => r.sure && !r.added).length)
-                        accent: true
-                        visible: page.scanned.some((r) => r.sure && !r.added)
-                        onClicked: page.scanned.forEach((r, i) => { if (r.sure && !r.added) page.addScanned(i) })
-                    }
-                    FlatButton { text: qsTr("Close"); onClicked: page.scanning = false }
-                }
-                Label {
-                    Layout.fillWidth: true
-                    visible: page.scanned.length > 0 // nothing found: nothing to check
-                    text: qsTr("Matched by name and year on TMDB. Check the ones marked “not sure” before adding them; files stay where they are.")
-                    color: Theme.textTertiary
-                    font.pixelSize: Theme.fontSmall
-                    wrapMode: Text.Wrap
-                }
-                ListView {
-                    id: scanList
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
-                    spacing: 6
-                    model: page.scanned.length
-                    ScrollBar.vertical: ScrollBar {}
-                    delegate: Rectangle {
-                        id: scanRow
-                        required property int index
-                        readonly property var r: page.scanned[index] ?? ({ entry: {}, match: null })
-                        width: scanList.width
-                        height: 56
-                        radius: Theme.radiusTile
-                        color: Theme.surface
-                        RowLayout {
-                            anchors { fill: parent; leftMargin: 14; rightMargin: 10 }
-                            spacing: 12
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 2
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: scanRow.r.entry.path ? scanRow.r.entry.path.split("/").pop() : ""
-                                    textFormat: Text.PlainText
-                                    elide: Text.ElideMiddle
-                                    color: Theme.textPrimary
-                                }
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: !scanRow.r.match ? qsTr("No match on TMDB")
-                                        : "→ " + page.nameOf(scanRow.r.match) + (page.year(scanRow.r.match) ? " (" + page.year(scanRow.r.match) + ")" : "")
-                                          + (scanRow.r.sure ? "" : "  ·  " + qsTr("not sure"))
-                                          + "  ·  " + ((scanRow.r.entry.files?.length ?? 0) === 1 ? qsTr("1 file") : qsTr("%1 files").arg(scanRow.r.entry.files?.length ?? 0))
-                                    textFormat: Text.PlainText
-                                    elide: Text.ElideRight
-                                    color: scanRow.r.sure ? Theme.textTertiary : Theme.danger
-                                    font.pixelSize: Theme.fontSmall
-                                }
-                            }
-                            FlatButton {
-                                objectName: "voaAddScanned:" + scanRow.index
-                                text: scanRow.r.added ? qsTr("Added") : qsTr("Add")
-                                enabled: !!scanRow.r.match && !scanRow.r.added
-                                onClicked: page.addScanned(scanRow.index)
-                            }
-                        }
-                    }
-                }
-            }
-            Item { visible: page.selected === null && !page.scanning; Layout.fillWidth: true }
+    // Back to the grid: over the title's page, staying put as it scrolls.
+    Rectangle {
+        visible: page.selected !== null
+        x: page.sidePadding - 4
+        y: page.topInset + 12
+        width: back.width + 8
+        height: width
+        radius: width / 2
+        color: Qt.rgba(Theme.page.r, Theme.page.g, Theme.page.b, 0.7)
+        IconButton {
+            id: back
+            objectName: "voaBack"
+            anchors.centerIn: parent
+            large: true
+            icon.source: "../../assets/icons/arrow-left.svg"
+            Accessible.name: qsTr("Back")
+            ToolTip.visible: hovered
+            ToolTip.text: qsTr("Back (Esc)")
+            onClicked: page.selected = null
+        }
+    }
+
+    VoaAdd {
+        id: addPopup
+        voa: page
+        onScan: { page.scanning = true; scanView.start() }
+    }
+
+    // A small toggle for sort and filter.
+    component Chip: AbstractButton {
+        id: chip
+        property bool on: false
+        hoverEnabled: true
+        leftPadding: 10
+        rightPadding: 10
+        topPadding: 4
+        bottomPadding: 4
+        contentItem: Label {
+            text: chip.text
+            color: chip.on ? Theme.onAccent : Theme.textSecondary
+            font.pixelSize: Theme.fontSmall
+            font.weight: chip.on ? Font.DemiBold : Font.Normal
+        }
+        background: Rectangle {
+            implicitHeight: 26
+            radius: height / 2
+            color: chip.on ? Theme.accent : chip.hovered ? Theme.controlHover : Theme.control
+            border.width: chip.visualFocus ? 2 : 0
+            border.color: Theme.focusRing
         }
     }
 }

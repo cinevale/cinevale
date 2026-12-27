@@ -35,7 +35,7 @@ OWNER = {
     "CastSession": "cast", "CastMenu": "cast", "CastCard": "cast",
     "Extensions": "extensions", "ExtensionLoader": "extensions", "ExtensionsSettings": "extensions",
     "Downloads": "downloads", "DownloadsPage": "downloads", "DownloadsSettings": "downloads",
-    "Indexers": "voa", "VoaPage": "voa", "VoaSettings": "voa", "ReleaseList": "voa", "VoaProfilesEditor": "voa", "VoaUsenetSettings": "usenet",
+    "Indexers": "voa", "VoaPage": "voa", "VoaTitleCard": "voa", "VoaDetail": "voa", "VoaSeasons": "voa", "VoaWanted": "voa", "VoaCalendar": "voa", "VoaAdd": "voa", "VoaScan": "voa", "VoaSettings": "voa", "ReleaseList": "voa", "VoaProfilesEditor": "voa", "VoaUsenetSettings": "usenet",
     "RequestButton": "requests", "RequestsPage": "requests", "RequestsSettings": "requests",
     "Tray": "tray", "TraySettings": "tray", "Autostart": "tray",
 }

@@ -261,6 +261,12 @@ def main():
         cal = d.wait(lambda: [c for c in h.json("voa=calendar") if c["id"] == "5005"], 20) or []
         d.check(any(c["season"] == 3 and c["episode"] == 1 for c in cal), "Calendar: next month's episode (%s)" % cal)
         d.check(h("voa=searchall").startswith("ok voa searching all"), "Search all missing starts")
+        ov = h.json("voa=overview")
+        sintel, quiet, show = ov.get("movie/45745", {}), ov.get("movie/2002", {}), ov.get("tv/5005", {})
+        d.check(sintel.get("quality") == "Bluray-1080p" and sintel.get("monitored") is True and sintel.get("have") == 1,
+                "cards: a downloaded film, with its quality (%s)" % sintel)
+        d.check(quiet.get("monitored") is False, "cards: an unmonitored film says so (%s)" % quiet)
+        d.check(show.get("have") == 0 and show.get("aired") == 4, "cards: a series' episodes, none of its 4 aired ones there (%s)" % show)
         h("quit")
         proc.wait(20)
     except SystemExit:

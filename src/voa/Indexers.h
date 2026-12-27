@@ -135,6 +135,11 @@ public:
     // { kind, id, title, year, season, episode, why, quality }. Calendar: what airs or comes out in the next days, from
     // the dates loaded (prepareCalendar loads them for every monitored title; monitorChanged as they come in).
     Q_INVOKABLE QVariantList wanted();
+    // Each title's line on VOA's grid, by "kind/id": { monitored, waiting (a movie not out yet for its minimum
+    // availability), quality (a movie's best file), have (a movie's files, a series' episodes with a file; aired ones
+    // once its episodes are loaded), aired (a series' aired episodes; -1 until loaded) }. A few queries for the whole
+    // list, and no file checks: the title's page (filesOf) says which files are missing.
+    Q_INVOKABLE QVariantMap overview() const;
     Q_INVOKABLE QVariantList calendar(int days = 30) const;
     Q_INVOKABLE void prepareCalendar();
     // Every monitored title still missing something, searched one at a time 20 s apart so indexers' limits hold.

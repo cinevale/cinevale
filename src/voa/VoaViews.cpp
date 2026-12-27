@@ -86,6 +86,72 @@ QVariantList Indexers::wanted()
     return out;
 }
 
+QVariantMap Indexers::overview() const
+{
+    struct Line { bool monitored = true; QString availability; };
+    QHash<QString, Line> lines;
+    QSqlQuery q(LibraryDb::db());
+    if (q.exec(QStringLiteral("SELECT kind, id, monitored, availability FROM voa_monitor")))
+        while (q.next())
+            lines.insert(q.value(0).toString() + QLatin1Char('/') + q.value(1).toString(), {q.value(2).toBool(), q.value(3).toString()});
+    // Every linked file once (not a query per title), kept only for titles on VOA's list.
+    QHash<QString, QStringList> moviePaths;
+    QHash<QString, QSet<std::pair<int, int>>> episodes;
+    QSet<QString> ours;
+    for (const QVariant &v : std::as_const(m_titles))
+        ours.insert(v.toMap().value("kind").toString() + QLatin1Char('/') + v.toMap().value("id").toString());
+    if (q.exec(QStringLiteral("SELECT media_type, tmdb_id, path, season, episode FROM files")))
+        while (q.next()) {
+            const QString key = q.value(0).toString() + QLatin1Char('/') + q.value(1).toString();
+            if (!ours.contains(key))
+                continue;
+            if (q.value(0).toString() == QLatin1String("movie"))
+                moviePaths[key].append(q.value(2).toString());
+            else if (!q.value(3).isNull() && !q.value(4).isNull())
+                episodes[key].insert({q.value(3).toInt(), q.value(4).toInt()});
+        }
+    const QHash<QString, std::pair<QString, int>> imported = importedQualities();
+    const QDate today = QDate::currentDate();
+    QVariantMap out;
+    for (const QString &key : std::as_const(ours)) {
+        const Line line = lines.value(key); // none: monitored, released
+        const int id = key.section(QLatin1Char('/'), 1).toInt();
+        QVariantMap o{{"monitored", line.monitored}};
+        if (key.startsWith(QLatin1String("movie/"))) {
+            QString best;
+            for (const QString &path : moviePaths.value(key)) {
+                QString quality = imported.value(VoaImport::same(path)).first;
+                if (quality.isEmpty())
+                    quality = ReleaseParser::qualityName(ReleaseParser::parse(QFileInfo(path).fileName()));
+                if (best.isEmpty() || VoaProfiles::qualities().indexOf(quality) > VoaProfiles::qualities().indexOf(best))
+                    best = quality;
+            }
+            o.insert(QStringLiteral("have"), int(moviePaths.value(key).size()));
+            o.insert(QStringLiteral("quality"), best);
+            o.insert(QStringLiteral("waiting"), !VoaAuto::available(line.availability.isEmpty() ? QStringLiteral("released") : line.availability,
+                                                                   m_movies.value(id).dates, today));
+        } else {
+            const QSet<std::pair<int, int>> got = episodes.value(key);
+            const auto series = m_series.constFind(id);
+            int have = 0, aired = -1;
+            if (series != m_series.cend() && !series->episodes.isEmpty()) {
+                aired = 0;
+                for (const VoaAuto::Episode &e : series->episodes)
+                    if (e.season > 0 && e.aired.isValid() && e.aired <= today) {
+                        ++aired;
+                        have += got.contains({e.season, e.episode}) ? 1 : 0;
+                    }
+            } else {
+                have = int(got.size());
+            }
+            o.insert(QStringLiteral("have"), have);
+            o.insert(QStringLiteral("aired"), aired);
+        }
+        out.insert(key, o);
+    }
+    return out;
+}
+
 QVariantList Indexers::calendar(int days) const
 {
     QVariantList out;

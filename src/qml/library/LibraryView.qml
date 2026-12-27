@@ -49,6 +49,7 @@ Item {
         else page.forceActiveFocus()
     }
     function back() {
+        if (stack.currentItem?.goBack?.()) return true // a page with steps of its own (VOA's title page)
         if (stack.depth <= 1) return false
         stack.pop()
         return true

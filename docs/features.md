@@ -153,8 +153,19 @@ film-strip button behind the header's **<** arrow). It's being built in stages; 
   the top of Jackett's page; an address with a base path, like `http://nas:9117/jackett/`, works). OpenRave reads its
   indexers (with Jackett, the configured ones) and searches each through its Torznab (torrents) or Newznab (Usenet) feed, with what that indexer supports: a movie by its TMDB or IMDb ID where it can, else by name
   and year. OpenRave comes with no indexers and suggests none.
-- **Your list.** Add movies and series from TMDB on the VOA page (Movies or Series, then the add field). Pick one to
-  search: a movie in one go; a series by season (**Whole season** for season packs) or by episode.
+- **Your list.** VOA's page has four tabs. **Movies** and **Series** show your titles as a poster grid, each with a
+  thin bar and a line saying how much of it is here (its quality, "3/4 episodes", **Missing**, **Waiting** for its
+  release or **Unmonitored**), sorted by title, year or when added, and filtered to the monitored, missing, downloaded
+  or waiting ones. **Wanted** lists every monitored episode or movie still missing, then those below their profile's
+  cutoff, each with a search. **Calendar** shows what airs or comes out in the next 30 days. **Add** finds a movie or
+  series on TMDB; **Search all missing** searches each title still missing something, one every 20 seconds so
+  indexers' limits hold; **RSS now** reads the indexers' newest releases at once.
+- **A title's page** (click its poster; Esc or the arrow goes back) has its switches and choices (below), its
+  **Files** (quality, size, missing ones marked; Play and Show in folder), a series' **Seasons** newest first (each
+  season monitored, partly or not, how many aired episodes are here, a season search, and its episodes with their
+  status, switch and search), a search of the indexers by hand (a movie in one go; a series by season, **Whole
+  season** for packs, or by episode), and its **History** of grabs and imports, where a failed release that was
+  blocked can be unblocked.
 - **Results** come in as each indexer answers, best first: those that match what you asked for (by title, including
   TMDB's other names for it, year, season and episode), torrents with seeds before those without, then quality (2160p
   before 1080p, then Remux, Bluray, WEB-DL, WEBRip, HDTV), PROPER and REPACK, and seeds. Each shows its quality, size,
@@ -169,12 +180,12 @@ film-strip button behind the header's **<** arrow). It's being built in stages; 
   `Series/Title (Year)/Season 01/Title (Year) - S01E02 - Episode Name WEBDL-1080p.mkv`. A season pack is split into
   its episodes; samples stay behind; subtitles come along, renamed the same. Each file is a hardlink of the download
   where the disk allows, so it keeps seeding with no extra space, and a copy where it doesn't. It's linked to its
-  title, so Play on its page plays it. **Activity**, on the VOA page, shows what was grabbed and how its import went.
+  title, so Play on its page plays it. A title's **History**, on its VOA page, shows what was grabbed and how its import went.
   Without the folder set, a finished download waits and is imported once it is. An import cut short by quitting or a
   crash runs again at the next start. A file already at the name VOA would use is left alone unless VOA put it there:
   if it's the same size it's linked as it is (and stays yours: an upgrade never deletes it), if not the import fails
   and that release isn't grabbed again. A file VOA did put there is replaced by an upgrade at the same quality.
-- **An existing library.** **Find movies in my folder** (or series) reads the folder, matches each entry to TMDB by
+- **An existing library.** **Import existing movies** (or series), under **Add**, reads the folder, matches each entry to TMDB by
   name and year, and lists them: sure matches can be added together, the rest one by one after a look. Added ones
   join VOA's list and are linked where they are; nothing moves. The folder is read without holding up the window, and
   an empty one says so.

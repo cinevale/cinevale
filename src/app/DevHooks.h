@@ -527,6 +527,8 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
             return reply(true, QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(voa->historyOf(a[0], a[1]))).toJson(QJsonDocument::Compact)));
         else if (verb == QLatin1String("unblock") && a.size() == 1) // unblock:<release>
             return voa->unblock(a[0]), reply(true, QStringLiteral("voa unblocked"));
+        else if (verb == QLatin1String("overview")) // every title's card status: monitored, waiting, quality, have, aired
+            return reply(true, QString::fromUtf8(QJsonDocument(QJsonObject::fromVariantMap(voa->overview())).toJson(QJsonDocument::Compact)));
         else if (verb == QLatin1String("wanted")) // what's missing or below its cutoff, across the library
             return reply(true, QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(voa->wanted())).toJson(QJsonDocument::Compact)));
         else if (verb == QLatin1String("calendar")) // what airs or comes out in the next 30 days (prepareCalendar first)
