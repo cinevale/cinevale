@@ -12,7 +12,9 @@ assert toggle(set(), "rooms") == {"rooms"}
 assert toggle({"rooms"}, "rooms") == set()
 assert toggle(set(), "iptv") == {"iptv", "library"}  # a section brings its library
 assert toggle(set(), "movies") == {"movies", "library"}  # movies is a section too
-assert toggle({"library", "iptv", "requests", "rooms"}, "library") == {"rooms"}  # and leaves with it
+assert toggle({"library", "iptv", "available", "rooms"}, "library") == {"rooms"}  # and leaves with it
+assert toggle(set(), "requests") == {"requests", "voa", "movies", "downloads", "available", "library"}  # VOA does the finding
+assert toggle({"requests", "voa", "movies", "downloads", "available", "library"}, "voa") == {"movies", "downloads", "available", "library"}
 assert toggle({"library", "iptv"}, "iptv") == {"library"}  # dropping a section keeps the library
 assert toggle(set(), "voa") == {"voa", "movies", "downloads", "available", "library"}  # what it needs, and their library
 assert toggle({"voa", "movies", "downloads", "available", "library"}, "downloads") == {"movies", "available", "library"}  # needs it: goes

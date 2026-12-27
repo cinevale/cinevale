@@ -300,28 +300,32 @@ void Indexers::setEpisodes(const QString &id, const QString &choice)
         return;
     QPointer<Indexers> self(this);
     loadEpisodes(id.toInt(), [self, id, choice] {
-        if (!Lifetime::alive(self))
-            return;
-        QHash<int, int> aired; // season -> episodes aired by today
-        const QDate today = QDate::currentDate();
-        for (const VoaAuto::Episode &e : self->m_series.value(id.toInt()).episodes)
-            aired[e.season] += e.aired.isValid() && e.aired <= today ? 1 : 0;
-        QList<std::pair<int, int>> seasons;
-        for (auto it = aired.cbegin(); it != aired.cend(); ++it)
-            seasons.append({it.key(), it.value()});
-        QSqlQuery q(LibraryDb::db());
-        q.prepare(QStringLiteral("INSERT INTO voa_monitor (kind, id, profile, episodes) VALUES ('tv', ?, ?, ?)"
-                                 " ON CONFLICT (kind, id) DO UPDATE SET episodes = excluded.episodes"));
-        q.addBindValue(id);
-        q.addBindValue(self->profileOf(QStringLiteral("tv"), id));
-        q.addBindValue(VoaAuto::episodeRule(choice, seasons, today));
-        if (!q.exec()) {
-            qWarning("voa: couldn't save which episodes a series wants");
-            return;
-        }
-        emit self->monitorChanged();
-        self->searchMissing(QStringLiteral("tv"), id); // what it wants now
+        if (Lifetime::alive(self) && self->saveEpisodeRule(id, choice))
+            self->searchMissing(QStringLiteral("tv"), id); // what it wants now
     });
+}
+
+bool Indexers::saveEpisodeRule(const QString &id, const QString &choice)
+{
+    QHash<int, int> aired; // season -> episodes aired by today
+    const QDate today = QDate::currentDate();
+    for (const VoaAuto::Episode &e : m_series.value(id.toInt()).episodes)
+        aired[e.season] += e.aired.isValid() && e.aired <= today ? 1 : 0;
+    QList<std::pair<int, int>> seasons;
+    for (auto it = aired.cbegin(); it != aired.cend(); ++it)
+        seasons.append({it.key(), it.value()});
+    QSqlQuery q(LibraryDb::db());
+    q.prepare(QStringLiteral("INSERT INTO voa_monitor (kind, id, profile, episodes) VALUES ('tv', ?, ?, ?)"
+                             " ON CONFLICT (kind, id) DO UPDATE SET episodes = excluded.episodes"));
+    q.addBindValue(id);
+    q.addBindValue(profileOf(QStringLiteral("tv"), id));
+    q.addBindValue(VoaAuto::episodeRule(choice, seasons, today));
+    if (!q.exec()) {
+        qWarning("voa: couldn't save which episodes a series wants");
+        return false;
+    }
+    emit monitorChanged();
+    return true;
 }
 
 bool Indexers::released(const QString &id) const

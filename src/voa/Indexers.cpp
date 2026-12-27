@@ -156,6 +156,16 @@ Indexers::Indexers(QObject *parent)
     q.exec(QStringLiteral("ALTER TABLE voa_monitor ADD COLUMN names TEXT")); // and the user's other names for a title
     q.exec(QStringLiteral("ALTER TABLE voa_monitor ADD COLUMN availability TEXT")); // and a movie's minimum availability
     q.exec(QStringLiteral("ALTER TABLE voa_monitor ADD COLUMN episodes TEXT")); // and which of a series' episodes it wants
+#ifdef OPENRAVE_REQUESTS
+    q.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS voa_requests (kind TEXT NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL,"
+                          " PRIMARY KEY (kind, id))")); // what was requested from the library (VoaRequests.cpp)
+    m_requestsLater.setSingleShot(true);
+    connect(&m_requestsLater, &QTimer::timeout, this, &Indexers::buildRequests);
+    connect(this, &Indexers::titlesChanged, this, &Indexers::refreshRequests);
+    connect(this, &Indexers::monitorChanged, this, &Indexers::refreshRequests);
+    connect(this, &Indexers::importsChanged, this, &Indexers::refreshRequests);
+    refreshRequests();
+#endif
     q.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS voa_grabs (id INTEGER PRIMARY KEY, ids TEXT NOT NULL, grab TEXT NOT NULL,"
                           " state TEXT NOT NULL, message TEXT NOT NULL DEFAULT '', files TEXT NOT NULL DEFAULT '', added INTEGER NOT NULL)"));
     // An import a quit or crash cut short is imported again (place() finds what already got there); left as
@@ -863,6 +873,13 @@ void Indexers::checkDownloads()
     if (!downloads)
         return;
     const QVariantList items = downloads->items();
+#ifdef OPENRAVE_REQUESTS
+    m_progress.clear(); // for requests' status: how far each torrent is
+    for (const QVariant &v : items)
+        m_progress.insert(v.toMap().value("id").toString(), v.toMap().value("progress").toDouble());
+    if (!m_requests.isEmpty())
+        refreshRequests();
+#endif
     QSqlQuery q(LibraryDb::db());
     if (!q.exec(QStringLiteral("SELECT id, ids, grab FROM voa_grabs WHERE state = 'downloading'")))
         return;

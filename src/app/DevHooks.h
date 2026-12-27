@@ -504,6 +504,17 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
             return reply(true, voa->episodesOf(a[0]));
         else if (verb == QLatin1String("episodes") && a.size() == 2) // episodes:<tmdb id>|all|latest|future
             return voa->setEpisodes(a[0], a[1]), reply(true, QStringLiteral("voa episodes"));
+#ifdef OPENRAVE_REQUESTS
+        else if (verb == QLatin1String("requests")) // what was requested, newest first, each with its state and progress
+            return reply(true, QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(voa->requests())).toJson(QJsonDocument::Compact)));
+        else if (verb == QLatin1String("request") && (a.size() == 4 || a.size() == 5)) // request:<kind>|<tmdb>|<title>|<year>[|all|latest|future]
+            return voa->request(a[0], a[1], {{a[0] == QLatin1String("movie") ? "title" : "name", a[2]},
+                                             {a[0] == QLatin1String("movie") ? "release_date" : "first_air_date", a[3] + QStringLiteral("-01-01")}},
+                                a.value(4, QStringLiteral("all"))),
+                   reply(true, QStringLiteral("voa requested"));
+        else if (verb == QLatin1String("unrequest") && a.size() == 2) // unrequest:<kind>|<tmdb>: cancel it
+            return voa->cancelRequest(a[0], a[1]), reply(true, QStringLiteral("voa unrequested"));
+#endif
         else if (verb == QLatin1String("backlog")) // one backlog step: the title searched longest ago
             return voa->backlogStep(), reply(true, QStringLiteral("voa backlog"));
         else if (verb == QLatin1String("add") && a.size() == 4) // add:<kind>|<tmdb id>|<title>|<year>, as the page's add field does

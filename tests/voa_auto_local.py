@@ -57,10 +57,12 @@ def main():
     seed, home, dl, movies = (os.path.join(work, x) for x in ("seed", "home", "dl", "lib/Movies"))
     os.makedirs(home, exist_ok=True)
     seeder = lt.session({"listen_interfaces": "127.0.0.1:0", "enable_dht": False, "enable_lsd": False,
-                         "enable_upnp": False, "enable_natpmp": False})
+                         "enable_upnp": False, "enable_natpmp": False,
+                         "active_seeds": 100, "active_limit": 100})  # libtorrent seeds 5 at once by default: these are more
     magnets = {}
     for name in ("Sintel.2010.720p.WEB-DL.x264-GRP", "Sintel.2010.1080p.BluRay.x264-GRP", "Old.Dead.2001.720p.WEB-DL.x264-ALIVE",
-                 "Late.Film.2003.720p.WEB-DL.x264-GRP", "Future.Film.2026.1080p.WEB-DL.x264-GRP"):
+                 "Late.Film.2003.720p.WEB-DL.x264-GRP", "Future.Film.2026.1080p.WEB-DL.x264-GRP",
+                 "Asked.Film.2006.720p.WEB-DL.x264-GRP"):
         top = os.path.join(seed, name)
         v.write(os.path.join(top, name + ".mkv"), 2 * 1024 * 1024)
         info = v.folder_torrent(top)
@@ -167,7 +169,7 @@ def main():
             steps += 1
             d.wait(lambda: any(i["release"].startswith("Late.Film") for i in h.json("imports")), 4)
         late = imported(h, "Late.Film.2003.720p.WEB-DL.x264-GRP")
-        d.check(late is not None and late["state"] == "imported", "the backlog search finds it and imports it (%d steps)" % steps)
+        d.check(late is not None and late["state"] == "imported", "the backlog search finds it and imports it (%d steps; %s)" % (steps, late))
         d.check(not any(i["release"].startswith("Quiet.Film") for i in h.json("imports")), "and leaves the unmonitored title alone")
 
         # Minimum availability: a film in cinemas, out at home in two months. A release exists, yet it waits.
@@ -195,6 +197,30 @@ def main():
         h("voa=episodes:5005|future")
         d.wait(lambda: "nothing missing" in h.json("indexers")["automation"], 20)
         d.check(h("voa=episodes:5005") == "ok future" and not SEASONS, "future episodes: nothing aired is searched (%s)" % SEASONS)
+
+        # Requests (the round button on title pages): asked for, found, downloaded, imported; its status follows.
+        def request(kind, tid):
+            return next((r for r in h.json("voa=requests") if r["kind"] == kind and r["id"] == tid), None)
+
+        def in_state(kind, tid, state):
+            r = request(kind, tid)
+            return r if r and r["state"] == state else None
+        ITEMS["movie"].append(item("Asked.Film.2006.720p.WEB-DL.x264-GRP"))
+        h("voa=request:movie|6006|Asked Film|2006")
+        r = d.wait(lambda: (lambda x: x if x and x.get("title") else None)(request("movie", "6006")), 20)
+        d.check(r is not None and r["title"] == "Asked Film", "a request is listed with its title (%s)" % request("movie", "6006"))
+        asked = imported(h, "Asked.Film.2006.720p.WEB-DL.x264-GRP")
+        d.check(asked is not None and asked["state"] == "imported", "the requested film is grabbed and imported by itself")
+        d.check(d.wait(lambda: in_state("movie", "6006", "available"), 20) is not None,
+                "and its request says Available (%s)" % request("movie", "6006"))
+        d.check(any(t["kind"] == "movie" and t["id"] == "6006" for t in h.json("indexers")["titles"]), "a request is on VOA's list, monitored")
+        h("voa=request:tv|5005|Long Show|2020|future")
+        d.check(d.wait(lambda: in_state("tv", "5005", "waiting"), 20) is not None and h("voa=episodes:5005") == "ok future",
+                "a series requested for future episodes waits for them (%s, %s)" % (request("tv", "5005"), h("voa=episodes:5005")))
+        h("voa=unrequest:movie|6006")
+        d.check(d.wait(lambda: request("movie", "6006") is None, 20) is not None, "a cancelled request is off the list")
+        d.check(not any(t["kind"] == "movie" and t["id"] == "6006" for t in h.json("indexers")["titles"]), "and off VOA's list")
+        d.check(os.path.exists(os.path.join(movies, "Asked Film (2006)")), "while what was imported stays")
         h("quit")
         proc.wait(20)
     except SystemExit:

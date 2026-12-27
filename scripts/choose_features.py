@@ -17,7 +17,7 @@ DESCRIPTIONS = {
     "movies": "The library's movies and series from TMDB: Discover, Movies, Series and title pages",
     "iptv": "The library's IPTV section",
     "available": "The library's Available section",
-    "requests": "The library's Requests section",
+    "requests": "Request movies and series from their pages: VOA finds and downloads them, or waits for their release",
     "downloads": "The library's download client: torrents, built in or through your qBittorrent",
     "voa": "VOA: find movies and series on your own indexers (Prowlarr) and download them into your library (needs movies, downloads, available)",
     "usenet": "Usenet for VOA: NZB releases from your Prowlarr, sent to your own SABnzbd or NZBGet on this computer (needs voa)",
@@ -41,7 +41,7 @@ def warning(chosen):
     """The warnings for the experimental features chosen, one line each."""
     return "\n".join(WARNINGS[f] for f in sorted(chosen & EXPERIMENTAL))
 # What a feature needs: a section its library; VOA the titles (movies) and the client (downloads).
-PARENT = {"movies": ["library"], "iptv": ["library"], "available": ["library"], "requests": ["library"],
+PARENT = {"movies": ["library"], "iptv": ["library"], "available": ["library"], "requests": ["voa"],
           "downloads": ["library"], "voa": ["movies", "downloads", "available"], "usenet": ["voa"]}
 
 

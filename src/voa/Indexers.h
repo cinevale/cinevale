@@ -44,6 +44,11 @@ class Indexers : public QObject
     Q_PROPERTY(QStringList failures READ failures NOTIFY resultsChanged) // "Name: why", for those that failed
     // VOA's own movies and series, newest first (library.db): [{ kind: "movie" | "tv", id, added, ...FavoritesData::entry }]
     Q_PROPERTY(QVariantList titles READ titles NOTIFY titlesChanged)
+#ifdef OPENRAVE_REQUESTS
+    // What was requested from the library (VoaRequests.cpp), newest first, each with its status: state "available",
+    // "downloading" (with progress 0..1), "requested" (looking for it) or "waiting" (nothing it wants is out yet).
+    Q_PROPERTY(QVariantList requests READ requests NOTIFY requestsChanged)
+#endif
     // Where imports go (config.ini [voa] moviesFolder, seriesFolder); "" until set, and nothing's imported then.
     Q_PROPERTY(QString moviesFolder READ moviesFolder NOTIFY setupChanged)
     Q_PROPERTY(QString seriesFolder READ seriesFolder NOTIFY setupChanged)
@@ -113,6 +118,16 @@ public:
     // seasons first, to know which is the latest, then searches for what it wants now.
     Q_INVOKABLE QString episodesOf(const QString &id) const;
     Q_INVOKABLE void setEpisodes(const QString &id, const QString &choice);
+#ifdef OPENRAVE_REQUESTS
+    // A request from a title page: added to VOA with the requests profile, a series with which episodes (all, latest,
+    // future), searched at once and monitored. Cancel takes it off VOA's list; files and downloads stay.
+    Q_INVOKABLE void request(const QString &kind, const QString &id, const QVariantMap &info, const QString &episodes = QStringLiteral("all"));
+    Q_INVOKABLE void cancelRequest(const QString &kind, const QString &id);
+    QVariantList requests() const { return m_requests; }
+    Q_INVOKABLE QVariantMap requestStatus(const QString &kind, const QString &id) const; // {} when not requested
+    Q_INVOKABLE QString requestProfile(const QString &kind) const; // Settings: the profile requests get
+    Q_INVOKABLE QString setRequestProfile(const QString &kind, const QString &profile); // "" saved, else why not
+#endif
     Q_INVOKABLE void prepareSeries(const QString &id);
     // Names releases use that TMDB doesn't know (a fansub group's romanization), one per line: matched like its title.
     Q_INVOKABLE QString otherNames(const QString &kind, const QString &id) const;
@@ -161,6 +176,9 @@ signals:
     void listChanged();
     void resultsChanged();
     void titlesChanged();
+#ifdef OPENRAVE_REQUESTS
+    void requestsChanged();
+#endif
     void importsChanged();
     void profilesChanged();
     void monitorChanged(); // a title's profile or monitoring
@@ -285,6 +303,15 @@ private:
     };
     QHash<int, Movie> m_movies; // release dates from TMDB, kept 12 hours
     void loadMovie(int tmdbId, std::function<void()> then); // its release dates (minimum availability), then then
+    bool saveEpisodeRule(const QString &id, const QString &choice); // the series must be loaded; true when saved
+#ifdef OPENRAVE_REQUESTS
+    void refreshRequests(); // m_requests again, at most every 2 s (Downloads changes about every second)
+    void buildRequests();
+    QVariantList m_requests;
+    QHash<QString, QVariantMap> m_requestStatus; // "kind/id" -> its status, for the buttons
+    QHash<QString, double> m_progress; // torrent id -> progress, from the last downloads check
+    QTimer m_requestsLater;
+#endif
     QHash<qint64, qint64> m_stalledSince; // grab -> when its torrent last had nobody to download from
 #ifdef OPENRAVE_USENET
     struct Usenet { QString client, user, secret, problem; QUrl url; bool checking = false; qint64 lastCheck = 0; } m_usenet;
