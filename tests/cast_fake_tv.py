@@ -453,7 +453,8 @@ def main():
             check(proc.poll() is None and h.json("state").get("visible") is True, "quitting while casting shows the window and asks first")
         else:
             check(proc.poll() is None, "closing the window while casting asks first")
-        h("click=quitAndStop")
+        # Until its button takes the press: while the dialog fades in, hooks answer "still opening" (slow builds).
+        wait(lambda: "pressed 1" in h("click=quitAndStop"), 15)
         try:
             proc.wait(timeout=10)
         except subprocess.TimeoutExpired:

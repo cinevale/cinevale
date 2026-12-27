@@ -126,7 +126,8 @@ try:
     os.makedirs(home)
     open(os.path.join(home, "config.ini"), "w").write("[General]\ntrayStartHidden=true\ntrayMuteRoom=true\ntrayHintShown=false\n")
     proc, h = start(home, "--login")
-    check(h.json("state").get("visible") is False, "a start at login stays in the tray")
+    # Waited for rather than read once: the window may be up for a moment as the app starts, then goes to the tray.
+    check(bool(visible(h, False)), "a start at login stays in the tray")
     h("tray=Open OpenRave")
     check(bool(visible(h, True)) and h.json("tray")[:1] == ["Hide OpenRave"], "Open OpenRave shows the window")
     if h("room=create").startswith("ok") and have_clip:
@@ -141,7 +142,7 @@ try:
             s = h.json("state")
             player = s.get("player", {})
             check(s["room"]["state"] == "inRoom" and player.get("loaded") and not player.get("paused"), "closing keeps the room and its video going")
-            check(player.get("muted") is True, "muted while hidden (Settings → Tray)")
+            check(bool(wait(lambda: h.json("state").get("player", {}).get("muted") is True, 10)), "muted while hidden (Settings → Tray)")
             h("tray=Open OpenRave")
             visible(h, True)
             check(h.json("state")["player"].get("muted") is False, "the sound comes back with the window")
