@@ -125,6 +125,22 @@ public:
     Q_INVOKABLE QVariantList seasonsOf(const QString &id);
     Q_INVOKABLE void setSeasonMonitored(const QString &id, int season, bool on);
     Q_INVOKABLE void setEpisodeMonitored(const QString &id, int season, int episode, bool on);
+    // What VOA's page shows (VoaViews.cpp). A title's files ({ path, name, size, season, episode, quality, missing }); its
+    // history, newest first ({ release, state, message, added, season, episode, quality, blocked }); unblock lets a
+    // failed release be grabbed again.
+    Q_INVOKABLE QVariantList filesOf(const QString &kind, const QString &id) const;
+    Q_INVOKABLE QVariantList historyOf(const QString &kind, const QString &id) const;
+    Q_INVOKABLE void unblock(const QString &release);
+    // Wanted, across the library: each item still missing ("missing") or below its profile's cutoff ("cutoff"), as
+    // { kind, id, title, year, season, episode, why, quality }. Calendar: what airs or comes out in the next days, from
+    // the dates loaded (prepareCalendar loads them for every monitored title; monitorChanged as they come in).
+    Q_INVOKABLE QVariantList wanted();
+    Q_INVOKABLE QVariantList calendar(int days = 30) const;
+    Q_INVOKABLE void prepareCalendar();
+    // Every monitored title still missing something, searched one at a time 20 s apart so indexers' limits hold.
+    Q_INVOKABLE void searchAllMissing();
+    Q_PROPERTY(int searchAllLeft READ searchAllLeft NOTIFY searchAllChanged) // titles still to search
+    int searchAllLeft() const { return int(m_searchAll.size()); }
 #ifdef OPENRAVE_REQUESTS
     // A request from a title page: added to VOA with the requests profile, a series with which episodes (all, latest,
     // future), searched at once and monitored. Cancel takes it off VOA's list; files and downloads stay.
@@ -183,6 +199,7 @@ signals:
     void listChanged();
     void resultsChanged();
     void titlesChanged();
+    void searchAllChanged();
 #ifdef OPENRAVE_REQUESTS
     void requestsChanged();
 #endif
@@ -326,5 +343,8 @@ private:
 #endif
     QTimer m_rss, m_tick; // tick: downloads checked though nothing changed (a stalled one doesn't)
     QTimer m_backlog;
+    QList<std::pair<QString, QString>> m_searchAll; // (kind, id) still to search for Search all missing
+    QTimer m_searchAllTimer;
+    void searchAllStep(); // the next title for Search all missing
     QString m_automation;
 };

@@ -119,6 +119,7 @@ Indexers::Indexers(QObject *parent)
     : QObject(parent)
 {
     m_imports.setMaxThreadCount(1); // one import at a time: copies to one disk go no faster in parallel
+    connect(&m_searchAllTimer, &QTimer::timeout, this, &Indexers::searchAllStep); // Search all missing, 20 s apart
     QSettings s(AppHome::configFile(), QSettings::IniFormat);
     m_base = QUrl(s.value("voa/prowlarrUrl").toString()); // the indexer manager's, Prowlarr's or Jackett's (voa/manager)
     m_key = s.value("voa/prowlarrKey").toString();

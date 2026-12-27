@@ -521,6 +521,18 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
             return voa->setSeasonMonitored(a[0], a[1].toInt(), a[2] == QLatin1String("on")), reply(true, QStringLiteral("voa season"));
         else if (verb == QLatin1String("episodeon") && a.size() == 4) // episodeon:<tmdb id>|<season>|<episode>|on|off
             return voa->setEpisodeMonitored(a[0], a[1].toInt(), a[2].toInt(), a[3] == QLatin1String("on")), reply(true, QStringLiteral("voa episode"));
+        else if (verb == QLatin1String("files") && a.size() == 2) // files:<kind>|<tmdb id>: its files with quality and size
+            return reply(true, QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(voa->filesOf(a[0], a[1]))).toJson(QJsonDocument::Compact)));
+        else if (verb == QLatin1String("history") && a.size() == 2) // history:<kind>|<tmdb id>: its grabs and imports, newest first
+            return reply(true, QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(voa->historyOf(a[0], a[1]))).toJson(QJsonDocument::Compact)));
+        else if (verb == QLatin1String("unblock") && a.size() == 1) // unblock:<release>
+            return voa->unblock(a[0]), reply(true, QStringLiteral("voa unblocked"));
+        else if (verb == QLatin1String("wanted")) // what's missing or below its cutoff, across the library
+            return reply(true, QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(voa->wanted())).toJson(QJsonDocument::Compact)));
+        else if (verb == QLatin1String("calendar")) // what airs or comes out in the next 30 days (prepareCalendar first)
+            return voa->prepareCalendar(), reply(true, QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(voa->calendar(30))).toJson(QJsonDocument::Compact)));
+        else if (verb == QLatin1String("searchall")) // search every monitored title missing something, 20 s apart
+            return voa->searchAllMissing(), reply(true, QStringLiteral("voa searching all (%1 left)").arg(voa->searchAllLeft()));
         else if (verb == QLatin1String("backlog")) // one backlog step: the title searched longest ago
             return voa->backlogStep(), reply(true, QStringLiteral("voa backlog"));
         else if (verb == QLatin1String("add") && a.size() == 4) // add:<kind>|<tmdb id>|<title>|<year>, as the page's add field does

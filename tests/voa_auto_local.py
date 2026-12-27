@@ -242,6 +242,25 @@ def main():
         h("voa=episodes:5005|all")
         d.check(d.wait(lambda: season(1).get("monitored") == "on" and season(2).get("monitored") == "on", 20) is not None,
                 "choosing All seasons clears the switches (%s / %s)" % (season(1).get("monitored"), season(2).get("monitored")))
+
+        # What VOA's page shows: files, history (with the blocklist), Wanted, Calendar, Search all missing.
+        files = h.json("voa=files:movie|45745")
+        d.check(len(files) == 1 and files[0]["quality"] == "Bluray-1080p" and files[0]["size"] > 0,
+                "a title's files: the 1080p one, with its size (%s)" % [(f.get("name"), f.get("quality"), f.get("size")) for f in files])
+        hist = h.json("voa=history:movie|45745")
+        d.check([x["release"] for x in hist[:2]] == ["Sintel.2010.1080p.BluRay.x264-GRP", "Sintel.2010.720p.WEB-DL.x264-GRP"],
+                "its history, newest first (%s)" % [x["release"] for x in hist])
+        failed = next((x for x in h.json("voa=history:movie|1001") if x["release"] == dead[0]), {})
+        d.check(failed.get("state") == "failed" and failed.get("blocked") is True, "a failed release shows as blocked (%s)" % failed)
+        h("voa=unblock:" + dead[0])
+        failed = next((x for x in h.json("voa=history:movie|1001") if x["release"] == dead[0]), {})
+        d.check(failed.get("blocked") is False, "and unblocking it clears that (%s)" % failed)
+        wanted = h.json("voa=wanted")
+        d.check(any(w["id"] == "5005" and w["why"] == "missing" for w in wanted) and not any(w["id"] == "45745" for w in wanted),
+                "Wanted: the series' missing episodes, not a film whose cutoff is met (%s)" % [(w["title"], w["season"], w["episode"], w["why"]) for w in wanted])
+        cal = d.wait(lambda: [c for c in h.json("voa=calendar") if c["id"] == "5005"], 20) or []
+        d.check(any(c["season"] == 3 and c["episode"] == 1 for c in cal), "Calendar: next month's episode (%s)" % cal)
+        d.check(h("voa=searchall").startswith("ok voa searching all"), "Search all missing starts")
         h("quit")
         proc.wait(20)
     except SystemExit:
