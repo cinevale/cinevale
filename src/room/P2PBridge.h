@@ -27,7 +27,7 @@ class P2PBridge : public QObject
     Q_PROPERTY(QStringList castingIds READ castingIds NOTIFY castingChanged)
     // Our display name, sent with join requests and chat (peers clean it; see PeerName.h)
     Q_PROPERTY(QString username MEMBER m_username NOTIFY usernameChanged)
-    // From the host-signed room state (idea.md §6.6)
+    // From the host-signed room state
     Q_PROPERTY(bool isHost READ isHost NOTIFY roomChanged)
     Q_PROPERTY(bool inviteAll MEMBER m_inviteAll NOTIFY roomChanged) // anyone in the room may approve joins
     Q_PROPERTY(bool mediaAll MEMBER m_mediaAll NOTIFY roomChanged) // anyone may control the room's playback
@@ -69,7 +69,7 @@ public:
     Q_INVOKABLE void newCode(); // the old code stops working; also reopens closed invitations
     Q_INVOKABLE void closeInvites();
 
-    // Playback (idea.md §8), used by SyncController. Host: the room's state. Member: a request to the host.
+    // Playback, used by SyncController. Host: the room's state. Member: a request to the host.
     void sendMedia(const QJsonObject &state);
     void control(const QString &action, double value = 0); // value: position for seek, speed for rate
     void controlVideo(const QString &videoId); // ask the host to open this web video for the room

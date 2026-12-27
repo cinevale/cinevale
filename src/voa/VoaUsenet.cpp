@@ -15,7 +15,7 @@
 #include <QSqlQuery>
 #include <QUrlQuery>
 
-// VOA's Usenet half (idea.md §7e stage 5): NZB releases go to the user's SABnzbd or NZBGet, and what they finish is
+// VOA's Usenet half: NZB releases go to the user's SABnzbd or NZBGet, and what they finish is
 // imported like a torrent. OpenRave has no Usenet client of its own.
 
 QString Indexers::setupUsenet(const QString &client, const QString &url, const QString &user, const QString &secret)

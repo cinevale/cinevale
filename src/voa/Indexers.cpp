@@ -959,7 +959,7 @@ void Indexers::import(qint64 grabId, const QVariantMap &grab, const QString &pat
 void Indexers::finishImport(qint64 grabId, const QVariantMap &grab, const QStringList &files, const QVariantList &links,
                             const QString &error, bool clash)
 {
-    // Linked to its title, so its page plays it (Available, idea.md §7b). Only what linked counts as imported, and
+    // Linked to its title, so its page plays it (Available). Only what linked counts as imported, and
     // only that may replace an older copy (audit ERR-3).
     QStringList linked, why;
     if (error.size())

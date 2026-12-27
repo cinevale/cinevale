@@ -30,7 +30,7 @@ const hash = (ns, code) => {
   return out
 }
 
-// Hashed and namespaced, so DHT nodes see a topic, not the code (idea.md §5).
+// Hashed and namespaced, so DHT nodes see a topic, not the code.
 const topic = (code) => hash('openrave/invite/v2:', code)
 
 // The key both sides prove the code with. Not the topic: DHT nodes see that.

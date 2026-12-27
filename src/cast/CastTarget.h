@@ -6,7 +6,7 @@
 #include <QObject>
 #include <QVariantMap>
 
-// A TV to play on, whatever it speaks (idea.md §7d): Cast (CastV2Client) or DLNA (DlnaClient). CastSession drives this,
+// A TV to play on, whatever it speaks: Cast (CastV2Client) or DLNA (DlnaClient). CastSession drives this,
 // so files, streams, conversion, the session's rules and rooms work the same on both.
 class CastTarget : public QObject
 {

@@ -10,7 +10,7 @@
 class QIODevice;
 class QTcpSocket;
 
-// The files a TV fetches while casting (idea.md §7d): a small HTTP server on a random port, serving only what's been
+// The files a TV fetches while casting: a small HTTP server on a random port, serving only what's been
 // shared, each under a random token, and only to the TV's address. Byte ranges, so the TV can seek. Sent in chunks as
 // the connection drains, so a film is never read into memory.
 class MediaServer : public QObject

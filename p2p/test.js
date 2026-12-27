@@ -174,7 +174,7 @@ function ledger () {
   console.log('ledger checks pass')
 }
 
-// Host control over the DHT (idea.md §6.6).
+// Host control over the DHT.
 async function hostControl () {
   const h = sidecar('h')
   const a = sidecar('a')
@@ -688,7 +688,7 @@ async function rollback () {
   m.kill()
 }
 
-// Playback (idea.md §8): only the host's state counts, members' requests need media 'all', ready reaches the host.
+// Playback: only the host's state counts, members' requests need media 'all', ready reaches the host.
 async function playback () {
   const room = async (media) => {
     const h = sidecar('ph')

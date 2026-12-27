@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import OpenRave
 
-// The library (idea.md §7b, build feature "library"): its sections' pages, search results, and title pages on top.
+// The library (build feature "library"): its sections' pages, search results, and title pages on top.
 // Each section is a build feature of its own; one that's off has no file here to load (MoviesPages.qml, IptvPages.qml,
 // AvailablePage.qml). Main.qml loads this only in builds with the library.
 // Pages scroll under the window's header; it stays see-through while a page's hero is at the top.

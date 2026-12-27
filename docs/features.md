@@ -138,7 +138,7 @@ you choose when you build it, and a part you leave out isn't in the app at all.
 ## VOA (`voa`, experimental)
 
 Video Organizer Automation: what Radarr does for movies and Sonarr for series, in one section of the library (the
-film-strip button behind the header's **<** arrow). It's being built in stages (idea.md §7e); this is the first.
+film-strip button behind the header's **<** arrow). It's being built in stages; this is the first.
 
 - **Your own indexers.** In **Settings → VOA**, pick your indexer manager, [Prowlarr](https://prowlarr.com) or
   [Jackett](https://github.com/Jackett/Jackett), and give its address and API key (Prowlarr's Settings → General, or
@@ -363,7 +363,7 @@ Invite codes are random and long, so nobody can guess one or work it out from wh
 members prove the code to each other without sending it: someone without the code can't pose as the room or turn
 guests away. A code can still be forwarded, so getting in the first time takes a person in the room clicking
 **Allow** (only the host, if the room was created that way); join requests show a 12-character key so you can check
-who is asking. If a code gets around, the host makes a new one. Details and known limits are in [`idea.md`](../idea.md) §6.
+who is asking. If a code gets around, the host makes a new one.
 
 Downloads and VOA keep their keys (qBittorrent's login, Prowlarr's API key, SABnzbd's key or NZBGet's login) in
 `config.ini`, readable only by you. Prowlarr's and SABnzbd's keys travel in their URLs, so VOA never logs those URLs

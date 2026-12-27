@@ -59,7 +59,6 @@ For Linux and Windows there's also a way with nothing to install but [Docker](ht
 - **[docs/features.md](docs/features.md)**: everything each part does, where your data is kept, and security notes
 - **[docs/build.md](docs/build.md)**: building in detail, on every system, and the build options
 - **[docs/development.md](docs/development.md)**: for people changing the code: project layout and tests
-- **[idea.md](idea.md)**: design notes and the roadmap
 - **[CONTRIBUTING.md](CONTRIBUTING.md)**: how to report a bug, suggest an idea or send a change
 
 ## License

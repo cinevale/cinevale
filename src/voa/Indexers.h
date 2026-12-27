@@ -21,7 +21,7 @@
 
 class QNetworkReply;
 
-// VOA's indexers (build feature "voa", idea.md §7e): the user's own Prowlarr or Jackett, set up once with its address
+// VOA's indexers (build feature "voa"): the user's own Prowlarr or Jackett, set up once with its address
 // and API key. Its indexers are read from its API, and each is searched through its Torznab (torrents) or Newznab (Usenet)
 // feed with what its caps say it takes. Results are parsed (ReleaseParser.h), matched to what was asked for, ranked,
 // and a chosen one goes to the download client (Downloads). The address and key live in config.ini's [voa].

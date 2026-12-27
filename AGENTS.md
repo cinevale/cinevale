@@ -4,8 +4,7 @@ Rules for anyone, person or agent, changing this repository. OpenRave is a Qt 6 
 with optional parts chosen at build time: P2P rooms (a Bare package in `p2p/`), web videos (`resolver/`), a TMDB
 library with IPTV, Available and favourites, casting to TVs, a torrent client (Downloads), VOA (finding and filing
 movies and series through the user's own Prowlarr or Jackett, with Usenet as its own feature), a tray icon,
-extensions, and hooks. `docs/development.md` has the project layout; `docs/build.md` has the build; `idea.md` has the
-design notes.
+extensions, and hooks. `docs/development.md` has the project layout; `docs/build.md` has the build.
 
 These rules are mandatory. They come from real bugs found in this code: crashes from callbacks that outlived their
 objects, a room takeover, imports that deleted or stranded files, a window frozen for seconds, servers open to the
@@ -317,7 +316,8 @@ cancellation, and adding elections made a takeover possible. So:
 
 When behaviour changes, update the README (what users get, in a line), `docs/features.md` (what each part does, in
 detail, including where data is stored and the security notes), `docs/build.md` (building, tests and the hooks
-commands), `idea.md` (design notes), and `skills/hooks/SKILL.md` if hooks change.
+commands), and `skills/hooks/SKILL.md` if hooks change. Where a local `idea.md` exists (the maintainer's design notes,
+not in the repository), keep it current too.
 
 ## 15. Definition of done
 

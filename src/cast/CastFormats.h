@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <optional>
 
-// What a TV plays and what to do with a file it doesn't (idea.md §7d): send it as it is, repackage its streams into
+// What a TV plays and what to do with a file it doesn't: send it as it is, repackage its streams into
 // MP4 as they are, or convert the ones the TV can't decode. Pure, so it's tested without FFmpeg (tests/cast_test.cpp);
 // CastPipeline fills in a Probe and carries out the Plan.
 namespace CastFormats {

@@ -4,12 +4,12 @@
 //              {type:'create', name, invite, media}  host a new room; invite 'all'|'host', media 'host'|'all'|'free'
 //              {type:'join', code, name}             ask the members behind an invite code to let us in
 //              {type:'approve', id, allow}           our answer to a 'join-request' (first answer wins)
-//              {type:'kick', id} | {type:'handover', id} | {type:'end'}   host only (idea.md §6.6)
+//              {type:'kick', id} | {type:'handover', id} | {type:'end'}   host only
 //              {type:'new-code'} | {type:'close-invites'}   host only: a new invite code (the old one stops working),
 //                                                    or none, so nobody new can ask until the next new code
 //              {type:'send', data} | {type:'leave'}
 //              {type:'media', playing, position, rate, file, waiting, casting}   host only: the playback state, sent on every
-//                                                    change and every ~2 s (idea.md §8); file {name, size, video?,
+//                                                    change and every ~2 s; file {name, size, video?,
 //                                                    channel?, stream?, title?} where video is a web video's 11-character ID,
 //                                                    channel an IPTV channel's iptv-org ID and stream its index there,
 //                                                    title a linked file's {kind, id, season, episode, hash} (TMDB IDs)
@@ -278,7 +278,7 @@ function decideJoin () {
 }
 
 // Our room key: the same seed and code always give the same key, so the room knows us when we come back;
-// another room sees an unrelated key (idea.md §6.6).
+// another room sees an unrelated key.
 function startSwarm (code_) {
   if (!seed) throw new Error('no identity yet')
   const roomSeed = b4a.alloc(32)
@@ -580,7 +580,7 @@ function cleanControl (c) {
   return Number.isFinite(c.position) && c.position >= 0 ? { action: 'seek', position: c.position } : null
 }
 
-// Clock offset to each member (theirs minus ours), from the ping with the lowest round trip (idea.md §8).
+// Clock offset to each member (theirs minus ours), from the ping with the lowest round trip.
 // Only answers to pings we sent on this link count, each once: a made-up {pong} can't pick its own round trip.
 function onPong (conn, msg) {
   const now = Date.now()
@@ -835,7 +835,7 @@ function reconcile () {
   }
 }
 
-// Succession, like a Raft election (idea.md §6.6). The host signs a roster of the members linked to it every few
+// Succession, like a Raft election. The host signs a roster of the members linked to it every few
 // seconds. When a member has lost the host for VOTE_AFTER, it asks for votes in turn (members in roster order, a
 // step apart); a member votes only if it lost the host too, once per attempt, and not for an older roster than its
 // own. A majority of the roster (one vote per member the host let in) makes the takeover; nothing less does, so a
@@ -998,7 +998,7 @@ function act (op, key = null) {
 }
 
 // Joins the room topic once we hold the secret, then opens the invite code so we can answer join requests too.
-// shortcut: mesh (server+client), not the host star from idea.md §8; switch in Phase 1
+// shortcut: mesh (server+client), not a star around the host; switch when rooms grow
 async function enterRoom (secretHex) {
   roomSecret = b4a.from(secretHex, 'hex')
   baseSecret = secretHex

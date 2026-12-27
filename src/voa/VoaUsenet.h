@@ -9,7 +9,7 @@
 #include <QString>
 #include <QUrl>
 
-// The user's Usenet client for VOA (build feature "voa", idea.md §7e stage 5): SABnzbd or NZBGet, which download what
+// The user's Usenet client for VOA (build feature "voa"): SABnzbd or NZBGet, which download what
 // an .nzb names from the user's provider; VOA hands them the .nzb and imports what they finish. Reading their answers,
 // apart from the network so it's tested in tests/voa_test.cpp. A job's ID is "sab:<nzo id>" or "nzbget:<id>".
 namespace VoaUsenet {

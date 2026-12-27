@@ -12,7 +12,7 @@
 #include <QUrl>
 #include <atomic>
 
-// Where a finished download's files go, and which (build feature "voa", idea.md §7e stage 3): named as Radarr and
+// Where a finished download's files go, and which (build feature "voa"): named as Radarr and
 // Sonarr name them by default, inside the user's Movies and Series folders. Pure, so it's tested in tests/voa_test.cpp;
 // Indexers does the moving.
 namespace VoaImport {

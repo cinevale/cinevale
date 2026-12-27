@@ -1,4 +1,4 @@
-// Room ledger (idea.md §6.6): a hash chain of ops signed by Ed25519 room keys. Replaying it from the first op gives
+// Room ledger: a hash chain of ops signed by Ed25519 room keys. Replaying it from the first op gives
 // the room's state: host, options, members in join order, banned keys, closed. Only the host may sign ops, except
 // 'succeed', where a member takes over from a host that is gone. Pure functions: no network, no clocks.
 //
@@ -24,10 +24,10 @@ const MAX_OPS = 256 // a whole chain stays well under one 256 KiB line
 // Members are capped well below MAX_OPS, so adds alone (which anyone holding the secret can cause in an invite-'all'
 // room) can never use up the entries that removal, hand-over, takeover and closing need.
 const MAX_MEMBERS = 64
-// So one member holding the secret can't fill the room with keys of their own (idea.md §6.6).
+// So one member holding the secret can't fill the room with keys of their own.
 const MAX_BROUGHT = 8
 const INVITE = ['all', 'host']
-const MEDIA = ['host', 'all', 'free'] // free: everyone plays at their own pace (idea.md §8)
+const MEDIA = ['host', 'all', 'free'] // free: everyone plays at their own pace
 
 const hex = (buf) => b4a.toString(buf, 'hex')
 

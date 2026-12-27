@@ -9,7 +9,7 @@
 
 // TMDB artwork for QML as image://art/<kind>/<size>/<file>, e.g. image://art/title/w780/abc.jpg (kind: title, person,
 // still), and IPTV channel logos as image://art/iptv/<channel id> (IptvClient). Served from <home>/metadata/, downloaded and saved there the first time. Files are named by TMDB's own image
-// path, so a picture is fetched once however many titles show it (idea.md §7b).
+// path, so a picture is fetched once however many titles show it.
 class ArtworkProvider : public QQuickAsyncImageProvider
 {
 public:

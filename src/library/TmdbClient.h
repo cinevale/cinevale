@@ -9,7 +9,7 @@
 #include <QObject>
 #include <QtQml/qqmlregistration.h>
 
-// TMDB API v3 for the media library (idea.md §7b). Every response is kept in <home>/metadata/api/ and served from
+// TMDB API v3 for the media library. Every response is kept in <home>/metadata/api/ and served from
 // there while it's fresh, and also when TMDB can't be reached, so a page seen once still opens offline.
 class TmdbClient : public QObject
 {

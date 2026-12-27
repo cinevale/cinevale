@@ -37,7 +37,7 @@ inline std::pair<int, int> episodeOf(const QString &fileName)
     return {-1, -1};
 }
 
-// What proves two copies are the same file (idea.md §7b): its size and its first and last 64 KB, so a 20 GB file
+// What proves two copies are the same file: its size and its first and last 64 KB, so a 20 GB file
 // takes two small reads. SHA-1 of those, in hex; empty if the file can't be read.
 inline QString fileHash(const QString &path, qint64 *size = nullptr)
 {

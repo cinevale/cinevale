@@ -94,3 +94,6 @@ $RECYCLE.BIN/
 # Python bytecode (the tests import each other)
 __pycache__/
 *.pyc
+
+# The maintainer's design notes: kept locally, not published
+idea.md

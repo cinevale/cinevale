@@ -12,7 +12,7 @@
 #include "P2PBridge.h"
 #include "PlayerControl.h"
 
-// Keeps the room watching together (idea.md §8). The host's player is the room's clock: it sends its state on every
+// Keeps the room watching together. The host's player is the room's clock: it sends its state on every
 // change and every 2 s, and members follow it (Drift.h). Members who have a file report ready/buffering; while one
 // buffers, the host holds everyone. In a free-play room everyone drives their own player and can jump to the host
 // once with syncToHost(). Outside a room it's PlayerControl: the player is just a player.

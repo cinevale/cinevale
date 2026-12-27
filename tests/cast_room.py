@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Casting in a room (idea.md §7d, stage 4): two app copies watch together over the public DHT, each with its own
+"""Casting in a room (stage 4): two app copies watch together over the public DHT, each with its own
 pretend TV (tests/fake_cast_tv.py). When the host casts, the room follows the host's TV; when the guest casts too, its
 TV follows the host's; pause and seek reach both TVs; and both see who's watching on a TV.
 

@@ -9,7 +9,7 @@
 #include <QRegularExpression>
 #include <QStringList>
 
-// Quality profiles and custom formats (build feature "voa", idea.md §7e stage 4), as Radarr and Sonarr have them: a
+// Quality profiles and custom formats (build feature "voa"), as Radarr and Sonarr have them: a
 // profile says which qualities are wanted, which one is enough (the cutoff) and how custom formats score; a custom
 // format is a named set of conditions on a release. Kept in <home>/voa-profiles.json, to edit there or in Settings.
 // Pure, so it's tested in tests/voa_test.cpp.

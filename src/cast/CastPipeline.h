@@ -11,7 +11,7 @@
 #include <optional>
 #include <thread>
 
-// FFmpeg's side of casting (idea.md §7d): what's in a file (probe), its subtitles as WebVTT, and CastStream, the
+// FFmpeg's side of casting: what's in a file (probe), its subtitles as WebVTT, and CastStream, the
 // repackaged or converted stream a TV fetches (CastFormats::Plan says which streams are copied and which converted).
 namespace CastPipeline {
 

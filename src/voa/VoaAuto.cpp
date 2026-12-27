@@ -1,4 +1,4 @@
-// VOA's automation (idea.md §7e stage 4): monitored titles are searched when added and on request, every indexer's
+// VOA's automation: monitored titles are searched when added and on request, every indexer's
 // newest releases are read every 15 minutes, and what a title still wants (a first file, or a better one up to its
 // profile's cutoff) is grabbed by itself. A download nobody seeds is dropped for the next best, and an upgrade's import
 // replaces the file VOA put there before. Part of Indexers, split out to keep each file to one job.

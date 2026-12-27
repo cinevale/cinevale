@@ -14,7 +14,7 @@
 #include <unistd.h>
 #endif
 
-// node_priv_key.json: this install's identity (idea.md §6.6), like priv_validator_key.json in Cosmos. It holds one
+// node_priv_key.json: this install's identity, like priv_validator_key.json in Cosmos. It holds one
 // 32-byte master seed; the P2P core derives a different key from it for every room.
 namespace NodeKey {
 

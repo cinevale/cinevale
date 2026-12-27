@@ -87,7 +87,7 @@ QVariantList MediaLinks::files(const QString &kind, int tmdbId) const
                            {"size", q.value(2).toLongLong()},
                            {"season", q.value(3).isNull() ? -1 : q.value(3).toInt()},
                            {"episode", q.value(4).isNull() ? -1 : q.value(4).toInt()},
-                           {"missing", !QFileInfo(path).isFile()}}; // checked as it's shown (idea.md §7b)
+                           {"missing", !QFileInfo(path).isFile()}}; // checked as it's shown
     }
     return out;
 }

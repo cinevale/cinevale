@@ -11,7 +11,7 @@
 #include <QUdpSocket>
 #include <QVariantList>
 
-// The TVs on the local network (build feature "cast", idea.md §7d): Cast devices, found by asking mDNS for
+// The TVs on the local network (build feature "cast"): Cast devices, found by asking mDNS for
 // _googlecast._tcp, and DLNA renderers, by asking SSDP for MediaRenderers and reading each one's description, every few
 // seconds while searching. Each is { id, name, model, host, port, kind: "cast" | "dlna" } (DLNA adds its control links);
 // one not heard from for a while drops off. A device's address is where its answer came from, never one named in it,

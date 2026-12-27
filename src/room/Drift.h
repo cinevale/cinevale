@@ -3,7 +3,7 @@
 #include <QtGlobal>
 #include <cmath>
 
-// How a member follows the host's playback (idea.md §8). Pure functions, unit-tested in tests/drift_test.cpp.
+// How a member follows the host's playback. Pure functions, unit-tested in tests/drift_test.cpp.
 namespace Drift {
 
 // Where the host is now: its position at `at` (ms, our clock), moved on by the time since if it's playing.

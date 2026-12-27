@@ -11,7 +11,7 @@
 #include <algorithm>
 #include <tuple>
 
-// What VOA's automation decides (build feature "voa", idea.md §7e stage 4), apart from the network and the database so
+// What VOA's automation decides (build feature "voa"), apart from the network and the database so
 // it's tested in tests/voa_test.cpp: whether a release is for something wanted, and which of the candidates to grab.
 namespace VoaAuto {
 

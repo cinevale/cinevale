@@ -11,7 +11,7 @@
 #include <QVariantList>
 #include <QtQml/qqmlregistration.h>
 
-// Playing on a TV (build feature "cast", idea.md §7d), for QML: the TVs found, the one in use, and what it plays. A
+// Playing on a TV (build feature "cast"), for QML: the TVs found, the one in use, and what it plays. A
 // session: once a TV is picked (start), what's played goes to it until stop().
 class CastSession : public QObject
 {

@@ -323,7 +323,7 @@ Item {
                 Label { text: qsTr("or"); color: Theme.textTertiary }
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.divider }
             }
-            // Host control: fixed once the room exists (idea.md §6.6)
+            // Host control: fixed once the room exists
             CheckBox {
                 id: inviteAllBox
                 Layout.fillWidth: true

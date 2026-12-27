@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A pretend Cast TV on this computer, for trying OpenRave's casting (src/cast/, idea.md §7d) without a real one.
+"""A pretend Cast TV on this computer, for trying OpenRave's casting (src/cast/) without a real one.
 
     python3 tests/fake_cast_tv.py [--name "Test TV"] [--show] [--mkv] [--video h264,vp9] [--audio aac,mp3]
 

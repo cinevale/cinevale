@@ -16,7 +16,7 @@
 #include <QJsonArray>
 
 namespace {
-constexpr int HeartbeatMs = 2000; // the host resends its state this often (idea.md §8)
+constexpr int HeartbeatMs = 2000; // the host resends its state this often
 constexpr int FollowMs = 500; // a member checks its drift this often
 constexpr int SettleMs = 1000;
 constexpr qint64 OpenGapMs = 2000; // a member opens what the host plays at most this often (followHostMedia)
@@ -251,7 +251,7 @@ void SyncController::broadcast(bool force)
         file.insert("stream", m_player->channelStream());
     }
 #ifdef OPENRAVE_AVAILABLE
-    // A file linked to a title: which title and episode, and the hash that proves the copy (idea.md §7b), never its
+    // A file linked to a title: which title and episode, and the hash that proves the copy, never its
     // path. Members with the same file linked open theirs (followHostMedia).
     if (const QVariantMap link = MediaLinks::linkOf(m_player->filePath()); !link.isEmpty())
         file.insert("title", QJsonObject::fromVariantMap(link));

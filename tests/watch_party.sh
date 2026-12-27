@@ -162,7 +162,7 @@ def host_at(t):
     return pa + (pb - pa) * (t - a) / (b - a)
 gaps = [((t - t0) / 1000, abs(h - p) * 1000) for t, p in guest if (h := host_at(t)) is not None]
 
-# (name, from, to, limit ms). Each phase starts a few seconds after its step, to settle; idea.md §8 aims for 150 ms.
+# (name, from, to, limit ms). Each phase starts a few seconds after its step, to settle; the aim is 150 ms.
 # After a jump while playing, the guest lands ~350 ms late (decoding from a keyframe) and plays that away at 5% faster,
 # so those phases start 6 s on. A negative limit means the gap must be at least that big (the two really differ).
 phases = {

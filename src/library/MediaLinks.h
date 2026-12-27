@@ -5,7 +5,7 @@
 #include <QVariantList>
 #include <QtQml/qqmlregistration.h>
 
-// Files on this computer linked to movies and series (build feature "available", idea.md §7b), in library.db: a
+// Files on this computer linked to movies and series (build feature "available"), in library.db: a
 // title page plays them, Available lists them, and a room's members open their own copy of what the host plays.
 class MediaLinks : public QObject
 {

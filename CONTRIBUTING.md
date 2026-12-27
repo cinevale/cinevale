@@ -36,8 +36,7 @@ it, so two people don't do the same work.
 - **UI text is short, plain and specific**: say what happened and what to do next.
 - **When behaviour changes, update the docs**: the README in a line, the details in [docs/features.md](docs/features.md).
 
-Where things are: [docs/development.md](docs/development.md) has the project layout and tests, [idea.md](idea.md) the
-design and roadmap.
+Where things are: [docs/development.md](docs/development.md) has the project layout and tests.
 
 ## License
 
