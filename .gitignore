@@ -97,3 +97,6 @@ __pycache__/
 
 # The maintainer's design notes: kept locally, not published
 idea.md
+
+# Claude Code's local working folders (agent worktrees, local settings)
+.claude/
