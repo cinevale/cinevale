@@ -19,8 +19,11 @@ concurrency safety, reliability, performance, maintainability. Never trade an ea
 ## 1. Workflow
 
 - Work on a branch named for the change, never on `main` directly. Before reusing an old branch name, check it isn't
-  stale (`git log main..<branch>`); start fresh branches from the current `main`. When the work is done and checked,
-  fast-forward `main` to it locally, then delete the branch.
+  stale (`git log main..<branch>`); start fresh branches from the current `main`.
+- `main` is protected: every change reaches it through a pull request, never by merging into `main` locally and
+  pushing it (direct and force pushes to `main` are refused). When the work is done and checked, and when asked, push
+  the branch and open a pull request; it's merged on GitHub (squash or rebase: `main`'s history stays linear), then the
+  branch is deleted.
 - Commit and push only when asked. Never force-push, rewrite published history, or delete a remote branch without
   asking first; when asked, use `--force-with-lease` against the exact commit you expect.
 - Every command that creates or rewrites a commit runs with `TZ=UTC`: `commit`, `commit --amend`, `rebase`,
@@ -368,4 +371,4 @@ Before saying a change is done, every line here is true, or the exception is sai
 - [ ] Docs updated (section 14).
 - [ ] What wasn't checked is written down and told to the user.
 - [ ] Commits in UTC (`+0000` for author and committer), with the no-reply identity and a plain message; pushed only
-      when asked.
+      when asked, and into `main` only through a pull request.
