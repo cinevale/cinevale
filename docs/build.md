@@ -103,6 +103,7 @@ make build FEATURES="rooms web-video library movies"   # watch together, with mo
 make build FEATURES="rooms library iptv"        # watch live TV together: the library has just its IPTV section
 make build FEATURES=rooms                       # a player with rooms
 make test FEATURES="library movies"             # dev build with only movies and series
+make test-run                                   # the same dev build, opened at once without the tests (a quick look)
 ```
 
 Then run it (the path differs by system, see below). Settings, your identity and the library cache live in

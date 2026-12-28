@@ -7,6 +7,7 @@
 #   make flatpak  a Linux Flatpak bundle, built in Docker
 #   make windows  a Windows zip, cross-built in Docker
 #   make test     a quick dev build (hooks on, not packaged, every feature unless FEATURES says otherwise)
+#   make test-run the same dev build, opened at once without running the tests (a quick look at a change)
 #   make check-memory   every test in the AddressSanitizer + UBSan build, then the ThreadSanitizer one (AGENTS.md 10)
 #   make check-threads  every test in the ThreadSanitizer build only
 #   make mobile   coming soon
@@ -67,9 +68,9 @@ feature_flags = $(foreach f,$(KNOWN_FEATURES),-DCINEVALE_$(shell echo $(f) | tr 
 setup = command -v python3 >/dev/null || { echo "make: python3 is needed to check what the build needs: install it (macOS: xcode-select --install; Linux: your package manager's python3)"; exit 1; }; python3 scripts/setup.py $(1)
 TEST_FEATURES := $(if $(filter undefined,$(origin FEATURES)),$(KNOWN_FEATURES),$(FEATURES))
 
-.PHONY: help build test check-memory check-threads mobile clean
+.PHONY: help build test test-run check-memory check-threads mobile clean
 help:
-	@sed -n '3,12p' Makefile | sed 's/^# *//'
+	@sed -n '3,14p' Makefile | sed 's/^# *//'
 
 # No FEATURES given: ask with the menu, then run make $(1) again with the answer (before any building starts, Docker
 # included). FEATURES given (even empty) or no terminal: build with that.
@@ -167,6 +168,13 @@ test:
 	$(CMAKE) -S . -B $(TEST_BUILD) -G Ninja -DCMAKE_BUILD_TYPE=Debug $(call feature_flags,$(TEST_FEATURES) hooks)
 	$(CMAKE) --build $(TEST_BUILD)
 	ctest --test-dir $(TEST_BUILD) --output-on-failure
+	$(if $(filter darwin,$(OS)),$(TEST_BUILD)/$(APP).app/Contents/MacOS/$(APP),$(TEST_BUILD)/$(APP))
+# The same build, opened without running the tests: for a quick look at a change. A change isn't done until make test
+# (and, for C++, make check-memory) passes.
+test-run:
+	@$(call setup,$(TEST_FEATURES) hooks)
+	$(CMAKE) -S . -B $(TEST_BUILD) -G Ninja -DCMAKE_BUILD_TYPE=Debug $(call feature_flags,$(TEST_FEATURES) hooks)
+	$(CMAKE) --build $(TEST_BUILD)
 	$(if $(filter darwin,$(OS)),$(TEST_BUILD)/$(APP).app/Contents/MacOS/$(APP),$(TEST_BUILD)/$(APP))
 
 # The sanitizer builds AGENTS.md section 10 asks for on every C++ change: a use after free, an overflow or undefined
