@@ -154,6 +154,10 @@ std::string tryEscape(const std::string &what, const std::string &arg)
         dlclose(h);
         return "loaded " + arg;
     }
+    if (what == "crash") // what a decoder bug does: the app must notice, say so and carry on
+        std::abort();
+    if (what == "spin") // a decoder in an endless loop: busy, alive, never done; the app must notice it's stuck
+        for (volatile unsigned long long n = 0;; n = n + 1) {}
     if (what == "signal") // the app, or any other process of the user's
         return ::kill(pid_t(std::atoi(arg.c_str())), 0) == 0 ? "could signal pid " + arg : std::string();
     return "unknown escape " + what;

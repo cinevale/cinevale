@@ -250,7 +250,7 @@ bool Box::start(Policy::Role role, bool strict, QString *error)
     }
     m_sandboxed = sandboxed;
     m_lockdown = QString::fromUtf8(what.data(), qsizetype(what.size())).left(300);
-    m_lastBeat = nowMs();
+    m_lastBeat = m_movedAt = nowMs();
     if (!sandboxed && !unsandboxedAllowed()) {
         kill();
         *error = QCoreApplication::translate("Sandbox", "Playback isn't sandboxed on this computer: %1. Nothing is opened until it is, "
@@ -297,6 +297,51 @@ bool Box::alive(QString *error)
         return false;
     }
     return true;
+}
+
+bool Box::next(std::string *frame, QString *error)
+{
+    const auto broken = [this, error](const char *why) {
+        kill();
+        *error = QCoreApplication::translate("Sandbox", why);
+        return false;
+    };
+    for (;;) {
+        if (!m_channel)
+            return broken("The sandboxed player isn't running.");
+        const Channel::Result r = m_channel->receive(frame, nullptr, 500);
+        if (r == Channel::Timeout) {
+            if (!alive(error))
+                return false;
+            if (nowMs() - m_movedAt > StuckMs)
+                return broken("This file stopped the player making progress, so it was closed safely.");
+            continue;
+        }
+        if (r != Channel::Ok)
+            return broken("This file stopped the player and was closed safely.");
+        Wire::Reader in(*frame);
+        if (in.type() == Wire::Heartbeat) {
+            const uint64_t done = in.u64();
+            if (!in.done())
+                return broken("The sandboxed player answered wrongly, so it was stopped.");
+            beat();
+            if (done != m_work) {
+                m_work = done;
+                m_movedAt = nowMs();
+            }
+            continue;
+        }
+        if (in.type() == Wire::Fail) {
+            const std::string why = in.str();
+            kill();
+            *error = QCoreApplication::translate("Sandbox", "The sandboxed player refused the job: %1")
+                         .arg(QString::fromUtf8(why.data(), qsizetype(why.size())).left(200));
+            return false;
+        }
+        beat();
+        m_movedAt = nowMs(); // an answer is progress
+        return true;
+    }
 }
 
 void Box::kill()

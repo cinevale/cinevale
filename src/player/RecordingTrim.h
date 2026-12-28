@@ -11,7 +11,8 @@ namespace RecordingTrim {
 constexpr double NoPicture = -1; // has video but no keyframe (where asked): nothing in it can be shown
 // Waits (up to 10 s) until whoever writes the file has finished it: its header has the length, or it hasn't grown for
 // a second. mpv closes a recording on its demuxer thread a moment after stream-record is turned off.
-void waitUntilWritten(const QString &file);
+// parse false (the sandbox): no FFmpeg on it here, only its size (the header holds what the recorded stream sent).
+void waitUntilWritten(const QString &file, bool parse = true);
 // Keeps from the first keyframe at or after `from` to `to`, in seconds from the file's start (left whole when that is
 // all of it). With `endsAt`, from and to are on a timeline where the file ends at endsAt (dump-cache writes up to the
 // end of mpv's cache, and starts at a keyframe it doesn't say). The length in seconds once cut, 0 if it couldn't be read or rewritten, or NoPicture. Slow for a long

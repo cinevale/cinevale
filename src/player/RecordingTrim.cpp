@@ -83,12 +83,12 @@ int64_t seekIn(void *opaque, int64_t offset, int whence)
 }
 }
 
-void RecordingTrim::waitUntilWritten(const QString &file)
+void RecordingTrim::waitUntilWritten(const QString &file, bool parse)
 {
     qint64 size = -1;
     for (int tick = 0, still = 0; tick < 100 && still < 10; ++tick) {
         AVFormatContext *c = nullptr; // the header only: the .mkv muxer writes the length there as it closes the file
-        if (avformat_open_input(&c, QFile::encodeName(file).constData(), nullptr, nullptr) >= 0) {
+        if (parse && avformat_open_input(&c, QFile::encodeName(file).constData(), nullptr, nullptr) >= 0) {
             const bool done = c->duration != AV_NOPTS_VALUE && c->duration > 0;
             avformat_close_input(&c);
             if (done)

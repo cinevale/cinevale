@@ -13,6 +13,9 @@
 #endif
 #include "RecordingTrim.h"
 #include "VideoLink.h"
+#ifdef CINEVALE_SANDBOX
+#include "MediaJobs.h"
+#endif
 
 #include <QDateTime>
 #include <clocale>
@@ -981,11 +984,22 @@ void MpvPlayer::stopRecording()
         savedPart(std::exchange(m_savedRecording, {})); // no picture, but saved all the same
     m_trimming.start([this, file, from, to, cacheEnd] {
         Lifetime::check(this, "MpvPlayer");
+#ifdef CINEVALE_SANDBOX
+        // The recording holds what the stream sent: cut in a sandboxed box, never parsed here (MediaJobs).
+        RecordingTrim::waitUntilWritten(file, false);
+        QString error;
+        const double length = QFileInfo(file).size() < 4096 ? RecordingTrim::NoPicture
+                              : cacheEnd >= 0 ? MediaJobs::trim(file, from, to, cacheEnd, &error)
+                                              : MediaJobs::trim(file, 0, 1e18, -1, &error);
+        if (!error.isEmpty())
+            qWarning("recording: %s", qPrintable(error));
+#else
         RecordingTrim::waitUntilWritten(file);
         // Under 4 KB is a file with no picture or sound in it (an empty .mkv is about 400 bytes): nothing was recorded.
         const double length = QFileInfo(file).size() < 4096 ? RecordingTrim::NoPicture
                               : cacheEnd >= 0 ? RecordingTrim::toFirstKeyframe(file, from, to, cacheEnd)
                                               : RecordingTrim::toFirstKeyframe(file);
+#endif
         QMetaObject::invokeMethod(this, [this, file, length] {
             m_saving[file].length = length;
             savedPart(file);

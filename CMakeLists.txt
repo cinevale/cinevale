@@ -520,7 +520,10 @@ if(NOT ANDROID AND NOT IOS)
     if(CINEVALE_SANDBOX)
         # The sandbox: its message format and link, and from inside a real locked box, every escape an exploit would try.
         qt_add_executable(sandbox_test tests/sandbox_test.cpp src/sandbox/Box.h src/sandbox/Box.cpp src/sandbox/Channel.h
-            src/sandbox/Channel.cpp)
+            src/sandbox/Channel.cpp src/sandbox/MediaJobs.h src/sandbox/MediaJobs.cpp)
+        if(CINEVALE_CAST)
+            target_compile_definitions(sandbox_test PRIVATE CINEVALE_CAST)
+        endif()
         set_target_properties(sandbox_test PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
         target_include_directories(sandbox_test PRIVATE ${CINEVALE_SRC_DIRS})
         target_link_libraries(sandbox_test PRIVATE Qt6::Core)

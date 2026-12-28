@@ -27,7 +27,6 @@ namespace MediaJobs {
 
 namespace {
 
-constexpr int StuckMs = 30000; // work done must move at least this often while we wait for it (a decoder in a loop)
 constexpr int MaxStreams = 256; // a probe's streams of each kind: more is a lie
 constexpr qsizetype MaxWebvtt = 32 * 1024 * 1024; // subtitles for a TV
 
@@ -63,53 +62,6 @@ bool flushHandle(Handle h)
 #else
     return fsync(int(h)) == 0;
 #endif
-}
-
-// The next frame from the box that isn't a heartbeat; false (and *error) if the box failed, died or got stuck.
-bool next(Box &box, std::string *frame, QString *error, uint64_t *work, long long *movedAt)
-{
-    for (;;) {
-        const Channel::Result r = box.channel().receive(frame, nullptr, 500);
-        if (r == Channel::Timeout) {
-            if (!box.alive(error))
-                return false;
-            if (Sandbox::nowMs() - *movedAt > StuckMs) {
-                box.kill();
-                *error = tr("This file stopped the player making progress, so it was closed safely.");
-                return false;
-            }
-            continue;
-        }
-        if (r != Channel::Ok) {
-            box.kill();
-            *error = tr("This file stopped the player and was closed safely.");
-            return false;
-        }
-        Wire::Reader in(*frame);
-        if (in.type() == Wire::Heartbeat) {
-            const uint64_t done = in.u64();
-            if (!in.done()) {
-                box.kill();
-                *error = tr("The sandboxed player answered wrongly, so it was stopped.");
-                return false;
-            }
-            box.beat();
-            if (done != *work) {
-                *work = done;
-                *movedAt = Sandbox::nowMs();
-            }
-            continue;
-        }
-        if (in.type() == Wire::Fail) {
-            const std::string why = in.str();
-            box.kill();
-            *error = tr("The sandboxed player refused the job: %1").arg(QString::fromUtf8(why.data(), qsizetype(why.size())).left(200));
-            return false;
-        }
-        box.beat();
-        *movedAt = Sandbox::nowMs(); // an answer is progress
-        return true;
-    }
 }
 
 // A box started for a job, the request sent with its handles (closed here either way).
@@ -161,9 +113,7 @@ std::optional<CastFormats::Probe> probe(const QString &file, QString *error)
     if (!begin(box, Wire::Writer(Wire::Probe), {h}, error))
         return std::nullopt;
     std::string frame;
-    uint64_t work = 0;
-    long long moved = Sandbox::nowMs();
-    if (!next(box, &frame, error, &work, &moved))
+    if (!box.next(&frame, error))
         return std::nullopt;
     Wire::Reader in(frame);
     const bool found = in.u8() == 1;
@@ -213,9 +163,7 @@ QByteArray webvtt(const QString &file, int stream, double offset, QString *error
         return {};
     QByteArray out;
     std::string frame;
-    uint64_t work = 0;
-    long long moved = Sandbox::nowMs();
-    while (next(box, &frame, error, &work, &moved)) {
+    while (box.next(&frame, error)) {
         Wire::Reader in(frame);
         if (in.type() == Wire::Bytes) {
             const std::string piece = in.bytes();
@@ -247,9 +195,7 @@ QString convert(const QString &file, const CastFormats::Plan &plan, double start
     if (!begin(box, request, {h}, &error))
         return error;
     std::string frame;
-    uint64_t work = 0;
-    long long moved = Sandbox::nowMs();
-    while (next(box, &frame, &error, &work, &moved)) {
+    while (box.next(&frame, &error)) {
         Wire::Reader in(frame);
         if (in.type() == Wire::Bytes) {
             const std::string piece = in.bytes();
@@ -257,7 +203,7 @@ QString convert(const QString &file, const CastFormats::Plan &plan, double start
                 break;
             if (!push(piece.data(), qsizetype(piece.size())))
                 return {}; // stopped (the TV went, a seek): the box goes with ~Box
-            moved = Sandbox::nowMs(); // however long the TV made us wait, the box isn't stuck for it
+            box.progress(); // however long the TV made us wait, the box isn't stuck for it
             box.beat();
             continue;
         }
@@ -300,9 +246,7 @@ double trim(const QString &file, double from, double to, double endsAt, QString 
     bool rewritten = false;
     if (begin(box, Wire::Writer(Wire::Trim).f64(from).f64(to).f64(endsAt), {in, out}, error)) {
         std::string frame;
-        uint64_t work = 0;
-        long long moved = Sandbox::nowMs();
-        if (next(box, &frame, error, &work, &moved)) {
+        if (box.next(&frame, error)) {
             Wire::Reader r(frame);
             length = r.f64();
             rewritten = r.u8() == 1;

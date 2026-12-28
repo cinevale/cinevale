@@ -90,6 +90,9 @@ private:
     void adopt(CastTarget *client); // the TV's client (nullptr: none), the last one let go of
     void send(double start); // (re)load what's playing from start seconds
     void relay(double start); // a link through Cinevale: probed first (off this thread), then sent
+    // A probed file on its way to the TV (playFile, after its probe: in a sandboxed box in builds with it).
+    void startFile(const CastFormats::Probe &probe, const QString &path, const QString &title, double start, int audio,
+                   const QString &subtitles, int subtitleStream);
 
     QVariantMap m_device; // the TV in use, as CastDevices lists it
     // What's playing: the file, how it goes (CastFormats::Plan), and where its stream started (the TV counts from 0).
@@ -100,7 +103,7 @@ private:
     int m_subtitleStream = -1;
     QString m_vttKey; // the subtitles read last ("<file>|<stream>"), as WebVTT from the film's start: retimed per send
     QByteArray m_vtt;
-    bool m_preparing = false; // reading the subtitles before the TV is sent the film: shown as loading
+    bool m_preparing = false; // probing the file or reading its subtitles before the TV is sent it: shown as loading
     CastFormats::Plan m_plan;
     double m_offset = 0, m_duration = 0, m_last = 0;
     bool m_wasCasting = false;

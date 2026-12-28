@@ -116,6 +116,7 @@ private:
         void notify();
     };
     static void run(const std::shared_ptr<State> &s);
+    static void runInBox(const std::shared_ptr<State> &s); // the sandbox: a file converted in a box (MediaJobs)
     static int write(void *opaque, const uint8_t *data, int size);
 
     std::shared_ptr<State> m_state;

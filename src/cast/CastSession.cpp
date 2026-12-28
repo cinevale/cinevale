@@ -3,6 +3,9 @@
 #include "CastPipeline.h"
 #include "CastV2Client.h"
 #include "DlnaClient.h"
+#ifdef CINEVALE_SANDBOX
+#include "MediaJobs.h"
+#endif
 
 #include <QScopeGuard>
 #include <QCoreApplication>
@@ -155,9 +158,46 @@ QString CastSession::playFile(const QString &path, const QString &title, double 
         return tr("Pick a TV first.");
     if (!QFileInfo(path).isFile())
         return tr("That file isn't there any more.");
+#ifdef CINEVALE_SANDBOX
+    // Probed in a sandboxed box, which takes a moment: off this thread, back here when it's done (or dropped if
+    // something else is sent meanwhile).
+    const int generation = ++m_generation;
+    m_preparing = true; // shown as loading at once, not as the last film still playing
+    m_title = title;
+    emit stateChanged();
+    QPointer<CastSession> self(this);
+    CastPipeline::workerStarted();
+    std::thread([self, path, title, start, audio, subtitles, subtitleStream, generation] {
+        QString error;
+        const auto probe = MediaJobs::probe(path, &error);
+        const QScopeGuard done([] { CastPipeline::workerDone(); });
+        QMetaObject::invokeMethod(qApp, [self, probe, error, path, title, start, audio, subtitles, subtitleStream, generation] {
+            if (!Lifetime::alive(self) || generation != self->m_generation || !self->m_client)
+                return; // something else was sent, or casting stopped, while the file was probed
+            if (!probe) {
+                self->m_preparing = false;
+                self->m_error = error.isEmpty() ? tr("This file can't be read.") : error;
+                const QString why = self->m_error;
+                emit self->lost(why);
+                emit self->stateChanged();
+                return;
+            }
+            self->startFile(*probe, path, title, start, audio, subtitles, subtitleStream);
+        });
+    }).detach(); // lifetime-ok: counted (workerStarted/Done), waited for by ~CastSession; posts back through a QPointer
+    return {};
+#else
     const auto probe = CastPipeline::probe(path);
     if (!probe)
         return tr("This file can't be read.");
+    startFile(*probe, path, title, start, audio, subtitles, subtitleStream);
+    return {};
+#endif
+}
+
+void CastSession::startFile(const CastFormats::Probe &probe, const QString &path, const QString &title, double start, int audio,
+                            const QString &subtitles, int subtitleStream)
+{
     m_path = path;
     m_stream = m_relayed = false;
     m_source = {path, {}, {}, {}, false};
@@ -165,13 +205,12 @@ QString CastSession::playFile(const QString &path, const QString &title, double 
     m_title = title;
     m_subtitles = subtitles;
     m_subtitleStream = subtitleStream;
-    m_plan = CastFormats::plan(*probe, audio, m_client->receiver());
-    m_duration = probe->duration;
+    m_plan = CastFormats::plan(probe, audio, m_client->receiver());
+    m_duration = probe.duration;
     m_last = start;
     m_error.clear();
     send(start);
     emit stateChanged();
-    return {};
 }
 
 QString CastSession::playStream(const QVariantMap &source, const QString &title, double start)
@@ -287,7 +326,12 @@ void CastSession::send(double start)
             emit stateChanged();
             CastPipeline::workerStarted();
             std::thread([self, input, stream, key, generation, start] {
+#ifdef CINEVALE_SANDBOX
+                QString error; // a file on this computer (a film, or subtitles beside it): read in a sandboxed box
+                const QByteArray text = MediaJobs::webvtt(input, stream, 0, &error);
+#else
                 const QByteArray text = CastPipeline::webvtt(input, stream, 0);
+#endif
                 QMetaObject::invokeMethod(qApp, [self, text, key, generation, start] {
                     if (!Lifetime::alive(self) || generation != self->m_generation || !self->m_client)
                         return; // something else was sent, or casting stopped, meanwhile

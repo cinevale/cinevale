@@ -38,6 +38,13 @@ public:
     void beat() { m_lastBeat = nowMs(); }
     void kill();
 
+    // The box's next answer that isn't a heartbeat. False (the box killed, *error said to the user) if it crashed,
+    // sent something malformed or a Fail, went over its limits, or stopped making progress (its work counter didn't
+    // move for StuckMs while we waited). progress(): something outside the box moved on (the TV took what it sent).
+    static constexpr int StuckMs = 30000;
+    bool next(std::string *frame, QString *error);
+    void progress() { m_movedAt = nowMs(); }
+
     static QString helperPath(); // cinevale-media next to the app (or the one useHelper set)
     static void useHelper(const QString &path); // tests: a helper elsewhere
     static void unlockForTests(bool on); // tests: the next boxes skip their lockdown (the helper obeys only in test builds)
@@ -55,6 +62,8 @@ private:
     bool m_sandboxed = false;
     QString m_lockdown;
     long long m_lastBeat = 0;
+    long long m_movedAt = 0; // when its work counter last moved
+    uint64_t m_work = 0;
 };
 
 } // namespace Sandbox

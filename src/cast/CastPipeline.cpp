@@ -1,6 +1,8 @@
 #include "CastPipeline.h"
 #ifdef CINEVALE_MEDIA_BOX
 #include "HandleAvio.h"
+#elif defined(CINEVALE_SANDBOX)
+#include "MediaJobs.h"
 #endif
 
 #include <QDeadlineTimer>
@@ -281,7 +283,15 @@ CastStream::CastStream(const CastPipeline::Source &source, const CastFormats::Pl
     open(QIODevice::ReadOnly);
     CastPipeline::workerStarted();
     std::thread([state = m_state] {
+#if defined(CINEVALE_SANDBOX) && !defined(CINEVALE_MEDIA_BOX)
+        // A file on this computer is converted in a sandboxed box; links still here until the app fetches them for it.
+        if (!state->source.video.contains(QLatin1String("://")) && state->source.audio.isEmpty())
+            runInBox(state);
+        else
+            run(state);
+#else
         run(state);
+#endif
         CastPipeline::workerDone();
     }).detach(); // lifetime-ok: counted (workerStarted/Done), waited for by ~CastSession; it holds only m_state
 }
@@ -336,6 +346,21 @@ QString CastStream::convert(const CastPipeline::Source &source, const CastFormat
     run(s);
     return s->error;
 }
+
+#if defined(CINEVALE_SANDBOX) && !defined(CINEVALE_MEDIA_BOX)
+void CastStream::runInBox(const std::shared_ptr<State> &s)
+{
+    const QString why = MediaJobs::convert(s->source.video, s->plan, s->start, s->maxHeight, [&s](const char *data, qsizetype size) {
+        return s->push(reinterpret_cast<const uint8_t *>(data), int(size)); // waits while the TV's buffer is full
+    });
+    {
+        QMutexLocker lock(&s->mutex);
+        s->done = true;
+        s->error = s->stop ? QString() : why;
+    }
+    s->notify(); // the end: readers see atEnd
+}
+#endif
 
 void CastStream::State::notify()
 {

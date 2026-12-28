@@ -5,11 +5,16 @@
 // in a scratch CINEVALE_HOME (made here). The escapes need a helper built with hooks (CINEVALE_SANDBOX_TESTS).
 #include "Box.h"
 #include "Channel.h"
+#include "MediaJobs.h"
+#include "RecordingTrim.h"
 #include "Wire.h"
 
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
+#include <QProcess>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 
 #include <cstdio>
@@ -222,6 +227,80 @@ static void testEscapes(const QString &home, bool unlocked = false)
 #endif
 }
 
+// A box that crashes, and one stuck in a loop (alive, busy, never done): each ends with a message, never a hang.
+static void testFailures()
+{
+    for (const char *what : {"crash", "spin"}) {
+        Sandbox::Box box;
+        QString error;
+        expect(box.start(Sandbox::Policy::Job, false, &error), "failures: a box", error);
+        const long long t0 = Sandbox::nowMs();
+        expect(box.channel().send(Wire::Writer(Wire::Escape).str(what).str("").frame()), "failures: asked");
+        std::string frame;
+        error.clear();
+        const bool answered = box.next(&frame, &error);
+        const long long took = Sandbox::nowMs() - t0;
+        if (QByteArray(what) == "crash")
+            expect(!answered && error.contains(QLatin1String("stopped the player")) && took < 5000, "failures: a crash is noticed at once",
+                   error + QStringLiteral(" after %1 ms").arg(took));
+        else
+            expect(!answered && error.contains(QLatin1String("progress")) && took >= Sandbox::Box::StuckMs && took < Sandbox::Box::StuckMs + 5000,
+                   "failures: a box stuck in a loop is killed once it stops making progress", error + QStringLiteral(" after %1 ms").arg(took));
+    }
+}
+
+// The jobs end to end, each in a real box, on a film ffmpeg makes here (skipped, and said, without ffmpeg).
+static void testJobs(const QString &dir)
+{
+    const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (ffmpeg.isEmpty()) {
+        std::printf("skipped the jobs: no ffmpeg to make a film\n");
+        return;
+    }
+    const QString film = dir + QStringLiteral("/film.mkv"), srt = dir + QStringLiteral("/film.srt");
+    QFile sub(srt);
+    expect(sub.open(QIODevice::WriteOnly) && sub.write("1\n00:00:01,000 --> 00:00:02,000\n<i>Hello</i> there\n\n") > 0, "jobs: an srt");
+    sub.close();
+    expect(QProcess::execute(ffmpeg, {"-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=25", "-f", "lavfi",
+                                      "-i", "sine", "-t", "6", "-c:v", "mpeg2video", "-c:a", "ac3", film}) == 0, "jobs: ffmpeg made a film");
+    QString error;
+#ifdef CINEVALE_CAST
+    const auto probe = MediaJobs::probe(film, &error);
+    expect(probe && probe->video && probe->video->codec == QLatin1String("mpeg2video") && probe->audio.size() == 1
+               && probe->audio[0].codec == QLatin1String("ac3") && probe->duration > 5, "jobs: probe in a box", error);
+    error.clear();
+    const QByteArray vtt = MediaJobs::webvtt(srt, -1, 0, &error);
+    expect(vtt.startsWith("WEBVTT") && vtt.contains("Hello there") && !vtt.contains("<i>"), "jobs: subtitles in a box", error + QString::fromUtf8(vtt));
+    CastFormats::Plan plan;
+    plan.mode = CastFormats::Plan::Convert;
+    plan.convertVideo = plan.convertAudio = true;
+    plan.audio = 1;
+    QByteArray made;
+    error = MediaJobs::convert(film, plan, 0, 1080, [&made](const char *data, qsizetype size) { made.append(data, size); return true; });
+    expect(error.isEmpty() && made.size() > 10000 && made.mid(4, 4) == "ftyp", "jobs: conversion in a box (fragmented MP4)",
+           error + QStringLiteral(" (%1 bytes)").arg(made.size()));
+    error.clear();
+    const auto none = MediaJobs::probe(srt + QStringLiteral(".missing"), &error);
+    expect(!none && !error.isEmpty(), "jobs: a missing file says so", error);
+    // Not a film at all: the box finds nothing and says so, and the app carries on.
+    error.clear();
+    QFile junk(dir + QStringLiteral("/junk.mkv"));
+    expect(junk.open(QIODevice::WriteOnly) && junk.write(QByteArray(100000, '\x1a')) > 0, "jobs: junk");
+    junk.close();
+    const auto nothing = MediaJobs::probe(junk.fileName(), &error);
+    expect(!nothing, "jobs: junk isn't a film", error);
+#endif
+    // A recording cut to its first keyframe: the copy replaces it only once complete; nothing is left beside it.
+    error.clear();
+    const QString rec = dir + QStringLiteral("/rec.mkv");
+    expect(QProcess::execute(ffmpeg, {"-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=25", "-t", "6",
+                                      "-c:v", "libx264", "-g", "50", rec}) == 0, "jobs: ffmpeg made a recording");
+    const qint64 before = QFileInfo(rec).size();
+    const double length = MediaJobs::trim(rec, 1, 4, -1, &error);
+    expect(length > 1 && length < 4 && QFileInfo(rec).size() < before, "jobs: a recording cut in a box", error + QStringLiteral(" %1").arg(length));
+    expect(QDir(dir).entryList({QStringLiteral("*.part")}, QDir::Files).isEmpty(), "jobs: no copy left beside it");
+}
+
 int main(int argc, char **argv)
 {
     QTemporaryDir home;
@@ -241,7 +320,9 @@ int main(int argc, char **argv)
             if (started)
                 std::printf("lockdown: %s\n", qPrintable(box.lockdown()));
         }
+        testJobs(home.path());
         if (argc > 2 && QByteArray(argv[2]) == "escapes") {
+            testFailures();
             testEscapes(home.path());
             // The checks themselves: in an unlocked box (allowed for this) each escape must get through.
             Sandbox::Box::unlockForTests(true);
