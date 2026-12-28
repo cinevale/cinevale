@@ -428,6 +428,9 @@ data or the network, instead of in Cinevale itself.
   (no graphics card in any helper: more CPU, and converting for a TV then needs a software encoder, libx264 or
   OpenH264), and **Allow opening media without the sandbox** (off): where no sandbox works (an old Linux kernel),
   nothing is opened unless this is on. Saved in `config.ini`'s `[sandbox]` (`strict`, `allowUnsandboxed`).
+- **The player's badge:** top left, under the header, while the controls show: **Sandboxed** (a green shield) when
+  what plays is decoded in a helper, **Not sandboxed** otherwise; hover for what that means. For now it always says Not
+  sandboxed, because the player itself isn't in a helper yet; it never claims more than is true.
 - **Recordings:** the cut copy is written beside the recording under a new name each time and put in its place only
   once complete; the app itself no longer parses a recording.
 - **What a broken-into helper can still do:** use CPU until it's stopped, talk to the graphics driver (not in Strict),

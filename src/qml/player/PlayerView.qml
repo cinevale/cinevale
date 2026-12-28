@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 import QtQuick.Layouts
+import QtQuick.Controls.impl // IconImage
 import Cinevale
 
 // A full player: the video edge to edge with its controls over it, hidden while it plays and the mouse rests.
@@ -811,6 +812,49 @@ FocusScope {
                     onClicked: view.moreOpen = !view.moreOpen
                 }
             }
+        }
+    }
+
+    // Whether what plays is decoded in the sandbox (build feature "sandbox"): top left, under the window's header, and
+    // only while the controls show. It says what's true (MpvPlayer.sandboxed); hover for what that means.
+    Control {
+        id: sandboxBadge
+        objectName: "sandboxBadge"
+        visible: Features.sandbox && player.loaded && !view.mini && opacity > 0
+        opacity: view.controlsShown ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Theme.duration } }
+        anchors { left: parent.left; top: parent.top; leftMargin: 48; topMargin: 76 }
+        hoverEnabled: true
+        Accessible.role: Accessible.StaticText
+        Accessible.name: player.sandboxed ? qsTr("Sandboxed") : qsTr("Not sandboxed")
+        ToolTip.visible: hovered
+        ToolTip.delay: 500
+        ToolTip.text: player.sandboxed ? qsTr("This video is decoded in a locked-down helper with no network and no access to your files.")
+                                       : qsTr("This video is decoded in Cinevale itself. For now the sandbox covers casting files and cutting recordings; the player comes next.")
+        padding: 6
+        leftPadding: 10
+        rightPadding: 12
+        contentItem: RowLayout {
+            spacing: 6
+            IconImage {
+                source: player.sandboxed ? "../../assets/icons/shield-check.svg" : "../../assets/icons/shield-warning.svg" // Phosphor
+                sourceSize: Qt.size(14, 14)
+                Layout.preferredWidth: 14
+                Layout.preferredHeight: 14
+                color: player.sandboxed ? Theme.accent : Theme.gray300
+            }
+            Label {
+                text: player.sandboxed ? qsTr("Sandboxed") : qsTr("Not sandboxed")
+                color: player.sandboxed ? Theme.accent : Theme.gray300
+                font.pixelSize: Theme.fontSmall
+                font.weight: Font.DemiBold
+            }
+        }
+        background: Rectangle {
+            radius: height / 2
+            color: Qt.rgba(0, 0, 0, 0.55)
+            border.width: 1
+            border.color: player.sandboxed ? Theme.accent : Qt.rgba(1, 1, 1, 0.18)
         }
     }
 

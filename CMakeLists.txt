@@ -125,6 +125,7 @@ if(CINEVALE_SANDBOX)
         src/sandbox/Box.h src/sandbox/Box.cpp src/sandbox/MediaJobs.h src/sandbox/MediaJobs.cpp src/sandbox/SandboxStatus.h
         src/sandbox/SandboxStatus.cpp)
     list(APPEND app_qml src/qml/sandbox/SandboxSettings.qml)
+    list(APPEND app_icons shield-check shield-warning)
 endif()
 if(CINEVALE_LIBRARY)
     list(APPEND app_qml src/qml/library/LibraryView.qml src/qml/library/LibraryHeader.qml
