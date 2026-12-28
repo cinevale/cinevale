@@ -74,6 +74,7 @@ public:
         m_at = m_ok ? 2 : 0;
     }
     explicit Reader(const std::string &frame) : Reader(frame.data(), frame.size()) {}
+    Reader(std::string &&) = delete; // it reads the string in place, without a copy: a temporary would be gone
     uint16_t type() const { return m_type; }
     uint8_t u8() { return have(1) ? m_p[m_at++] : 0; }
     uint32_t u32()

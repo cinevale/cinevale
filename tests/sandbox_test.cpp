@@ -43,26 +43,31 @@ static void expect(bool ok, const char *what, const QString &detail = {})
 static void testWire()
 {
     const std::string f = Wire::Writer(Wire::Hello).u32(7).u8(1).str("hi").f64(2.5).frame();
-    Wire::Reader r(f.substr(4)); // a receiver gets the frame without its length
+    const std::string body = f.substr(4); // a receiver gets the frame without its length
+    Wire::Reader r(body);
     const uint32_t v = r.u32();
     const uint8_t b = r.u8();
     const std::string s = r.str();
     const double d = r.f64();
     expect(r.type() == Wire::Hello && v == 7 && b == 1 && s == "hi" && d == 2.5 && r.done(), "wire: round trip");
 
-    Wire::Reader cut(f.substr(4, f.size() - 6));
+    const std::string shortBody = f.substr(4, f.size() - 6);
+    Wire::Reader cut(shortBody);
     (void)cut.u32(), (void)cut.u8(), (void)cut.str(), (void)cut.f64();
     expect(!cut.ok() && !cut.done(), "wire: a frame cut short doesn't read");
 
-    Wire::Reader leftover(f.substr(4) + "x");
+    const std::string longer = f.substr(4) + "x";
+    Wire::Reader leftover(longer);
     (void)leftover.u32(), (void)leftover.u8(), (void)leftover.str(), (void)leftover.f64();
     expect(leftover.ok() && !leftover.done(), "wire: bytes left over make it not done");
 
     // A length that claims more than there is, or more than a string may hold.
-    Wire::Reader liar(Wire::Writer(Wire::Done).u32(0xFFFFFFF0u).frame().substr(4));
+    const std::string lie = Wire::Writer(Wire::Done).u32(0xFFFFFFF0u).frame().substr(4);
+    Wire::Reader liar(lie);
     expect(liar.str().empty() && !liar.ok(), "wire: a length past the end is refused");
     const std::string big(Wire::MaxText + 10, 'a');
-    Wire::Reader capped(Wire::Writer(Wire::Done).bytes(big.data(), big.size()).frame().substr(4));
+    const std::string bigBody = Wire::Writer(Wire::Done).bytes(big.data(), big.size()).frame().substr(4);
+    Wire::Reader capped(bigBody);
     expect(capped.str().empty() && !capped.ok(), "wire: a string over its cap is refused");
     const std::string huge(Wire::MaxFrame + 1, 'x');
     expect(Wire::Writer(Wire::Bytes).bytes(huge.data(), huge.size()).frame().empty(), "wire: a frame over the cap isn't made");
