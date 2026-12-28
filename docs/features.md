@@ -268,7 +268,7 @@ looked after from there.
 - **Notifications** when a download finishes or VOA adds a title to the library (Settings → Tray can turn them off).
 - **Start at login** (Settings → Tray), and, when it starts that way, stay in the tray without opening the window.
   This writes the one file Cinevale keeps outside its home, where the system looks for login items: a LaunchAgent
-  (`~/Library/LaunchAgents/org.openchief.cinevale.plist`) on macOS, `~/.config/autostart/cinevale.desktop` on Linux,
+  (`~/Library/LaunchAgents/io.github.cinevale.cinevale.plist`) on macOS, `~/.config/autostart/cinevale.desktop` on Linux,
   the `Run` key on Windows. Turning it off removes it. An entry from before the rename (`org.openchief.openrave.plist`,
   `openrave.desktop`, or `OpenRave` in the `Run` key) is replaced by Cinevale's when it starts, and removed only once
   Cinevale's is written.
@@ -388,7 +388,7 @@ or `~/.cinevale` is already there. If OpenRave is still running (seen through it
 with downloads or the tray), Cinevale shows OpenRave's window and quits, as a second copy of Cinevale would: quit
 OpenRave, then start Cinevale again. If the rename fails, Cinevale uses `~/.openrave` for that run, says why in its log,
 and tries again at the next start. The Flatpak has a new id, so its old data stays in
-`~/.var/app/io.github.openchief.OpenRave/.openrave`: move it to `~/.var/app/io.github.openchief.Cinevale/.cinevale`
+`~/.var/app/io.github.openchief.OpenRave/.openrave`: move it to `~/.var/app/io.github.cinevale.Cinevale/.cinevale`
 yourself.
 
 Everything Cinevale saves lives in `~/.cinevale` (override with `CINEVALE_HOME`), readable only by you:

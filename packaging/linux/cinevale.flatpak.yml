@@ -1,7 +1,7 @@
 # Cinevale's Flatpak, built by `make flatpak` (packaging/linux/flatpak-build.sh), which fills in @FEATURES@.
 # Qt comes from KDE's runtime; libmpv and what it needs beyond the runtime (libass, libplacebo) are built here, and
 # libtorrent (the download client, with Boost's headers it builds on).
-id: io.github.openchief.Cinevale
+id: io.github.cinevale.Cinevale
 runtime: org.kde.Platform
 runtime-version: '6.11' # 6.12 on Flathub has no Qt in it yet (Dec 2026)
 sdk: org.kde.Sdk

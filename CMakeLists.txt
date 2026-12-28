@@ -217,6 +217,7 @@ target_sources(cinevale PRIVATE ${CINEVALE_ICNS})
 set_target_properties(cinevale PROPERTIES
     MACOSX_BUNDLE TRUE
     MACOSX_BUNDLE_ICON_FILE cinevale.icns
+    MACOSX_BUNDLE_GUI_IDENTIFIER io.github.cinevale.Cinevale # as the Flatpak's id; unset, Qt fills in a placeholder
     MACOSX_BUNDLE_INFO_PLIST ${CMAKE_SOURCE_DIR}/src/app/Info.plist.in
     WIN32_EXECUTABLE TRUE
 )

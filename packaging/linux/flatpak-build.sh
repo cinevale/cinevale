@@ -16,6 +16,6 @@ flatpak-builder --disable-rofiles-fuse --state-dir=/cache --force-clean --repo=/
 version=$(sed -n "s/^project.* VERSION \([0-9.]*\).*/\1/p" CMakeLists.txt)
 bundle=/out/cinevale-$version-$(uname -m).flatpak
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo /cache/repo "$bundle" \
-    io.github.openchief.Cinevale
+    io.github.cinevale.Cinevale
 [ -n "$OWNER" ] && chown "$OWNER" "$bundle"
 echo "Built $bundle"

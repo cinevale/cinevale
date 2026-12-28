@@ -16,7 +16,7 @@
 
 namespace AutostartEntry {
 
-inline const QString kLabel = QStringLiteral("org.openchief.cinevale");
+inline const QString kLabel = QStringLiteral("io.github.cinevale.cinevale");
 
 // A LaunchAgent that runs the program once at login.
 inline QString plist(const QString &program)

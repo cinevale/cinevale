@@ -185,7 +185,7 @@ H=~/.cinevale/hooks.json
 
 Agents use the `cinevale:hooks` skill (`skills/hooks/SKILL.md`), which describes the protocol, every command and how
 to work with them. This repository is a Claude Code plugin that provides it:
-`/plugin install cinevale --marketplace openchief/cinevale`.
+`/plugin install cinevale --marketplace cinevale/cinevale`.
 
 Commands (`name` or `name=value`), everything the app does except Settings:
 
@@ -233,11 +233,11 @@ downloads about 1 GB; later ones reuse it. The container files are in `packaging
 
 **Flatpak** leaves a `.flatpak` bundle in `dist/`, small because Qt comes from KDE's Flatpak runtime, which Flatpak
 fetches from Flathub when you install it. It runs sandboxed, with your home folder, the network and sound, and keeps
-its own `~/.cinevale` (in `~/.var/app/io.github.openchief.Cinevale/`).
+its own `~/.cinevale` (in `~/.var/app/io.github.cinevale.Cinevale/`).
 
 ```sh
 make flatpak FEATURES="rooms web-video library movies iptv"
-flatpak install --user dist/cinevale-*.flatpak && flatpak run io.github.openchief.Cinevale
+flatpak install --user dist/cinevale-*.flatpak && flatpak run io.github.cinevale.Cinevale
 ```
 
 Flatpak builds in a sandbox of its own, so this container runs with `--privileged`. It builds libmpv and what it needs

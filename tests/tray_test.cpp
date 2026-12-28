@@ -33,7 +33,7 @@ static void carryOver()
 {
 #ifdef Q_OS_MACOS
     const QString dir = QDir::homePath() + "/Library/LaunchAgents", old = dir + "/org.openchief.openrave.plist",
-                  ours = dir + "/org.openchief.cinevale.plist";
+                  ours = dir + "/io.github.cinevale.cinevale.plist";
 #else
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/autostart",
                   old = dir + "/openrave.desktop", ours = dir + "/cinevale.desktop";
