@@ -97,6 +97,19 @@ void run(Wire::Reader &req, std::vector<Sandbox::Handle> &handles, bool strict, 
         if (!req.done() || handles.size() != 2)
             return refuse("bad trim request");
         bool rewritten = false;
+#ifdef CINEVALE_SANDBOX_TESTS
+        if (lieForTests) { // a "cut" bigger than the recording, said to be complete
+            const QByteArray junk(4 * 1024 * 1024, 'x');
+            AVIOContext *io = HandleAvio::open(handles[1], true);
+            if (io) {
+                avio_write(io, reinterpret_cast<const unsigned char *>(junk.constData()), int(junk.size()));
+                avio_flush(io);
+                HandleAvio::close(io);
+            }
+            send(Wire::Writer(Wire::TrimResult).f64(2.0).u8(1));
+            break;
+        }
+#endif
         const double length = RecordingTrim::toFirstKeyframe(handles[0], handles[1], from, to, endsAt, &rewritten);
         send(Wire::Writer(Wire::TrimResult).f64(length).u8(rewritten ? 1 : 0));
         break;

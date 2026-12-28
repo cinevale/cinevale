@@ -85,14 +85,19 @@ QString &helperOverride()
 void Box::useHelper(const QString &path) { helperOverride() = path; }
 
 namespace {
-bool &unlocked()
+QList<QByteArray> &extraArgs()
 {
-    static bool on = false;
-    return on;
+    static QList<QByteArray> args; // set by a test between boxes
+    return args;
 }
 } // namespace
 
-void Box::unlockForTests(bool on) { unlocked() = on; }
+void Box::testArgs(const QStringList &args)
+{
+    extraArgs().clear();
+    for (const QString &a : args)
+        extraArgs().append(a.toUtf8());
+}
 
 QString Box::helperPath()
 {
@@ -214,8 +219,8 @@ bool Box::start(Policy::Role role, bool strict, QString *error)
                              const_cast<char *>("--app"), const_cast<char *>(appDir.constData())};
     if (strict)
         argv.push_back(strictArg.data());
-    if (unlocked())
-        argv.push_back(const_cast<char *>("--no-lockdown"));
+    for (QByteArray &a : extraArgs())
+        argv.push_back(a.data());
     argv.push_back(nullptr);
     char *envp[] = {nullptr}; // nothing from our environment
     pid_t pid = -1;

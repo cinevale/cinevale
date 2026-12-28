@@ -80,7 +80,7 @@ static void testChannel()
 {
     Sandbox::Pair pair;
     expect(Sandbox::makePair(&pair), "channel: a pair");
-    Sandbox::Channel a(pair.ours), b(pair.theirs);
+    Sandbox::Channel a(pair.ours), b(pair.theirs, Sandbox::Channel::Accept::Handles); // b: as the box's end
     const int fd = open("/dev/null", O_RDONLY | O_CLOEXEC);
     expect(a.send(Wire::Writer(Wire::Probe).frame(), {fd}), "channel: send with a handle");
     close(fd);
@@ -108,6 +108,23 @@ static void testChannel()
     expect(reader3.receive(&frame, nullptr, 1000) == Sandbox::Channel::Broken, "channel: a promised handle that never came");
     close(int(p2.theirs));
     close(int(p3.theirs));
+
+    // The app's end takes no handles at all: a real one sent to it is refused (and closed), and so is a frame that only
+    // claims one, before anything in it is read.
+    Sandbox::Pair p4;
+    Sandbox::makePair(&p4);
+    Sandbox::Channel appEnd(p4.ours), boxEnd(p4.theirs, Sandbox::Channel::Accept::Handles);
+    const int fd2 = open("/dev/null", O_RDONLY | O_CLOEXEC);
+    expect(boxEnd.send(Wire::Writer(Wire::Done).str("").frame(), {fd2}), "channel: a box sends a handle back");
+    close(fd2);
+    expect(appEnd.receive(&frame, nullptr, 1000) == Sandbox::Channel::Broken, "channel: the app's end refuses a handle from the box");
+    Sandbox::Pair p5;
+    Sandbox::makePair(&p5);
+    Sandbox::Channel appEnd5(p5.ours);
+    const unsigned char claim[7] = {2, 0, 0, 0, 1, 21, 0}; // length 2, one handle claimed, type Done
+    expect(write(int(p5.theirs), claim, 7) == 7, "channel: wrote a claim");
+    expect(appEnd5.receive(&frame, nullptr, 1000) == Sandbox::Channel::Broken, "channel: the app's end refuses a claimed handle");
+    close(int(p5.theirs));
 }
 #endif
 
@@ -304,6 +321,39 @@ static void testJobs(const QString &dir)
     const double length = MediaJobs::trim(rec, 1, 4, -1, &error);
     expect(length > 1 && length < 4 && QFileInfo(rec).size() < before, "jobs: a recording cut in a box", error + QStringLiteral(" %1").arg(length));
     expect(QDir(dir).entryList({QStringLiteral("*.part")}, QDir::Files).isEmpty(), "jobs: no copy left beside it");
+
+    // Cuts left over from a crash, in Cinevale's recordings folder: swept by the next cut; nothing else there is touched.
+    const QString recordings = dir + QStringLiteral("/recordings");
+    QDir().mkpath(recordings);
+    const QString rec2 = recordings + QStringLiteral("/show.mkv");
+    expect(QFile::copy(rec, rec2), "jobs: a recording in the recordings folder");
+    const QString leftover = rec2 + QStringLiteral(".cut-0123456789abcdef.part");
+    for (const QString &name : {leftover, recordings + QStringLiteral("/keep.part"), recordings + QStringLiteral("/show.mkv.cut-zz.part")}) {
+        QFile f(name);
+        expect(f.open(QIODevice::WriteOnly) && f.write("x") == 1, "jobs: a file beside it");
+    }
+    error.clear();
+    (void)MediaJobs::trim(rec2, 1, 4, -1, &error);
+    expect(!QFile::exists(leftover), "jobs: a cut left over from before is swept");
+    expect(QFile::exists(recordings + QStringLiteral("/keep.part")) && QFile::exists(recordings + QStringLiteral("/show.mkv.cut-zz.part")),
+           "jobs: files that aren't such a leftover are kept");
+}
+
+// A box that lies about a cut (as a broken-into one might): a "copy" bigger than the recording never replaces it.
+static void testLyingTrim(const QString &dir)
+{
+    const QString rec = dir + QStringLiteral("/lie.mkv");
+    QFile f(rec);
+    expect(f.open(QIODevice::WriteOnly) && f.write(QByteArray(200000, 'r')) == 200000, "lie: a recording");
+    f.close();
+    Sandbox::Box::testArgs({QStringLiteral("--lie")});
+    QString error;
+    const double length = MediaJobs::trim(rec, 1, 4, -1, &error);
+    Sandbox::Box::testArgs({});
+    QFile back(rec);
+    expect(back.open(QIODevice::ReadOnly) && back.readAll() == QByteArray(200000, 'r'), "lie: the recording is untouched");
+    expect(length == 0 && !error.isEmpty(), "lie: the cut is refused, and says so", error + QStringLiteral(" %1").arg(length));
+    expect(QDir(dir).entryList({QStringLiteral("lie.mkv.cut-*.part")}, QDir::Files).isEmpty(), "lie: its copy isn't left behind");
 }
 
 int main(int argc, char **argv)
@@ -327,20 +377,21 @@ int main(int argc, char **argv)
         }
         testJobs(home.path());
         if (argc > 2 && QByteArray(argv[2]) == "escapes") {
+            testLyingTrim(home.path());
             testFailures();
             testEscapes(home.path());
             // The checks themselves: in an unlocked box (allowed for this) each escape must get through.
-            Sandbox::Box::unlockForTests(true);
+            Sandbox::Box::testArgs({QStringLiteral("--no-lockdown")});
             testEscapes(home.path(), true);
-            Sandbox::Box::unlockForTests(false);
+            Sandbox::Box::testArgs({});
             QFile::remove(home.path() + QStringLiteral("/config.ini"));
             // Not sandboxed and not allowed: refused, with why.
-            Sandbox::Box::unlockForTests(true);
+            Sandbox::Box::testArgs({QStringLiteral("--no-lockdown")});
             Sandbox::Box refused;
             QString why;
             expect(!refused.start(Sandbox::Policy::Job, false, &why) && why.contains(QLatin1String("isn't sandboxed")),
                    "box: an unsandboxed box is refused unless allowed", why);
-            Sandbox::Box::unlockForTests(false);
+            Sandbox::Box::testArgs({});
         }
     }
     if (failures == 0)

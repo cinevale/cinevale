@@ -18,6 +18,9 @@ namespace MediaJobsBox {
 using Send = std::function<bool(const Wire::Writer &)>;
 using Receive = std::function<bool(std::string *, int)>;
 
+// Tests only (--lie): answers as a broken-into box might, so the app's checks of what it says can be tested.
+inline bool lieForTests = false;
+
 // Before the lockdown: what must be loaded or listed while files can still be opened.
 void prepare(const Sandbox::Policy &policy);
 

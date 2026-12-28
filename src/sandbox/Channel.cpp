@@ -188,7 +188,8 @@ Channel::Result Channel::readExactly(char *out, size_t n, std::vector<Handle> *h
 #ifndef MSG_CMSG_CLOEXEC
                 fcntl(fd, F_SETFD, FD_CLOEXEC);
 #endif
-                if (handles && handles->size() < size_t(MaxHandles))
+                // Real descriptors the kernel gave us: closed at once if this end takes none, or there are too many.
+                if (m_accept == Accept::Handles && handles && handles->size() < size_t(MaxHandles))
                     handles->push_back(fd);
                 else {
                     ::close(fd);
@@ -218,8 +219,8 @@ Channel::Result Channel::receive(std::string *frame, std::vector<Handle> *handle
         return fail(r);
     const uint32_t size = get32(head);
     const int count = static_cast<unsigned char>(head[4]);
-    if (size < 2 || size > Wire::MaxFrame || count > MaxHandles)
-        return fail(Broken);
+    if (size < 2 || size > Wire::MaxFrame || count > MaxHandles || (count > 0 && m_accept != Accept::Handles))
+        return fail(Broken); // handles at an end that takes none: refused before a value is read (see Channel.h)
 #ifdef _WIN32
     for (int i = 0; i < count; ++i) {
         char v[8];

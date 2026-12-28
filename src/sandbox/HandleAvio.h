@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <string>
 
 extern "C" {
@@ -131,14 +132,15 @@ inline AVIOContext *open(intptr_t handle, bool write = false)
 {
     constexpr int bufferSize = 1 << 16;
     auto *buffer = static_cast<unsigned char *>(av_malloc(bufferSize));
-    auto *file = new File{handle, 0};
-    AVIOContext *io = buffer ? avio_alloc_context(buffer, bufferSize, write ? 1 : 0, file, write ? nullptr : readAt,
+    auto file = std::make_unique<File>(File{handle, 0}); // ours until the context holds it (close() frees it)
+    AVIOContext *io = buffer ? avio_alloc_context(buffer, bufferSize, write ? 1 : 0, file.get(), write ? nullptr : readAt,
                                                   write ? writeAt : nullptr, seekTo)
                              : nullptr;
     if (!io) {
         av_free(buffer);
-        delete file;
+        return nullptr;
     }
+    file.release(); // the context's opaque now
     return io;
 }
 
@@ -146,7 +148,7 @@ inline void close(AVIOContext *&io)
 {
     if (!io)
         return;
-    delete static_cast<File *>(io->opaque);
+    std::unique_ptr<File>(static_cast<File *>(io->opaque)).reset();
     av_freep(&io->buffer);
     avio_context_free(&io);
 }

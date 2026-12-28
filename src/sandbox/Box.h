@@ -4,6 +4,7 @@
 #include "Lockdown.h"
 
 #include <QString>
+#include <QStringList>
 #include <memory>
 #include <string>
 
@@ -47,7 +48,8 @@ public:
 
     static QString helperPath(); // cinevale-media next to the app (or the one useHelper set)
     static void useHelper(const QString &path); // tests: a helper elsewhere
-    static void unlockForTests(bool on); // tests: the next boxes skip their lockdown (the helper obeys only in test builds)
+    // Tests: arguments for the next boxes ("--no-lockdown", "--lie"); the helper obeys them only in test builds.
+    static void testArgs(const QStringList &args);
     // The user allowed playback without the sandbox (Settings → Sandbox). Read from config.ini at each start.
     static bool unsandboxedAllowed();
 

@@ -217,6 +217,8 @@ int main(int argc, char **argv)
 #ifdef CINEVALE_SANDBOX_TESTS
         else if (a == "--no-lockdown")
             unlocked = true;
+        else if (a == "--lie")
+            MediaJobsBox::lieForTests = true;
 #endif
         else if (a == "--app" && i + 1 < argc)
             ++i; // the app's view of its folder: ours is found from our own path, never taken from the command line
@@ -228,10 +230,10 @@ int main(int argc, char **argv)
     policy.gpu = !strict; // hardware encoders and decoders, unless Strict
     policy.appDir = selfDir(argc > 0 ? argv[0] : nullptr);
 #ifdef _WIN32
-    Channel ch(in, out, 0);
+    Channel ch(in, out, 0, Channel::Accept::Handles); // the app's handles, already duplicated into this process
 #else
     (void)out;
-    Channel ch(in);
+    Channel ch(in, Channel::Accept::Handles);
 #endif
 
     MediaJobsBox::prepare(policy); // what must be loaded before the lockdown

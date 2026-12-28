@@ -7,7 +7,12 @@
 #include <QCoreApplication>
 #include <QFile>
 #include <QFileInfo>
+#include <QDir>
+#include <QMutex>
 #include <QRandomGenerator>
+#include <QRegularExpression>
+#include <QSet>
+#include <QScopeGuard>
 #include <QSettings>
 
 #ifdef _WIN32
@@ -76,6 +81,27 @@ bool begin(Box &box, const Wire::Writer &request, std::vector<Handle> handles, Q
         *error = tr("The sandboxed player couldn't be given the file.");
     }
     return sent;
+}
+
+// The cut copies being written now (trim): a sweep never takes one of them.
+QMutex partsLock;
+QSet<QString> partsActive;
+
+// Cut copies left beside recordings by a quit or crash in the middle of a cut: only in Cinevale's own recordings folder,
+// only names that exact pattern makes, and never one a cut is writing now.
+void sweepLeftovers(const QString &file)
+{
+    const QDir dir = QFileInfo(file).absoluteDir();
+    if (QDir::cleanPath(dir.absolutePath()) != QDir::cleanPath(AppHome::path() + QStringLiteral("/recordings")))
+        return;
+    static const QRegularExpression ours(QStringLiteral("^.+\\.cut-[0-9a-f]{16}\\.part$"));
+    const QStringList names = dir.entryList({QStringLiteral("*.part")}, QDir::Files | QDir::Hidden);
+    QMutexLocker lock(&partsLock);
+    for (const QString &name : names) {
+        const QString path = dir.absoluteFilePath(name);
+        if (ours.match(name).hasMatch() && !partsActive.contains(path) && !QFile::remove(path))
+            qWarning("recording: a cut left over from before couldn't be removed");
+    }
 }
 
 QString text(const std::string &s, int max = 100) { return QString::fromUtf8(s.data(), qsizetype(s.size())).left(max); }
@@ -225,7 +251,17 @@ double trim(const QString &file, double from, double to, double endsAt, QString 
     }
     // Beside it, under a name nobody else uses (a new one each time: an existing file is never replaced or removed),
     // put in its place once complete.
+    sweepLeftovers(file);
     const QString part = file + QStringLiteral(".cut-%1.part").arg(QRandomGenerator::system()->generate64(), 16, 16, QLatin1Char('0'));
+    {
+        QMutexLocker lock(&partsLock);
+        partsActive.insert(QFileInfo(part).absoluteFilePath());
+    }
+    const auto done = qScopeGuard([&part] {
+        QMutexLocker lock(&partsLock);
+        partsActive.remove(QFileInfo(part).absoluteFilePath());
+    });
+    const qint64 originalSize = QFileInfo(file).size();
     const Handle out = createNew(part);
     if (out == -1) {
         Channel::closeHandle(in);
@@ -260,7 +296,10 @@ double trim(const QString &file, double from, double to, double endsAt, QString 
     box.kill(); // done with it: nothing more is written to the copy after this
     const bool flushed = mine != -1 && flushHandle(mine);
     Channel::closeHandle(mine);
-    if (rewritten && length > 0 && (!flushed || !QFileInfo(part).size())) {
+    // A cut only removes from a recording, so a copy bigger than it (beyond the container's own few bytes of
+    // difference) isn't a cut of it: a box that lies, or got it wrong, never replaces the recording with that.
+    const qint64 copySize = QFileInfo(part).size();
+    if (rewritten && length > 0 && (!flushed || copySize <= 0 || copySize > originalSize + 64 * 1024)) {
         *error = tr("The cut recording couldn't be saved.");
         length = 0;
         rewritten = false;
