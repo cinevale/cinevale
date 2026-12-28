@@ -1,4 +1,4 @@
-// The sandbox (build feature "sandbox", handover/sandbox-design.md): the message format a hostile box can't push the app
+// The sandbox (build feature "sandbox"; docs/features.md, Sandbox): the message format a hostile box can't push the app
 // past (Wire), the link and its handles (Channel), and, with the real cinevale-media, what an exploit would try from
 // inside a locked box (each must fail) and that a box reports itself sandboxed at all. Run with ctest:
 //     sandbox_test <path to cinevale-media>
@@ -136,7 +136,7 @@ static void testEscapes(const QString &home, bool unlocked = false)
     // What the box must never read: the user's files and Cinevale's own (keys, config).
     const QString secret = home + QStringLiteral("/config.ini");
     QFile f(secret);
-    // (Unlocked, it also allows the unsandboxed boxes the run needs: decision 11's opt-out.)
+    // (Unlocked, it also allows the unsandboxed boxes the run needs: the opt-out.)
     expect(f.open(QIODevice::WriteOnly)
                && f.write(QByteArray("[sandbox]\nallowUnsandboxed=") + (unlocked ? "true" : "false") + "\n[downloads]\nqbtPassword=hunter2\n") > 0,
            "escape: wrote the secret");
@@ -329,7 +329,7 @@ int main(int argc, char **argv)
             testEscapes(home.path(), true);
             Sandbox::Box::unlockForTests(false);
             QFile::remove(home.path() + QStringLiteral("/config.ini"));
-            // Not sandboxed and not allowed: refused, with why (decision 11).
+            // Not sandboxed and not allowed: refused, with why.
             Sandbox::Box::unlockForTests(true);
             Sandbox::Box refused;
             QString why;

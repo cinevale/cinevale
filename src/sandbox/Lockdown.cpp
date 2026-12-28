@@ -244,7 +244,7 @@ Outcome lockdown(const Policy &policy)
     setrlimit(RLIMIT_CORE, &noCore);
     char *error = nullptr;
 #pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations" // still what macOS offers unsigned programs (handover design)
+#pragma clang diagnostic ignored "-Wdeprecated-declarations" // still what macOS offers programs built unsigned
     const int r = sandbox_init(profileFor(policy).c_str(), 0, &error);
 #pragma clang diagnostic pop
     if (r != 0) {

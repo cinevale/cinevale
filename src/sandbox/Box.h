@@ -17,7 +17,7 @@ namespace Sandbox {
 class Box
 {
 public:
-    static constexpr long long MemoryCap = 4LL << 30; // bytes (handover design, decision 12)
+    static constexpr long long MemoryCap = 4LL << 30; // bytes
     static constexpr int HeartbeatMs = 10000; // without a heartbeat for this long, it's stuck: killed
 
     Box() = default;
@@ -26,7 +26,7 @@ public:
     Box &operator=(const Box &) = delete;
 
     // Starts the box and waits for its Hello (up to 10 s). false with *error (said to the user) when it can't start,
-    // doesn't answer, or isn't sandboxed and the user hasn't allowed that (decision 11).
+    // doesn't answer, or isn't sandboxed and the user hasn't allowed that.
     bool start(Policy::Role role, bool strict, QString *error);
     bool sandboxed() const { return m_sandboxed; }
     QString lockdown() const { return m_lockdown; } // what the box said is in force (for Settings)
@@ -48,7 +48,7 @@ public:
     static QString helperPath(); // cinevale-media next to the app (or the one useHelper set)
     static void useHelper(const QString &path); // tests: a helper elsewhere
     static void unlockForTests(bool on); // tests: the next boxes skip their lockdown (the helper obeys only in test builds)
-    // The user allowed playback without the sandbox (Settings; decision 11). Read from config.ini at each start.
+    // The user allowed playback without the sandbox (Settings → Sandbox). Read from config.ini at each start.
     static bool unsandboxedAllowed();
 
 private:

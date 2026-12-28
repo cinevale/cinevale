@@ -8,7 +8,7 @@
 
 // Settings → Sandbox (build feature "sandbox"): what the sandbox does on this computer, found by starting a real box
 // (off the GUI thread), and its two switches, saved in config.ini's [sandbox]: strict (no GPU in any box: software
-// decoding and encoding only) and allowUnsandboxed (the opt-out of decision 11: open media even when no sandbox holds).
+// decoding and encoding only) and allowUnsandboxed (the opt-out: open media even when no sandbox holds).
 class SandboxStatus : public QObject
 {
     Q_OBJECT

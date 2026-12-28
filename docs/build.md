@@ -25,6 +25,7 @@ and extensions are [build features](#build-features) you choose.
 | **Node.js and npm** | any current LTS | only with rooms, web videos or extensions: installing their Bare packages, including the Bare runtime they run on (only needed while building) |
 | **python3** | 3.6 or newer | `make build` and `make test`: the feature menu and the checks of everything else here (`scripts/setup.py`); also `tests/watch_party.sh` |
 | **libtorrent-rasterbar** | 2.0 or newer | only with `downloads`: the built-in torrent client |
+| **libseccomp** | any | only with `sandbox`, on Linux: the helper's system-call filter (Debian/Ubuntu `libseccomp-dev`, Fedora `libseccomp-devel`); the sandbox also needs Linux 5.13 or newer (Landlock) |
 | **ffmpeg** | any | only for `tests/watch_party.sh` and the watching-while-it-downloads part of `tests/downloads_local.py` |
 
 Qt must be **6.8 or newer**. If your system's Qt is older, install Qt from the
@@ -85,6 +86,7 @@ through `BuildFeatures` in C++ or the `Features` singleton in QML, loading its Q
 | `usenet` | `-DCINEVALE_USENET=ON` | **Experimental.** VOA's Usenet half: your Prowlarr's Usenet indexers, and NZB releases sent to your own SABnzbd or NZBGet on this computer (needs `voa`; no extra libraries). Without it VOA uses torrents only |
 | `tray` | `-DCINEVALE_TRAY=ON` | **Experimental.** A tray (menu bar) icon: closing the window keeps Cinevale running, with what runs in the background, shortcuts and Quit there; start at login. Links Qt Widgets (in Qt's base package) and uses the `Qt.labs.platform` QML module (Debian/Ubuntu `qml6-module-qt-labs-platform`). GNOME shows tray icons only with the AppIndicator extension |
 | `extensions` | `-DCINEVALE_EXTENSIONS=ON` | Extensions from `~/.cinevale/extensions`, each turned on in Settings: mpv scripts, video sources, UI ([features](features.md#extensions-extensions)) |
+| `sandbox` | `-DCINEVALE_SANDBOX=ON` | **Experimental**, being built. What decodes media runs in a separate helper, `cinevale-media`, locked down so it has no network and no access to your files (macOS sandbox profile; Linux Landlock and seccomp; Windows AppContainer). So far it covers casting files and cutting recordings, not yet the player itself ([features](features.md#sandbox-sandbox-experimental)). Linux needs libseccomp. Not yet checked on Linux or Windows |
 | `hooks` | `-DCINEVALE_HOOKS=ON` | **Experimental**, things can break. Testing and automation: tests and agents control the running app over a local socket ([below](#controlling-the-app-hooks)). Never in a build for everyday use. `make test` always has it |
 
 `rooms`, `web-video` and `extensions` run on the Bare runtime. Rooms and web videos each have their own package

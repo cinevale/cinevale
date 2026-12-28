@@ -64,7 +64,7 @@ QByteArray webvtt(const QString &input, int stream, double offset = 0);
 
 // The H.264 encoder converted video uses: the system's hardware one where there is one, else a software one.
 QString videoEncoder();
-// Software encoders only (Strict mode in the sandbox: no GPU there, handover design decision 8).
+// Software encoders only (Strict mode in the sandbox: no GPU there; docs/features.md, Sandbox).
 void setSoftwareOnly(bool on);
 
 } // namespace CastPipeline

@@ -1,4 +1,4 @@
-// cinevale-media: the sandboxed box (build feature "sandbox", handover/sandbox-design.md). The app starts it with a role
+// cinevale-media: the sandboxed box (build feature "sandbox"; docs/features.md, Sandbox). The app starts it with a role
 // and one link (fd 3, or two pipe handles on Windows) and nothing else. It finishes starting, locks itself down
 // (Lockdown.h), says Hello with what's in force, then does one job on handles the app passes and exits. Media is parsed
 // here only after the lockdown: whatever a hostile file does, it does inside this process.
@@ -225,7 +225,7 @@ int main(int argc, char **argv)
         else if (a == "--out" && i + 1 < argc)
             out = Handle(std::strtoull(argv[++i], nullptr, 10));
     }
-    policy.gpu = !strict; // hardware encoders and decoders, unless Strict (decision 5)
+    policy.gpu = !strict; // hardware encoders and decoders, unless Strict
     policy.appDir = selfDir(argc > 0 ? argv[0] : nullptr);
 #ifdef _WIN32
     Channel ch(in, out, 0);

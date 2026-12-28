@@ -9,7 +9,7 @@
 #include <functional>
 #include <optional>
 
-// The decoding nobody watches, done in a sandboxed box (build feature "sandbox", stage 1 of handover/sandbox-design.md):
+// The decoding nobody watches, done in a sandboxed box (build feature "sandbox"; docs/features.md, Sandbox):
 // the app opens the file itself, read-only, hands the box only that handle, and reads the answer as untrusted (every
 // field checked, counts and sizes capped). Blocking: called from worker threads, as the in-app versions were. Each call
 // starts its own box, which exits when the job is done; a box that crashes, stops answering, goes over 4 GB or stops

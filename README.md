@@ -24,6 +24,7 @@ Formerly OpenRave: your data moves to `~/.cinevale` at the first start.
 - **web-video**: play web video links and trailers, off until you turn it on
 - **tray**: a tray icon; closing the window keeps it running *(experimental)*
 - **extensions**: add-ons: player scripts, video sources, buttons and pages
+- **sandbox**: media is opened in a locked-down helper with no network and no access to your files *(experimental; so far casting and recordings)*
 - **hooks**: for tests and developers only *(experimental)*
 
 ## Build it

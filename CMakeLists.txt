@@ -120,7 +120,7 @@ if(CINEVALE_CAST)
     set(CAST_LIBRARIES ${SWRESAMPLE_LIBRARY} ${SWSCALE_LIBRARY})
 endif()
 if(CINEVALE_SANDBOX)
-    # The app's side: starting boxes, the link to them, and the jobs they do (handover/sandbox-design.md).
+    # The app's side: starting boxes, the link to them, and the jobs they do (docs/features.md, Sandbox).
     list(APPEND app_sources src/sandbox/Wire.h src/sandbox/Channel.h src/sandbox/Channel.cpp src/sandbox/Lockdown.h
         src/sandbox/Box.h src/sandbox/Box.cpp src/sandbox/MediaJobs.h src/sandbox/MediaJobs.cpp src/sandbox/SandboxStatus.h
         src/sandbox/SandboxStatus.cpp)

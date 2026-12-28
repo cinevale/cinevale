@@ -4,7 +4,7 @@
 #include <cstring>
 #include <string>
 
-// The messages between the app and a sandboxed box (build feature "sandbox", handover design): a frame is a 4-byte
+// The messages between the app and a sandboxed box (build feature "sandbox"; docs/features.md, Sandbox): a frame is a 4-byte
 // length, then a 2-byte type, then the payload. A payload is a fixed sequence of fields per type, written with Writer
 // and read back with Reader in the same order. Once a file is being decoded the box may be hostile, so the app reads
 // its messages like a network answer: Reader checks every length against what's left and against a cap, and a message
