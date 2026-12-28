@@ -4,6 +4,7 @@
 #include "Features.h"
 #include "NodeKey.h"
 #include "PeerName.h"
+#include "ShareData.h"
 #include "VideoLink.h"
 
 #include <algorithm>
@@ -205,6 +206,20 @@ void P2PBridge::sendChat(const QString &text)
     send({{"type", "send"}, {"data", QJsonObject{{"type", "chat"}, {"text", text}}}}); // peers name us from our link
 }
 
+QString P2PBridge::share(const QVariantMap &offer)
+{
+    if (m_state != QLatin1String("inRoom"))
+        return tr("Join a room to share with it.");
+    if (!isHost() && !m_mediaAll)
+        return tr("Only the host can share in this room.");
+    const QVariantMap clean = ShareData::clean(QJsonObject::fromVariantMap(offer));
+    if (clean.isEmpty())
+        return tr("This title can't be shared.");
+    send({{"type", "share"}, {"share", QJsonObject::fromVariantMap(clean)}}); // the core checks it again, and who may
+    emit shareSent(clean);
+    return {};
+}
+
 void P2PBridge::kick(const QString &id)
 {
     send({{"type", "kick"}, {"id", id}});
@@ -377,6 +392,12 @@ void P2PBridge::handle(const QJsonObject &msg)
         const QString text = PeerName::clean(data.value("text").toString(), MaxChatLength);
         if (!text.isEmpty() && !m_muted.contains(from))
             emit chatReceived(m_peers.value(from, PeerName::label(msg.value("name").toString(), from)), text);
+    } else if (type == "share") {
+        // The core checked it and who sent it; checked again here, and a muted member's offers are hidden like their chat.
+        const QString from = msg.value("from").toString();
+        const QVariantMap offer = ShareData::clean(msg.value("share").toObject());
+        if (!offer.isEmpty() && !m_muted.contains(from))
+            emit shareReceived(m_peers.value(from, PeerName::label(msg.value("name").toString(), from)), offer);
     } else if (type == "media") {
         // The core checked its time too; a day off can only be nonsense, and would overflow SyncController's clock maths.
         if (const double at = msg.value("at").toDouble(); !std::isfinite(at) || std::abs(at - double(QDateTime::currentMSecsSinceEpoch())) > 86400000.0)

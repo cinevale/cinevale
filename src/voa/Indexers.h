@@ -183,6 +183,9 @@ public:
     // Bind through titles: Indexers.titles.length >= 0 && Indexers.has(...)
     Q_INVOKABLE bool has(const QString &kind, const QString &id) const;
     Q_INVOKABLE void add(const QString &kind, const QString &id, const QVariantMap &info);
+    // A title shared in a room (ShareData.h): onto the list (unmonitored if new) and that very torrent grabbed, so the
+    // file filed and linked is the one the room shares. "" when sent to the client, else why not.
+    Q_INVOKABLE QString grabShared(const QVariantMap &offer);
     Q_INVOKABLE void remove(const QString &kind, const QString &id);
 
     // Save the indexer manager ("prowlarr" or "jackett"), its address and key (key "" keeps the saved one, for the same
@@ -219,6 +222,7 @@ signals:
     void scanned(const QString &kind, const QVariantList &entries); // after scanLater()
 
 private:
+    bool addTitle(const QString &kind, const QString &id, const QVariantMap &info);
     struct Indexer
     {
         int id = 0;

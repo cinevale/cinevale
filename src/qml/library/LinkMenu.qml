@@ -20,6 +20,23 @@ Item {
     }
     property string message: "" // what the last link did, shown under the buttons
 
+    // Sharing (builds with downloads): a file's torrent, offered to the room (whoever may control playback may share)
+    // or copied as a magnet outside one. Only files that came from a torrent have one (Sharing::offerFor).
+    readonly property var room: Features.rooms ? (Window.window?.p2p ?? null) : null
+    readonly property bool canShare: room !== null && room.state === "inRoom" && (room.isHost || room.mediaAll)
+    function offerFor(season, episode) {
+        if (!Features.downloads) return null
+        const o = Sharing.offerFor(page.mediaType, page.tmdbId, season, episode)
+        if (!o.info) return null
+        o.title = (page.mediaType === "tv" ? page.details?.name : page.details?.title) ?? ""
+        o.year = parseInt((page.details?.release_date ?? page.details?.first_air_date ?? "").slice(0, 4)) || 0
+        return o
+    }
+    function shareItem(o) {
+        if (canShare) return { text: qsTr("Share to the room"), run: () => { const why = room.share(o); message = why || qsTr("Shared with the room.") } }
+        return { text: qsTr("Copy magnet link"), run: () => { const why = Sharing.copyMagnet(o); message = why || qsTr("Magnet link copied.") } }
+    }
+
     function episodeName(f) { return qsTr("S%1 E%2").arg(f.season).arg(f.episode) }
     function episodeFile(season, episode) { return files.find((f) => f.season === season && f.episode === episode) ?? null }
     function info() { return page.details } // kept with the link, as a favourite keeps it (FavoritesData::entry)
@@ -59,6 +76,8 @@ Item {
             if (files.length === 1) list.push({ text: qsTr("Change file…"), run: () => pickFile(-1, -1, files[0].id) })
             list.push({ text: files.length > 0 ? qsTr("Add another file…") : qsTr("Link a file…"), run: () => pickFile(-1, -1) })
             if (present.length > 0) list.push({ text: qsTr("Show in folder"), run: () => reveal(present[0]) })
+            const offer = present.length > 0 ? offerFor(-1, -1) : null
+            if (offer) list.push(shareItem(offer))
             for (const f of files) list.push({ text: files.length === 1 ? qsTr("Unlink") : qsTr("Unlink %1").arg(f.name), run: () => MediaLinks.unlink(f.id) })
         }
         choose(anchor, list)
@@ -67,11 +86,13 @@ Item {
     function openEpisodeMenu(anchor, season, episode) {
         const f = episodeFile(season, episode)
         if (!f) { pickFile(season, episode); return }
+        const offer = f.missing ? null : offerFor(season, episode)
         choose(anchor, [
             { text: f.missing ? qsTr("%1 (missing)").arg(f.name) : f.name, header: true },
             ...(f.missing ? [] : [{ text: qsTr("Play"), run: () => playFile(f) }]),
             { text: qsTr("Change file…"), run: () => pickFile(season, episode, f.id) },
             ...(f.missing ? [] : [{ text: qsTr("Show in folder"), run: () => reveal(f) }]),
+            ...(offer ? [shareItem(offer)] : []),
             { text: qsTr("Unlink"), run: () => MediaLinks.unlink(f.id) }
         ])
     }

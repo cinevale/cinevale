@@ -439,9 +439,79 @@ Item {
                 readonly property real maxBubble: width * 0.8
 
                 width: ListView.view.width
-                height: kind === "system" ? notice.implicitHeight : bubbleColumn.implicitHeight
+                height: kind === "system" ? notice.implicitHeight : kind === "share" ? offerCard.implicitHeight : bubbleColumn.implicitHeight
                 Accessible.role: Accessible.StaticText
-                Accessible.name: kind === "system" ? body : (mine ? qsTr("You: %1").arg(body) : who + ": " + body)
+                Accessible.name: kind === "system" ? body : kind === "share" ? qsTr("%1 shared %2").arg(who).arg(offerCard.label)
+                                                           : (mine ? qsTr("You: %1").arg(body) : who + ": " + body)
+
+                // A title a member shared (ShareData.h, checked by P2PBridge): add it to our collection, through VOA when
+                // it's set up (that very torrent, filed and linked), else as a download linked once it's there.
+                Rectangle {
+                    id: offerCard
+                    readonly property var offer: row.kind === "share" ? JSON.parse(row.body) : ({})
+                    readonly property string label: (offer.title || offer.name || "")
+                        + (offer.kind === "tv" ? " " + qsTr("S%1 E%2").arg(offer.season).arg(offer.episode) : "")
+                    readonly property bool canTake: Features.available && Features.downloads
+                    readonly property bool have: canTake && MediaLinks.revision >= 0 && Sharing.have(offer.hash ?? "")
+                    property string outcome: "" // what pressing Add did: why not (the button stays), or that it's on its way
+                    property bool added: false
+                    function take() {
+                        const voa = Features.voa && (offer.kind === "movie" ? Indexers.moviesFolder : Indexers.seriesFolder) !== ""
+                        const why = voa ? Indexers.grabShared(offer) : Sharing.download(offer)
+                        added = why === ""
+                        outcome = why || (voa ? qsTr("Added: VOA files it when it's downloaded.") : qsTr("Added: it's downloading."))
+                    }
+                    visible: row.kind === "share"
+                    width: Math.min(parent.width, 420)
+                    implicitHeight: visible ? offerColumn.implicitHeight + 24 : 0
+                    radius: Theme.radiusTile
+                    color: Theme.control
+                    ColumnLayout {
+                        id: offerColumn
+                        x: 12
+                        y: 12
+                        width: parent.width - 24
+                        spacing: 8
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("%1 shared").arg(row.who)
+                            color: Theme.textTertiary
+                            font.pixelSize: Theme.fontSmall
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            text: offerCard.label
+                            color: Theme.textPrimary
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText // a member's text: never HTML
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            text: offerCard.offer.name ?? ""
+                            visible: text !== "" && text !== offerCard.offer.title
+                            color: Theme.textSecondary
+                            font.pixelSize: Theme.fontSmall
+                            wrapMode: Text.WrapAnywhere
+                            textFormat: Text.PlainText
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            visible: text !== ""
+                            text: offerCard.have ? qsTr("You have it.") : !offerCard.canTake ? qsTr("This build can't download it.") : offerCard.outcome
+                            color: Theme.textSecondary
+                            font.pixelSize: Theme.fontSmall
+                            wrapMode: Text.Wrap
+                        }
+                        FlatButton {
+                            objectName: "takeOffer" // DevHooks: click=takeOffer
+                            visible: offerCard.canTake && !offerCard.have && !offerCard.added
+                            text: qsTr("Add to collection")
+                            onClicked: offerCard.take()
+                        }
+                    }
+                }
 
                 // Connect / disconnect: dim, centered
                 Label {
@@ -459,7 +529,7 @@ Item {
                 // Messages: mine on the right (mint), others on the left (gray) with their name above
                 Column {
                     id: bubbleColumn
-                    visible: row.kind !== "system"
+                    visible: row.kind === "me" || row.kind === "peer"
                     anchors.right: row.mine ? parent.right : undefined
                     anchors.left: row.mine ? undefined : parent.left
                     spacing: 4

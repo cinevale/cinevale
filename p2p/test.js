@@ -742,6 +742,18 @@ async function playback () {
   const r = await ready
   assert(r.id === mId && r.state === 'buffering', 'ready not reported to the host')
   console.log('playback state and ready reach the room; members cannot drive a host-only room')
+  // A title offered to the room: from the host it reaches members; a member can't offer in a host-only room; a magnet
+  // (a URL) in place of the torrent's ID is refused before it leaves.
+  const film = { kind: 'movie', id: 10378, season: -1, episode: -1, hash: 'a'.repeat(40), info: 'b'.repeat(40), name: 'Big Buck Bunny.mkv', title: 'Big Buck Bunny', size: 276134947 }
+  const offered = m.next('share')
+  h.send({ type: 'share', share: film })
+  const o = await offered
+  assert(o.share.info === film.info && o.share.id === 10378 && o.name === 'Host', 'the host\'s offer did not reach the member: ' + JSON.stringify(o))
+  m.send({ type: 'share', share: film })
+  assert((await m.next('error')).message.includes('only the host can share'), 'a member shared in a host-only room')
+  h.send({ type: 'share', share: { ...film, info: 'magnet:?xt=urn:btih:' + 'b'.repeat(40) } })
+  assert((await h.next('error')).message.includes('bad share'), 'a magnet went out in place of an ID')
+  console.log('titles offered: the host shares, members of a host-only room cannot, IDs only')
   h.kill()
   m.kill()
 
@@ -762,6 +774,11 @@ async function playback () {
   const v = await opened
   assert(v.action === 'video' && v.video === 'd9MyW72ELq0' && v.from === all.mId, 'video request not passed: ' + JSON.stringify(v))
   console.log('members can ask the host to seek in a media-all room')
+  const shared = all.h.next('share')
+  all.m.send({ type: 'share', share: { kind: 'tv', id: 1396, season: 1, episode: 2, hash: 'c'.repeat(40), info: 'd'.repeat(40), name: 'x'.repeat(500), size: 5, path: '/home/x.mkv' } })
+  const s = await shared
+  assert(s.from === all.mId && s.share.episode === 2 && s.share.name.length === 200 && !('path' in s.share), 'a member\'s offer, cleaned: ' + JSON.stringify(s))
+  console.log('members can offer titles in a media-all room, cleaned on the way')
   all.h.kill()
   all.m.kill()
 

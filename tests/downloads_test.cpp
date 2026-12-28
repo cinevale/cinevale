@@ -63,6 +63,13 @@ int main()
     // A torrent's IDs, to find what VOA grabbed in the client's list
     expect(idsOfMagnet("magnet:?xt=urn:btih:" + v1.toUpper() + "&xt=urn:btmh:1220" + QString(64, 'a'))
                == QStringList({v1, QString(40, 'a')}), true, "a hybrid magnet's two IDs");
+    // A magnet from an ID and a name (Copy, room offers): one the client takes, and the same ID back
+    const QString magnet = magnetFor(v1, "Big Buck Bunny (2008) & more.mkv");
+    expect(isMagnet(magnet) && idsOfMagnet(magnet) == QStringList({v1}), true, "a magnet from an ID, read back the same");
+    expect(magnet.contains("&dn=Big%20Buck%20Bunny%20%282008%29%20%26%20more.mkv"), true, "its name, encoded so & can't add a field");
+    expect(magnetFor(v1.toUpper(), "x").isEmpty() && magnetFor("../etc", "x").isEmpty() && magnetFor(QString(39, 'a'), "x").isEmpty(),
+           true, "no magnet from something that isn't an ID");
+    expect(!magnetFor(v1, "").contains("dn="), true, "no name: no dn");
     // A tiny .torrent: its v1 ID is the SHA-1 of its info part exactly as bencoded; libtorrent gives this one as
     // 8b9a99a67adada6819e64edb2a9858872e91aa59.
     const QByteArray torrent = "d8:announce10:http://x/a4:infod6:lengthi5e4:name5:a.txt12:piece lengthi16384e6:pieces20:"

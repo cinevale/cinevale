@@ -48,6 +48,18 @@ inline QStringList idsOfMagnet(const QString &magnet)
     return ids;
 }
 
+// A magnet for a torrent ID (isTorrentId) and a display name: what Copy hands out and what a room offer becomes.
+// Only the ID crosses a room (no trackers: peers send IDs, never URLs), so peers are found through the DHT.
+inline QString magnetFor(const QString &id, const QString &name)
+{
+    if (!isTorrentId(id))
+        return {};
+    QString magnet = QStringLiteral("magnet:?xt=urn:btih:") + id;
+    if (const QString dn = name.left(200).trimmed(); !dn.isEmpty())
+        magnet += QStringLiteral("&dn=") + QString::fromUtf8(QUrl::toPercentEncoding(dn));
+    return magnet;
+}
+
 namespace detail {
 // The end of the bencoded value at pos, or -1 if it's broken (or nested too deep).
 inline qsizetype skipBencode(const QByteArray &b, qsizetype pos, int depth = 0)

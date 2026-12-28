@@ -62,6 +62,9 @@ public:
     Q_INVOKABLE void approve(const QString &id, bool allow);
     Q_INVOKABLE void leave();
     Q_INVOKABLE void sendChat(const QString &text);
+    // Offer a title we have to every member (ShareData.h: IDs only). "" when sent, else why not: not in a room, not
+    // allowed (whoever may control playback may share), or not a title that can be shared.
+    Q_INVOKABLE QString share(const QVariantMap &offer);
     // Host only
     Q_INVOKABLE void kick(const QString &id);
     Q_INVOKABLE void makeHost(const QString &id);
@@ -88,6 +91,8 @@ signals:
     void joinRequestClosed(const QString &id);
     void requestsChanged();
     void chatReceived(const QString &from, const QString &text);
+    void shareReceived(const QString &from, const QVariantMap &offer); // a member's offer, checked (ShareData::clean)
+    void shareSent(const QVariantMap &offer); // ours, as it went out (the room's messages show it)
     void peerJoined(const QString &label);
     void peerLeft(const QString &label);
     void errorOccurred(const QString &message);

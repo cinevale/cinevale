@@ -18,6 +18,9 @@
 //                                                    ID, or an IPTV channel by its ID and stream index (media 'all' only)
 //              {type:'ready', state, casting}        ours: 'none' (no file), 'ready' or 'buffering'; casting: we play on
 //                                                    a TV (a flag only, never which)
+//              {type:'share', share}                 a title we have, offered to every member (whoever may control
+//                                                    playback): share {kind, id, season, episode, hash, info, name, title,
+//                                                    size, year}, TMDB IDs, the file's hash and the torrent's ID (cleanShare)
 // core -> app: {type:'created', code, topic} | {type:'joined', code, topic}
 //              {type:'code', code}                    the invite code changed; '' when closed or not known to us yet
 //              {type:'room', me, host, invite, media, open}   our key, the host's key, the options and whether
@@ -28,6 +31,7 @@
 //              {type:'media', playing, position, rate, file, waiting, at}   from the host; at is in our clock (ms)
 //              {type:'control', from, action, position | rate | video | channel+stream}   to the host only
 //              {type:'ready', id, state, casting}
+//              {type:'share', from, name, share}        a member offered a title (checked: cleanShare, who may)
 //              {type:'notice', message}                 guest: something to show while we keep waiting
 //
 // Wire (first line on every connection): {auth, knock, name, chain, ticket} from room members, {invite:1, knock, name}
@@ -35,7 +39,7 @@
 // drops a link that doesn't, so someone who only saw the topic can't answer as a room. Then between members: {data} (chat), {chain} (the signed room state,
 // roomstate.js), {rekey} (host, after a kick), {code} (the current invite code), {roster} (host, passed on: who is
 // linked to it), {elect} / {vote} (succession, electionTick), {media, at} (host), {control} (to the host), {ready},
-// {ping} / {pong, t} (clock offset).
+// {share} (a title offered), {ping} / {pong, t} (clock offset).
 // Every member listens on the invite topic, so a guest asks all of them at once. With invite 'all' the first member to
 // answer sends {secret, chain, ticket} or {denied:1}; with 'host' only the host is asked. Known members get back in at
 // once. A guest let in by one member proves the secret to the others on the links it already has; in an 'all' room
@@ -76,6 +80,7 @@ const CHAT_BURST = 20 // chat messages one member may send per CHAT_WINDOW
 const CHAT_WINDOW = 5000 // also the window for the playback limits below
 const MEDIA_BURST = 20 // playback states the host may send per window (one per change, plus one every ~2 s)
 const CONTROL_BURST = 10 // control requests and ready changes one member may send per window
+const SHARE_BURST = 5 // titles one member may offer per window
 const PING_INTERVAL = 2000 // clock pings to every member link
 const PING_SAMPLES = 8 // the offset comes from the lowest-RTT of the last few pings
 const CONTROLS = ['play', 'pause', 'seek', 'rate', 'video', 'channel']
@@ -100,6 +105,23 @@ function cleanTitle (t) {
   if (!episodeOk(t.season) || !episodeOk(t.episode) || typeof t.hash !== 'string' || !HASH40.test(t.hash)) return null
   return { kind: t.kind, id: t.id, season: t.season, episode: t.episode, hash: t.hash }
 }
+// A title offered to the room (ShareData.h on the app's side): IDs, never a URL or a path; the name and title are only
+// shown. A clean copy or null.
+const MAX_SHARE_TEXT = 200
+function cleanShare (s) {
+  if (!s || typeof s !== 'object' || (s.kind !== 'movie' && s.kind !== 'tv')) return null
+  if (!Number.isSafeInteger(s.id) || s.id <= 0 || s.id >= 1e12) return null
+  if (!episodeOk(s.season) || !episodeOk(s.episode)) return null
+  if (s.kind === 'movie' ? (s.season !== -1 || s.episode !== -1) : (s.season < 0 || s.episode < 0)) return null
+  if (typeof s.hash !== 'string' || !HASH40.test(s.hash) || typeof s.info !== 'string' || !HASH40.test(s.info)) return null
+  if (!Number.isSafeInteger(s.size) || s.size <= 0 || s.size > 2 ** 50) return null
+  if (typeof s.name !== 'string' || s.name.length === 0) return null
+  const title = typeof s.title === 'string' ? s.title.slice(0, MAX_SHARE_TEXT) : ''
+  const year = Number.isInteger(s.year) && s.year >= 1800 && s.year <= 9999 ? s.year : 0
+  return { kind: s.kind, id: s.id, season: s.season, episode: s.episode, hash: s.hash, info: s.info, name: s.name.slice(0, MAX_SHARE_TEXT), title, size: s.size, year }
+}
+// Who may offer a title: whoever may control playback (the host, or everyone in a media 'all' room).
+const mayShare = (view, id) => !!view && (id === view.host || view.opts.media === 'all')
 const channelOk = (channel, stream) => typeof channel === 'string' && CHANNEL_ID.test(channel) &&
   Number.isSafeInteger(stream) && stream >= 0 && stream <= MAX_STREAM
 const HEX128 = /^[0-9a-f]{128}$/
@@ -371,6 +393,10 @@ function onConnection (conn, info) {
       if ('data' in msg && allowed(conn, 'chat', CHAT_BURST)) {
         const d = msg.data // the app shows only chat text (P2PBridge, MaxChatLength): pass on just that, capped
         if (d && d.type === 'chat' && typeof d.text === 'string') emit({ type: 'message', from: id, name, data: { type: 'chat', text: d.text.slice(0, 4000) } })
+      }
+      if ('share' in msg && mayShare(view, id) && allowed(conn, 'share', SHARE_BURST)) {
+        const s = cleanShare(msg.share)
+        if (s) emit({ type: 'share', from: id, name, share: s })
       }
       if ('ping' in msg && Number.isFinite(msg.ping) && allowed(conn, 'ping', 2 * CHAT_WINDOW / PING_INTERVAL + 2)) send(conn, { pong: msg.ping, t: Date.now() })
       if ('pong' in msg) onPong(conn, msg)
@@ -1140,6 +1166,14 @@ async function handle (msg) {
       if (!c) throw new Error('bad playback request')
       if (!peers.has(view.host)) throw new Error('the host is not connected right now')
       return send(peers.get(view.host), { control: c })
+    }
+    case 'share': {
+      if (!view) throw new Error('not in a room')
+      if (!mayShare(view, me)) throw new Error('only the host can share in this room')
+      const s = cleanShare(msg.share)
+      if (!s) throw new Error('bad share')
+      for (const conn of peers.values()) send(conn, { share: s })
+      return
     }
     case 'ready': {
       if (!READY.includes(msg.state)) throw new Error('bad ready state')

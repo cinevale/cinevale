@@ -38,6 +38,7 @@ OWNER = {
     "Indexers": "voa", "VoaPage": "voa", "VoaTitleCard": "voa", "VoaDetail": "voa", "VoaSeasons": "voa", "VoaWanted": "voa", "VoaCalendar": "voa", "VoaAdd": "voa", "VoaScan": "voa", "VoaSettings": "voa", "ReleaseList": "voa", "VoaProfilesEditor": "voa", "VoaUsenetSettings": "usenet",
     "RequestButton": "requests", "RequestsPage": "requests", "RequestsSettings": "requests",
     "Tray": "tray", "TraySettings": "tray", "Autostart": "tray",
+    "Sharing": ("available", "downloads"),  # a tuple: in a build with all of them
 }
 QML_TROUBLE = ("qrc:", "ReferenceError", "TypeError", "is not a type", "is not defined", "Cannot assign", "Cannot read")
 
@@ -115,8 +116,9 @@ def main():
             continue
         types = types_in(build)
         for t, part in sorted(OWNER.items()):
-            if (t in types) != (part in on):
-                failed.append("%s: %s %s" % (name, t, "is in it, but %s is off" % part if t in types else "is missing"))
+            parts = part if isinstance(part, tuple) else (part,)
+            if (t in types) != all(p in on for p in parts):
+                failed.append("%s: %s %s" % (name, t, "is in it, but %s is off" % "/".join(parts) if t in types else "is missing"))
         if can_start:
             why, output = start(app_path(build))
             if why:

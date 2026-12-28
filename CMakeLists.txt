@@ -146,6 +146,9 @@ if(CINEVALE_AVAILABLE)
         src/library/MediaLinks.h src/library/MediaLinks.cpp)
     list(APPEND app_icons trash film-strip link-simple)
 endif()
+if(CINEVALE_AVAILABLE AND CINEVALE_DOWNLOADS) # sharing a linked title's torrent: copied as a magnet, or offered to a room
+    list(APPEND app_sources src/library/Sharing.h src/library/Sharing.cpp src/room/ShareData.h)
+endif()
 if(CINEVALE_DOWNLOADS)
     list(APPEND app_qml src/qml/downloads/DownloadsPage.qml src/qml/downloads/DownloadsSettings.qml)
     list(APPEND app_sources src/downloads/DownloadsData.h src/downloads/DownloadLog.h src/downloads/DownloadBackend.h src/downloads/TorrentEngine.h
@@ -387,6 +390,14 @@ if(NOT ANDROID AND NOT IOS)
     target_include_directories(peername_test PRIVATE ${CINEVALE_SRC_DIRS})
     target_link_libraries(peername_test PRIVATE Qt6::Core)
     add_test(NAME peername COMMAND peername_test)
+
+    if(CINEVALE_ROOMS)
+        qt_add_executable(share_test tests/share_test.cpp)
+        set_target_properties(share_test PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+        target_include_directories(share_test PRIVATE ${CINEVALE_SRC_DIRS})
+        target_link_libraries(share_test PRIVATE Qt6::Core)
+        add_test(NAME share COMMAND share_test) # a title shared into a room: checked as it's sent and as it arrives
+    endif()
 
     qt_add_executable(nodekey_test tests/nodekey_test.cpp)
     set_target_properties(nodekey_test PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)

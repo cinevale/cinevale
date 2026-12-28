@@ -153,6 +153,10 @@ int main(int argc, char *argv[])
     // Made now, not when its page first opens: VOA's RSS checks and imports run from the start, whatever is on screen.
     engine.singletonInstance<Indexers *>("Cinevale", "Indexers");
 #endif
+#if defined(CINEVALE_AVAILABLE) && defined(CINEVALE_DOWNLOADS)
+    // Made now: a shared title taken as a download before a restart is still linked once it's there (Sharing.h).
+    engine.singletonInstance<QObject *>("Cinevale", "Sharing");
+#endif
 #ifdef CINEVALE_TRAY
     // Made now, not when Settings first opens: a login item from before the rename is carried over at start (Autostart.h).
     engine.singletonInstance<QObject *>("Cinevale", "Autostart");

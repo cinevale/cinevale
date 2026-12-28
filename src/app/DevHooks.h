@@ -56,6 +56,11 @@
 #ifdef CINEVALE_DOWNLOADS
 #include "Downloads.h"
 #endif
+#if defined(CINEVALE_AVAILABLE) && defined(CINEVALE_DOWNLOADS)
+#include "Sharing.h"
+#include <QClipboard>
+#include <QGuiApplication>
+#endif
 #ifdef CINEVALE_VOA
 #include "Indexers.h"
 #endif
@@ -142,7 +147,8 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
         {QStringLiteral("links"), BuildFeatures::Available}, {QStringLiteral("cast"), BuildFeatures::Cast},
         {QStringLiteral("torrent"), BuildFeatures::Downloads}, {QStringLiteral("torrents"), BuildFeatures::Downloads},
         {QStringLiteral("voa"), BuildFeatures::Voa}, {QStringLiteral("releases"), BuildFeatures::Voa}, {QStringLiteral("indexers"), BuildFeatures::Voa},
-        {QStringLiteral("imports"), BuildFeatures::Voa}, {QStringLiteral("tray"), BuildFeatures::Tray}};
+        {QStringLiteral("imports"), BuildFeatures::Voa}, {QStringLiteral("tray"), BuildFeatures::Tray},
+        {QStringLiteral("share"), BuildFeatures::Available && BuildFeatures::Downloads}};
     if (!inBuild.value(name, true))
         return reply(false, QStringLiteral("%1: not in this build").arg(name));
 
@@ -572,6 +578,53 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
         } else
             return reply(false, QStringLiteral("voa: movie:<tmdb>|<imdb>|<title>|<year>, episode:<tmdb>|<tvdb>|<title>|<season>|<episode>, or grab:<key>"));
         reply(true, QStringLiteral("voa searching"));
+#endif
+#if defined(CINEVALE_AVAILABLE) && defined(CINEVALE_DOWNLOADS)
+    } else if (name == QLatin1String("share")) {
+        // share=offer:<kind>|<tmdb>|<season>|<episode> (Sharing::offerFor: what the link menu shares or copies),
+        // copy:<the same> (the magnet, read back from the clipboard), room:<the same>|<title> (shared to the room, as
+        // the link menu's Share to the room does), download:<offer JSON> (an offer taken without VOA), grab:<offer JSON>
+        // (taken through VOA, in builds with it): as the room's offer card does
+        auto *sharing = qmlEngine(root) ? qmlEngine(root)->singletonInstance<Sharing *>("Cinevale", "Sharing") : nullptr;
+        if (!sharing)
+            return reply(false, QStringLiteral("share: not in this build"));
+        const QString verb = arg.section(QLatin1Char(':'), 0, 0), rest = arg.section(QLatin1Char(':'), 1);
+        if (verb == QLatin1String("offer") || verb == QLatin1String("copy") || verb == QLatin1String("room")) {
+            const QStringList a = rest.split(QLatin1Char('|'));
+            if (a.size() != (verb == QLatin1String("room") ? 5 : 4))
+                return reply(false, QStringLiteral("share: %1:<kind>|<tmdb>|<season>|<episode>%2").arg(verb, verb == QLatin1String("room") ? QStringLiteral("|<title>") : QString()));
+            QVariantMap offer = sharing->offerFor(a[0], a[1].toInt(), a[2].toInt(), a[3].toInt());
+            if (verb == QLatin1String("room")) {
+                QObject *room = root->property("p2p").value<QObject *>();
+                if (!room)
+                    return reply(false, QStringLiteral("share: no rooms in this build"));
+                if (offer.isEmpty())
+                    return reply(false, QStringLiteral("share: nothing to share (no torrent behind that title's files)"));
+                offer.insert("title", a[4]);
+                QString why;
+                QMetaObject::invokeMethod(room, "share", Q_RETURN_ARG(QString, why), Q_ARG(QVariantMap, offer));
+                return reply(why.isEmpty(), why.isEmpty() ? QStringLiteral("shared with the room") : QStringLiteral("share: ") + why);
+            }
+            if (verb == QLatin1String("offer"))
+                return reply(true, QString::fromUtf8(QJsonDocument(QJsonObject::fromVariantMap(offer)).toJson(QJsonDocument::Compact)));
+            if (offer.isEmpty())
+                return reply(false, QStringLiteral("share: nothing to copy (no torrent behind that title's files)"));
+            const QString error = sharing->copyMagnet(offer);
+            return reply(error.isEmpty(), error.isEmpty() ? QGuiApplication::clipboard()->text() : QStringLiteral("share: ") + error);
+        }
+        const QVariantMap offer = QJsonDocument::fromJson(rest.toUtf8()).object().toVariantMap();
+        if (verb == QLatin1String("download")) {
+            const QString error = sharing->download(offer);
+            return reply(error.isEmpty(), error.isEmpty() ? QStringLiteral("share downloading") : QStringLiteral("share: ") + error);
+        }
+#ifdef CINEVALE_VOA
+        if (verb == QLatin1String("grab")) {
+            auto *voa = qmlEngine(root)->singletonInstance<Indexers *>("Cinevale", "Indexers");
+            const QString error = voa ? voa->grabShared(offer) : QStringLiteral("VOA isn't there");
+            return reply(error.isEmpty(), error.isEmpty() ? QStringLiteral("share grabbed") : QStringLiteral("share: ") + error);
+        }
+#endif
+        return reply(false, QStringLiteral("share: offer:, copy:, download: or grab:"));
 #endif
 #ifdef CINEVALE_DOWNLOADS
     } else if (name == QLatin1String("torrents") || name == QLatin1String("torrent")) {

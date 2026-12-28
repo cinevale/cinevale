@@ -258,6 +258,143 @@ def qbittorrent(start, quit, home, app_port):
         server.shutdown()
 
 
+def file_hash(path):
+    """MediaLinksData::fileHash: SHA-1 of the size, the first 64 KiB and the last 64 KiB."""
+    data, chunk = open(path, "rb").read(), 64 * 1024
+    h = hashlib.sha1(str(len(data)).encode() + data[:chunk])
+    if len(data) > chunk:
+        h.update(data[max(chunk, len(data) - chunk):][:chunk])
+    return h.hexdigest()
+
+
+def sharing(app, work, seed, info_hash, source, peer):
+    """A linked title shared (Sharing.h): the sender's offer names the torrent and file it came from; a member without
+    VOA downloads it and gets it linked by its fingerprint, across a restart; an offer whose file isn't in the download
+    isn't linked; with VOA, the offer is grabbed as that very torrent, filed and linked, its title unmonitored."""
+    import sqlite3
+
+    def app_in(name, config):
+        home = os.path.join(work, "share-" + name)
+        os.makedirs(home)
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        open(os.path.join(home, "config.ini"), "w").write(config % {"home": home})
+        env = dict(os.environ, CINEVALE_HOME=home, CINEVALE_TORRENT_OFFLINE=str(port))
+        log = open(os.path.join(home, "app.log"), "a")
+
+        def start():
+            p = subprocess.Popen([app], env=env, stdout=log, stderr=subprocess.STDOUT)
+            if not wait(lambda: os.path.exists(os.path.join(home, "hooks.json")), 30):
+                p.kill()
+                raise SystemExit
+            return p, Hooks(home)
+        return home, port, start
+
+    def stop(p, h):
+        h("quit")
+        try:
+            p.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            p.kill()
+
+    downloads = "[downloads]\nfolder=%(home)s/Media\n"  # not <home>/downloads: that's the client's own state
+    procs = []
+
+    def fed(port, cond):
+        """cond, with the seeder knocking on the app's port meanwhile: an offer's magnet names no peer (IDs only), the
+        DHT is off here, and a knock before the app has the torrent is turned away, so it's tried until cond holds."""
+        def step():
+            seed.connect_peer(("127.0.0.1", port))
+            return cond()
+        return step
+    try:
+        # The sender: the file downloaded from a torrent, then linked to a movie (as the link menu would).
+        home, port, start = app_in("sender", downloads)
+        p, h = start()
+        procs.append(p)
+        h("links")  # makes the tables for linking
+        check(h("torrent=add:magnet:?xt=urn:btih:%s&dn=Share+Film.mkv&x.pe=%s" % (info_hash, peer)) == "ok torrent added",
+              "share: the sender adds the torrent")
+        path = os.path.join(home, "Media", "Share Film.mkv")
+        if not wait(lambda: next((t for t in h.json("torrents")["items"] if t["progress"] == 1), None), 60):
+            check(False, "share: the sender has it (%s)" % h("torrents")[:300])
+            raise SystemExit
+        stop(p, h)
+        db = sqlite3.connect(os.path.join(home, "library.db"))
+        db.execute("INSERT INTO titles (media_type, tmdb_id, info, added) VALUES ('movie', 10378, ?, 1)", (json.dumps({"title": "Shared Film"}),))
+        db.execute("INSERT INTO files (media_type, tmdb_id, path, size, hash, added) VALUES ('movie', 10378, ?, ?, ?, 1)",
+                   (path, os.path.getsize(path), file_hash(path)))
+        db.commit()
+        db.close()
+        p, h = start()
+        procs.append(p)
+        offer = wait(lambda: (lambda o: o if o.get("info") else None)(h.json("share=offer:movie|10378|-1|-1")), 15) or {}
+        check(offer.get("info") == info_hash and offer.get("hash") == file_hash(path) and offer.get("name") == "Share Film.mkv"
+              and offer.get("size") == os.path.getsize(path) and offer.get("season") == -1, "share: the offer names the torrent and the file (%s)" % offer)
+        check(h.json("share=offer:movie|99|-1|-1") == {}, "share: a title with no torrent behind it has no offer")
+        stop(p, h)
+        offer["title"] = "Shared Film"
+
+        # A member without VOA: a download, linked once it's there, even across a restart before it arrives.
+        home, port, start = app_in("member", downloads)
+        p, h = start()
+        procs.append(p)
+        check(h("share=download:" + json.dumps(offer)) == "ok share downloading", "share: a member takes the offer")
+        check(h("share=download:" + json.dumps(dict(offer, info="../../x"))).startswith("error share:"), "share: a broken offer is refused")
+        stop(p, h)  # before a byte arrives
+        pending = lambda: sqlite3.connect(os.path.join(home, "library.db")).execute("SELECT info FROM shared_downloads").fetchall()
+        check(pending() == [(info_hash,)], "share: the offer is remembered across a quit")
+        p, h = start()
+        procs.append(p)
+        linked = wait(fed(port, lambda: next((t for t in h.json("links") if t.get("id") in (10378, "10378")), None)), 60)
+        check(linked is not None, "share: the downloaded file is linked to the movie after the restart")
+        check(wait(lambda: pending() == [], 10), "share: and forgotten once linked")
+        got = sqlite3.connect(os.path.join(home, "library.db")).execute("SELECT path, hash FROM files WHERE tmdb_id = 10378").fetchall()
+        check(len(got) == 1 and got[0][1] == file_hash(path), "share: it's the very file shared (%s)" % got)
+        stop(p, h)
+
+        # An offer whose file isn't in the download (its fingerprint matches nothing): not linked, not waited for.
+        home, port, start = app_in("mismatch", downloads)
+        p, h = start()
+        procs.append(p)
+        check(h("share=download:" + json.dumps(dict(offer, hash="2" * 40, id=11))) == "ok share downloading", "share: an offer with another file's fingerprint")
+        db_path = os.path.join(home, "library.db")
+        check(bool(wait(fed(port, lambda: sqlite3.connect(db_path).execute("SELECT COUNT(*) FROM shared_downloads").fetchone()[0] == 0), 60)),
+              "share: once downloaded, its offer is dropped")
+        linked_files = sqlite3.connect(db_path).execute("SELECT COUNT(*) FROM sqlite_master WHERE name = 'files'").fetchone()[0] and \
+            sqlite3.connect(db_path).execute("SELECT COUNT(*) FROM files").fetchone()[0]
+        check(linked_files == 0, "share: and nothing was linked")
+        stop(p, h)
+
+        # With VOA: refused until its Movies folder is set; then that very torrent, filed under Movies and linked.
+        home, port, start = app_in("voa", downloads)
+        p, h = start()
+        procs.append(p)
+        check("Movies folder" in h("share=grab:" + json.dumps(offer)), "share: VOA without a Movies folder says what to do")
+        stop(p, h)
+        open(os.path.join(home, "config.ini"), "a").write("\n[voa]\nmoviesFolder=%s/Movies\n" % home)
+        os.makedirs(os.path.join(home, "Movies"))
+        p, h = start()
+        procs.append(p)
+        check(h("share=grab:" + json.dumps(dict(offer, year=2024))) == "ok share grabbed", "share: VOA grabs the offer")
+        done = wait(fed(port, lambda: next((i for i in h.json("imports") if i["release"] == "Share Film.mkv" and i["state"] == "imported"), None)), 60)
+        check(done is not None, "share: VOA imports it (%s)" % h("imports")[:300])
+        filed = os.path.join(home, "Movies", "Shared Film (2024)", "Shared Film (2024).mkv")
+        check(os.path.isfile(filed) and file_hash(filed) == file_hash(path), "share: filed under Movies with its title and year")
+        vdb = sqlite3.connect(os.path.join(home, "library.db"))
+        check(vdb.execute("SELECT monitored FROM voa_monitor WHERE kind = 'movie' AND id = '10378'").fetchall() == [(0,)],
+              "share: its title comes in unmonitored (VOA won't swap the shared file)")
+        check(vdb.execute("SELECT COUNT(*) FROM files WHERE tmdb_id = 10378").fetchone()[0] == 1, "share: and it's linked")
+        stop(p, h)
+    except SystemExit:
+        pass
+    finally:
+        for p in procs:
+            if p.poll() is None:
+                p.kill()
+
+
 def make_torrent(path):
     fs = lt.file_storage()
     lt.add_files(fs, path)
@@ -281,14 +418,17 @@ def main():
 
     # Two made-up files and their torrents, seeded from here only.
     files, torrents = {}, {}
-    for name, size in (("Test Film.mkv", 6 * 1024 * 1024), ("Second File.mkv", 2 * 1024 * 1024), ("Slow File.mkv", 3 * 1024 * 1024)):
+    for name, size in (("Test Film.mkv", 6 * 1024 * 1024), ("Second File.mkv", 2 * 1024 * 1024), ("Slow File.mkv", 3 * 1024 * 1024),
+                       ("Share Film.mkv", 1024 * 1024)):
         path = os.path.join(src, name)
         open(path, "wb").write(os.urandom(size))
         files[name] = path
         torrents[name] = make_torrent(path)
     open(os.path.join(work, "second.torrent"), "wb").write(torrents["Second File.mkv"])
+    # Every app here is 127.0.0.1: without allow_multiple_connections_per_ip the seeder takes them all for one peer,
+    # and after the first (the sharing part's sender) it would serve no other.
     seeder = lt.session({"listen_interfaces": "127.0.0.1:0", "enable_dht": False, "enable_lsd": False,
-                         "enable_upnp": False, "enable_natpmp": False})
+                         "enable_upnp": False, "enable_natpmp": False, "allow_multiple_connections_per_ip": True})
     infos, handles = {}, {}
     for name, data in torrents.items():
         atp = lt.add_torrent_params()
@@ -373,6 +513,8 @@ def main():
         quit(proc, h)
         options(start, quit, home, folder, lt.make_magnet_uri(infos["Slow File.mkv"]) + "&x.pe=" + peer)
         qbittorrent(start, quit, home, app_port)
+        # Its v1 hash (info_hash() would give the best one: for these hybrid torrents, the v2 hash cut short).
+        sharing(app, work, handles["Share Film.mkv"], str(infos["Share Film.mkv"].info_hashes().v1), files["Share Film.mkv"], peer)
     except SystemExit:
         pass
     finally:

@@ -300,6 +300,18 @@ looked after from there.
 - **Free play rooms.** Everyone watches the same thing at their own pace, with full control of their own player;
   **Sync to host** jumps you once to exactly where the host is.
 - **Chat** with usernames, shown as `name (a1b2c3)` so lookalikes stay apart.
+- **Sharing a title** (with `available` and `downloads`). A movie or an episode you have from a torrent (one VOA grabbed
+  and filed, or one still in Downloads) has **Share to the room** in its title page's link menu, on the movie or on the
+  episode; outside a room the same entry is **Copy magnet link** (the torrent's v1 hash and name, no trackers). Whoever
+  may control playback may share: the host, or everyone in a room that lets everyone control. Members see a card in
+  the room's messages with the title and file name, and **Add to collection**, or **You have it** when the very file
+  (by its fingerprint) is linked already. With VOA set up (its Movies or Series folder picked), Add puts the title on
+  VOA's list, unmonitored so VOA won't look for or upgrade to another release, and grabs that very torrent: VOA files
+  it and links it. Without VOA it's a plain download, and once it's there the file with the shared size and
+  fingerprint is linked to the title (a quit in between doesn't lose it). Either way the room can then watch it
+  together, everyone on the same file. Only the torrent's ID crosses the room, so members find peers through the DHT
+  (on by default in Settings → Downloads), the sharer among them while it seeds. Files you linked by hand have no
+  torrent behind them, so they have no Share entry.
 - **Room dock:** on the right on desktop (resizable), next to the video, full screen on mobile. Toggle with the door
   button or <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>B</kbd>.
 
@@ -392,7 +404,8 @@ and tries again at the next start. The Flatpak has a new id, so its old data sta
 yourself.
 
 Everything Cinevale saves lives in `~/.cinevale` (override with `CINEVALE_HOME`), readable only by you:
-`config.ini` for settings (and which extensions are on), `library.db` for your favourites, linked files, and VOA's list and its grabs (only with
+`config.ini` for settings (and which extensions are on), `library.db` for your favourites, linked files, VOA's list and its grabs,
+and shared titles taken as downloads until their file is linked (`shared_downloads`) (only with
 `library`; an older `favorites.json` is read into it once; beside it, SQLite's `library.db-wal` and `-shm`; VOA keeps
 the newest 200 failed grabs and forgets a blocked release after a year), `instance.sock` while Cinevale runs (so a
 second start shows the running one; in builds with downloads or the tray), `downloads/` for the built-in torrent client's state (each
@@ -412,6 +425,11 @@ members prove the code to each other without sending it: someone without the cod
 guests away. A code can still be forwarded, so getting in the first time takes a person in the room clicking
 **Allow** (only the host, if the room was created that way); join requests show a 12-character key so you can check
 who is asking. If a code gets around, the host makes a new one.
+
+A title shared in a room carries IDs only: its TMDB IDs, the torrent's v1 hash, the file's fingerprint, and a name
+and title to show (cleaned like chat). Never a URL, a tracker or a path; both ends check every field, the core and the
+app alike, and only whoever may control playback can share, at most a few titles every few seconds. Nothing is
+downloaded until a member presses Add.
 
 Downloads and VOA keep their keys (qBittorrent's login, Prowlarr's API key, SABnzbd's key or NZBGet's login) in
 `config.ini`, readable only by you. Prowlarr's and SABnzbd's keys travel in their URLs, so VOA never logs those URLs

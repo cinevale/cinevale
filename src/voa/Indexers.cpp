@@ -1,6 +1,7 @@
 #include "Indexers.h"
 #include "Lifetime.h"
 #include "ReplyCap.h"
+#include "ShareData.h"
 
 #include "AppHome.h"
 #include "Downloads.h"
@@ -201,11 +202,18 @@ bool Indexers::has(const QString &kind, const QString &id) const
 
 void Indexers::add(const QString &kind, const QString &id, const QVariantMap &info)
 {
+    if (addTitle(kind, id, info))
+        searchMissing(kind, id); // monitored from the start: look for it now
+}
+
+// Onto VOA's list, without looking for it (add does that). True if it's new.
+bool Indexers::addTitle(const QString &kind, const QString &id, const QVariantMap &info)
+{
     if (kind == QLatin1String("channel") || has(kind, id))
-        return;
+        return false;
     const QVariantMap e = FavoritesData::entry(kind, id, info, QDateTime::currentMSecsSinceEpoch());
     if (e.isEmpty())
-        return;
+        return false;
     QSqlQuery q(LibraryDb::db());
     q.prepare(QStringLiteral("INSERT OR REPLACE INTO voa_titles (kind, id, added, info) VALUES (?, ?, ?, ?)"));
     q.addBindValue(kind);
@@ -216,7 +224,34 @@ void Indexers::add(const QString &kind, const QString &id, const QVariantMap &in
         qWarning("voa: couldn't save");
     m_titles.prepend(e);
     emit titlesChanged();
-    searchMissing(kind, id); // monitored from the start: look for it now
+    return true;
+}
+
+QString Indexers::grabShared(const QVariantMap &raw)
+{
+    const QVariantMap o = ShareData::clean(QJsonObject::fromVariantMap(raw));
+    if (o.isEmpty())
+        return tr("This offer can't be added.");
+    const QString kind = o.value("kind").toString(), id = QString::number(o.value("id").toLongLong());
+    const bool movie = kind == QLatin1String("movie");
+    if ((movie ? m_moviesFolder : m_seriesFolder).isEmpty())
+        return movie ? tr("Pick VOA's Movies folder in Settings → VOA first.") : tr("Pick VOA's Series folder in Settings → VOA first.");
+    const QString name = o.value("name").toString(), title = o.value("title").toString().isEmpty() ? name : o.value("title").toString();
+    const QVariantMap info{{movie ? "title" : "name", title}};
+    // A new title comes in unmonitored: VOA files this torrent, and doesn't go looking for (or upgrading to) another
+    // release, which would no longer be the file the room shares. Monitoring can be turned on on its page.
+    if (!has(kind, id)) {
+        setMonitored(kind, id, false);
+        addTitle(kind, id, info);
+    }
+    const int year = o.value("year").toInt();
+    const QString quality = ReleaseParser::qualityName(ReleaseParser::parse(name));
+    const QVariantMap grab{{"score", 0}, {"kind", kind}, {"tmdbId", o.value("id").toInt()}, {"title", title}, {"year", year},
+                           {"season", o.value("season").toInt()}, {"episode", o.value("episode").toInt()}, {"release", name},
+                           {"protocol", QStringLiteral("torrent")}, {"quality", quality == QLatin1String("Unknown") ? QString() : quality},
+                           {"episodeNames", QVariantMap()}, {"info", info}, {"shared", true}};
+    sendToClient(name, DownloadsData::magnetFor(o.value("info").toString(), name), {}, grab);
+    return {};
 }
 
 void Indexers::remove(const QString &kind, const QString &id)
