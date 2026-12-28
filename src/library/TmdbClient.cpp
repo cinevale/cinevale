@@ -1,4 +1,5 @@
 #include "TmdbClient.h"
+#include "Tsan.h"
 #include "ReplyCap.h"
 #include "Features.h"
 
@@ -74,7 +75,11 @@ void TmdbClient::get(const QString &path, const QVariantMap &query, int maxAgeHo
         const QJsonDocument doc = f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()) : QJsonDocument();
         const QVariant data = doc.isObject() ? doc.toVariant() : QVariant();
         const qint64 at = info.exists() ? info.lastModified().toMSecsSinceEpoch() : 0;
-        QMetaObject::invokeMethod(this, [this, file, data, fresh, at] { fromDisk(file, data, fresh, at); }, Qt::QueuedConnection);
+        Tsan::handOff(&m_pool); // posted through Qt's event queue, which TSan can't see order (Tsan.h)
+        QMetaObject::invokeMethod(this, [this, file, data, fresh, at] {
+            Tsan::received(&m_pool);
+            fromDisk(file, data, fresh, at);
+        }, Qt::QueuedConnection);
     });
     m_urls.insert(file, url);
 }
