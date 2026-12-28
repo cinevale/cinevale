@@ -17,7 +17,7 @@ Formerly OpenRave: your data moves to `~/.cinevale` at the first start.
 - **available**: your linked movies, series and recordings in one place
 - **rooms**: watch together, in step, peer to peer; share a title you have with the room
 - **cast**: play on a TV on your network (Cast and DLNA) *(experimental)*
-- **downloads**: a torrent client, built in or through your qBittorrent *(experimental)*
+- **downloads**: a torrent client, built in or through your qBittorrent, and a room can watch a shared title while it downloads *(experimental)*
 - **voa**: find and file movies and series through your own Prowlarr or Jackett *(experimental)*
 - **usenet**: VOA's Usenet releases, through your SABnzbd or NZBGet *(experimental)*
 - **requests**: request a title from its page and VOA gets it *(experimental)*

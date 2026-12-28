@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DownloadBackend.h"
+#include "TorrentStream.h"
 
 #include <QHash>
 #include <QSet>
@@ -37,9 +38,23 @@ public:
     void resume(const QString &id) override;
     void remove(const QString &id, bool deleteFiles) override;
     void apply(const DownloadsData::Options &options) override;
+    QVariantMap stream(const QString &id, qint64 size) override;
     void setFolder(const QString &folder) { m_folder = folder; } // for torrents added after
 
 private:
+    // A file being watched while it downloads: its stream (shared with the players reading it), and what we changed on
+    // its torrent for that, put back when nobody has read it for a while (feedStreams).
+    struct Watched
+    {
+        std::shared_ptr<TorrentStream> stream;
+        QString url;
+        qint64 idleSince = 0; // ms since the epoch; 0 while a player has it open
+        QSet<int> asked; // pieces put at top priority for the readers (feedStreams), set back to normal once passed
+        bool forced = false; // it was queued: started for watching, given back to the queue after
+    };
+    void feedStreams(); // each poll: the pieces readers wait for go first; streams nobody reads are let go
+    void unwatch(const QString &id, Watched &w);
+
     QString add(libtorrent::add_torrent_params &params);
     void poll();
     void saveResume(bool all);
@@ -61,6 +76,8 @@ private:
     int m_pendingAdds = 0; // torrents handed to libtorrent whose add_torrent_alert hasn't come: saved before we go
     QHash<QString, QString> m_adding; // hashes as handed to libtorrent (keyOf) -> the ID they go by, until their alert
     QHash<std::uint32_t, QString> m_idOf; // libtorrent's own ID for a torrent -> ours, for good (see idOf)
+    QHash<QString, Watched> m_streams; // "<id>/<file index>"
+    QHash<QString, QString> m_savePaths; // id -> where libtorrent last said it saves
     QTimer m_poll;
     QThreadPool m_writes; // resume files written off the GUI thread, one at a time, in order
     int m_ticks = 0;

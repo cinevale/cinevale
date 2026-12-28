@@ -144,6 +144,17 @@ you choose when you build it, and a part you leave out isn't in the app at all.
   Opening Cinevale again (its Dock icon on macOS, or starting it again) brings the window back: a second start only
   shows the copy that's running, one per data folder. **Quit** with Ctrl+Q (Cmd+Q), the Dock's Quit, or **Quit
   Cinevale** in Settings → Downloads. Builds with `tray` add an icon for all of this (below).
+- **Watching while it downloads** (built-in client only; qBittorrent says so). The player reads the file through the
+  client instead of from disk: each read waits until its pieces are there, and the client fetches the pieces from
+  where the player reads first (top priority for the next few seconds' worth at the current speed, and the file's last
+  piece early, where many formats keep their index), so a seek past what's downloaded plays once those pieces come.
+  **Ready check:** it plays only once 30 seconds are read ahead, and again after running out. **The download's edge:**
+  when playback catches up with the download it buffers there instead of running on, and in a room that holds everyone
+  (the room already waits while anyone buffers), so nobody is shown a frozen picture alone. The torrent is put in
+  download order while it's watched, and one waiting in the queue is started; both go back as they were a minute after
+  the player lets go. Removing the torrent stops the player and says why (removing a finished one without its files
+  lets it play on). In rooms it starts by itself (below); the stream's address lives only in the running app, so
+  nothing outside it can read a download this way.
 - Cinevale comes with no torrents, search or indexers; you bring the links. What you download, and sharing it while
   seeding, is up to you and the law where you live. Torrenting shows your IP address to the other peers.
 
@@ -312,8 +323,12 @@ looked after from there.
   VOA's list, unmonitored so VOA won't look for or upgrade to another release, and grabs that very torrent: VOA files
   it and links it. Without VOA it's a plain download, and once it's there the file with the shared size and
   fingerprint is linked to the title (a quit in between doesn't lose it). Either way the room can then watch it
-  together, everyone on the same file. Only the torrent's ID crosses the room, so members find peers through the DHT
-  (on by default in Settings → Downloads), the sharer among them while it seeds. Files you linked by hand have no
+  together, everyone on the same file, **without waiting for the download**: when the host plays the shared title, a
+  member who added it but doesn't have it yet opens it as it downloads (the Downloads section above), and the room
+  waits while their player reads ahead and whenever it reaches the download's edge. That uses the offers seen in this
+  room (the torrent's ID comes from the offer, never from the host's playback state); someone who joins after the
+  share has no offer, and opens the title only once it's downloaded and linked. Only the torrent's ID crosses the room,
+  so members find peers through the DHT (on by default in Settings → Downloads), the sharer among them while it seeds. Files you linked by hand have no
   torrent behind them, so they have no Share entry.
 - **Room dock:** on the right on desktop (resizable), next to the video, full screen on mobile. Toggle with the door
   button or <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>B</kbd>.

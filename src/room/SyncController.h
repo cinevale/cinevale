@@ -78,6 +78,10 @@ private:
     void onControl(const QString &from, const QString &action, double position);
     void onVideoRequest(const QString &from, const QString &videoId);
     void onChannelRequest(const QString &from, const QString &channelId, int stream);
+    // Member: the host's linked title, as a file we're still downloading from an offer seen in this room (Sharing):
+    // opened to watch while it downloads. False when it can't be yet (the download or its file list isn't here):
+    // followHostMedia asks again with the host's next state.
+    bool openDownloading(const QJsonObject &title);
 
     QPointer<P2PBridge> m_bridge;
     bool m_wasLeading = true;
@@ -88,6 +92,7 @@ private:
     QString m_hostVideoSeen; // member: the host's web video we last followed; a new one is opened for us (onMedia)
     QString m_hostChannelSeen; // the same for IPTV channels: "<id>#<stream>"
     QString m_hostTitleSeen; // the same for a linked title: its "title" entry, as JSON
+    QHash<QString, QVariantMap> m_offers; // titles offered in this room (ShareData, checked), by the file's hash
     QHash<QString, QString> m_ready; // member id -> "none" / "ready" / "buffering"
     QSet<QString> m_castingPeers; // members who said they play on a TV
     QString m_sentReady;

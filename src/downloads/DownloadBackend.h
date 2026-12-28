@@ -24,6 +24,14 @@ public:
     virtual void remove(const QString &id, bool deleteFiles) = 0;
     // The options (speed, seeding, queue, network...), for torrents already added too. A client uses those it can.
     virtual void apply(const DownloadsData::Options &options) = 0;
+    // Watch one of a torrent's files while it downloads: the file of exactly this size. { url, name, size } for
+    // MpvPlayer::load, or { error, later }: later when the torrent, or its list of files, isn't here yet (ask again).
+    virtual QVariantMap stream(const QString &id, qint64 size)
+    {
+        Q_UNUSED(id);
+        Q_UNUSED(size);
+        return {{"error", tr("Watching while it downloads needs the built-in download client (Settings → Downloads).")}};
+    }
 
 signals:
     void changed(); // items

@@ -8,6 +8,9 @@
 #ifdef CINEVALE_IPTV
 #include "IptvClient.h"
 #endif
+#ifdef CINEVALE_DOWNLOADS
+#include "TorrentStreams.h"
+#endif
 #include "RecordingTrim.h"
 #include "VideoLink.h"
 
@@ -289,6 +292,9 @@ MpvPlayer::MpvPlayer(QQuickItem *parent)
     if (mpv_initialize(mpv) < 0)
         qFatal("libmpv: mpv_initialize failed");
     mpv_request_log_messages(mpv, "warn"); // mpv's own warnings go to our log
+#ifdef CINEVALE_DOWNLOADS
+    TorrentStreams::install(mpv); // torrents watched while they download (load)
+#endif
 
     mpv_observe_property(mpv, Pause, "pause", MPV_FORMAT_FLAG);
     mpv_observe_property(mpv, TimePos, "time-pos", MPV_FORMAT_DOUBLE);
@@ -308,6 +314,8 @@ MpvPlayer::MpvPlayer(QQuickItem *parent)
         if (link->item)
             QMetaObject::invokeMethod(link->item, &MpvPlayer::onEvents, Qt::QueuedConnection);
     }, m_link.get());
+
+    connect(&m_torrentCheck, &QTimer::timeout, this, &MpvPlayer::checkTorrent);
 
 #ifdef CINEVALE_WEB_VIDEO
     m_lookupTimeout.setSingleShot(true);
@@ -370,18 +378,74 @@ void MpvPlayer::command(std::initializer_list<const char *> args)
     mpv_command_async(m_mpv.get(), 0, argv.data());
 }
 
+// How long a torrent watched while it downloads reads ahead before it plays, and again after running out: the ready
+// check. Its player buffers meanwhile, which holds the room (SyncController), so the room waits once for this much
+// rather than stopping every few seconds at the download's edge.
+static constexpr char TorrentReadySeconds[] = "30";
+
+// loadfile with options just for this file (the next one goes back to mpv's own), as named arguments.
+static void loadWithOptions(mpv_handle *mpv, const QByteArray &url, std::initializer_list<std::pair<const char *, const char *>> options)
+{
+    std::vector<mpv_node> values(options.size());
+    std::vector<char *> keys;
+    size_t n = 0;
+    for (const auto &[key, value] : options) {
+        keys.push_back(const_cast<char *>(key)); // mpv copies the command, never writes to it
+        values[n].format = MPV_FORMAT_STRING;
+        values[n++].u.string = const_cast<char *>(value);
+    }
+    mpv_node_list optionList{int(n), values.data(), keys.data()};
+    char name[] = "name", urlKey[] = "url", flags[] = "flags", opts[] = "options", loadfile[] = "loadfile", replace[] = "replace";
+    QByteArray target = url;
+    mpv_node args[4]{};
+    char *argKeys[] = {name, urlKey, flags, opts};
+    for (mpv_node &arg : args)
+        arg.format = MPV_FORMAT_STRING;
+    args[0].u.string = loadfile;
+    args[1].u.string = target.data();
+    args[2].u.string = replace;
+    args[3].format = MPV_FORMAT_NODE_MAP;
+    args[3].u.list = &optionList;
+    mpv_node_list argList{4, args, argKeys};
+    mpv_node cmd{};
+    cmd.format = MPV_FORMAT_NODE_MAP;
+    cmd.u.list = &argList;
+    mpv_command_node_async(mpv, 0, &cmd); // copies everything before returning
+}
+
 void MpvPlayer::load(const QUrl &file)
 {
-    if (!file.isLocalFile())
-        return; // shortcut: local files only until torrents (Phase 2)
+    // A local file, or a torrent's file while it downloads (TorrentStreams): checked before what plays is stopped.
+    QString name, path;
+    qint64 size = 0;
+    std::shared_ptr<TorrentStream> torrent;
+    if (file.isLocalFile()) {
+        path = file.toLocalFile();
+        const QFileInfo info(path);
+        name = info.fileName();
+        size = info.size();
+    } else {
+#ifdef CINEVALE_DOWNLOADS
+        if (file.scheme() == QLatin1String(TorrentStreams::Scheme))
+            torrent = TorrentStreams::find(file.toString());
+        if (!torrent)
+            return setError(tr("That download isn't there any more."));
+        name = torrent->name();
+        size = torrent->size();
+#else
+        return; // nothing else opens here: streams have their own ways in
+#endif
+    }
     stopResolving(); // a web video still being looked up must not replace this file when it arrives
     setError({}); // as every other open does: the same file failing again must say so again (audit ERR-6)
     m_openKind = QStringLiteral("file");
-    const QString path = file.toLocalFile();
-    const QFileInfo info(path);
-    m_pendingName = info.fileName();
-    m_pendingSize = info.size();
-    m_pendingPath = path;
+    m_pendingName = name;
+    m_pendingSize = size;
+    m_pendingPath = path; // "" for a torrent: it's not a file of ours yet, so nothing links or shares it
+    if (torrent) {
+        m_torrent = std::move(torrent);
+        m_torrentCheck.start(1000);
+    }
     m_pendingVideoId.clear();
     setLive(false);
     setOpening(true); // until its first frame
@@ -395,9 +459,12 @@ void MpvPlayer::load(const QUrl &file)
     m_position = 0;
     emit positionChanged();
     setPaused(true);
-    const QByteArray p = path.toUtf8();
     loadExtensions();
-    command({"loadfile", p.constData(), "replace"});
+    if (m_torrent) // a cache, so reads that wait for pieces show as buffering; and the ready check
+        loadWithOptions(m_mpv.get(), file.toString().toUtf8(), {{"cache", "yes"}, {"cache-pause-initial", "yes"},
+                                                               {"cache-pause-wait", TorrentReadySeconds}});
+    else
+        command({"loadfile", path.toUtf8().constData(), "replace"});
 }
 
 void MpvPlayer::setCacheWhole(bool on)
@@ -947,6 +1014,18 @@ void MpvPlayer::savedPart(const QString &file)
     emit recordingSaved(file);
 }
 
+// Its torrent removed (or the download client switched) under it: mpv takes the failed read for the end of the file
+// and waits there, so say why it stopped, and let go of it.
+void MpvPlayer::checkTorrent()
+{
+#ifdef CINEVALE_DOWNLOADS
+    if (m_torrent && m_torrent->closed()) {
+        stop();
+        setError(tr("The download was removed, so it can't play on."));
+    }
+#endif
+}
+
 void MpvPlayer::stopResolving()
 {
     stopRecording(); // every open starts here: a recording never runs on into the next video
@@ -964,6 +1043,8 @@ void MpvPlayer::stopResolving()
     // The last open's loose ends, so none of them acts on this one: a channel waiting for the channel list (it would
     // replace whatever opens now), a cached stream's one retry, a quality switch in flight.
     QObject::disconnect(m_waitForChannels);
+    m_torrent.reset(); // load sets the next one, after this
+    m_torrentCheck.stop();
     m_certificateFailed = false;
     m_retried = false;
     m_fromCache = false;

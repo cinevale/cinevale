@@ -1,8 +1,12 @@
-// Checks DownloadsData: which magnets and IDs the download client takes, its seeding limits and qBittorrent's states.
+// Checks DownloadsData: which magnets and IDs the download client takes, its seeding limits and qBittorrent's states;
+// and TorrentStream: which bytes of a file being watched while it downloads can be read, and the waits for the rest.
 // Run with ctest.
 #include "DownloadsData.h"
+#include "TorrentStream.h"
 
+#include <chrono>
 #include <cstdio>
+#include <thread>
 
 static int failures = 0;
 
@@ -20,6 +24,71 @@ static void expectText(const QString &got, const QString &want, const char *what
         return;
     ++failures;
     std::printf("FAIL %s: got \"%s\", want \"%s\"\n", what, qPrintable(got), qPrintable(want));
+}
+
+// What a player reading a torrent's file sees (TorrentStreams.cpp reads through these).
+static void testStream()
+{
+    using namespace std::chrono_literals;
+    // A 2500-byte file starting 1500 bytes into a torrent of 1000-byte pieces: pieces 1 to 3, the first and last shared.
+    TorrentStream s(QStringLiteral("/x/film.mkv"), QStringLiteral("film.mkv"), 1500, 2500, 1000);
+    expect(s.firstPiece() == 1 && s.lastPiece() == 3, true, "stream: the file's pieces");
+    expect(s.pieceOf(0) == 1 && s.pieceOf(499) == 1 && s.pieceOf(500) == 2 && s.pieceOf(2499) == 3, true, "stream: piece of a position");
+    expect(s.available(0, 100) == 0, true, "stream: nothing on disk yet");
+    s.setHave(0); // another file's piece
+    s.setHave(9);
+    expect(s.available(0, 100) == 0, true, "stream: pieces outside the file count for nothing");
+    s.setHave(1);
+    expect(s.available(0, 10000) == 500, true, "stream: the first piece holds the file's first 500 bytes");
+    expect(s.available(100, 50) == 50, true, "stream: no more than asked for");
+    expect(s.available(500, 100) == 0, true, "stream: the next piece isn't there");
+    s.setHave(3); // past a hole
+    expect(s.available(0, 10000) == 500, true, "stream: a run stops at a missing piece");
+    expect(s.available(1500, 10000) == 1000, true, "stream: the last piece holds the last 1000 bytes");
+    expect(s.available(2500, 10) == 0 && s.available(-1, 10) == 0, true, "stream: outside the file, nothing");
+    expect(!s.complete() && s.has(3) && !s.has(2), true, "stream: not complete with a hole");
+
+    std::atomic<bool> cancelled{false};
+    expect(s.wait(2500, 10, cancelled) == 0, true, "stream: a wait at the end is the end");
+    expect(s.wait(100, 1000, cancelled) == 400, true, "stream: a wait for bytes on disk returns at once");
+    expect(s.wanted() == 100, true, "stream: where the reader is, for the client to fetch from");
+
+    // A reader waiting at the hole gets its bytes as soon as the piece lands.
+    qint64 got = -2;
+    std::thread reader([&] { got = s.wait(600, 4096, cancelled); });
+    std::this_thread::sleep_for(50ms);
+    expect(got == -2, true, "stream: a wait for a missing piece waits");
+    expect(s.wanted() == 600, true, "stream: the waiting reader's place is known");
+    s.setHave(2);
+    reader.join();
+    expect(got == 1900, true, "stream: the piece landed: the rest of the run, up to the end");
+    expect(s.complete(), true, "stream: complete");
+
+    // Cancelled (mpv stopping) and closed (the torrent removed): a waiting reader stops with an error.
+    TorrentStream t(QStringLiteral("/x/b.mkv"), QStringLiteral("b.mkv"), 0, 5000, 1000);
+    got = -2;
+    std::thread stopped([&] { got = t.wait(0, 100, cancelled); });
+    std::this_thread::sleep_for(50ms);
+    cancelled.store(true);
+    t.wake();
+    stopped.join();
+    expect(got == -1, true, "stream: a cancelled wait stops");
+    std::atomic<bool> fresh{false};
+    got = -2;
+    std::thread closing([&] { got = t.wait(0, 100, fresh); });
+    std::this_thread::sleep_for(50ms);
+    t.close();
+    closing.join();
+    expect(got == -1 && t.closed(), true, "stream: closing stops a waiting reader");
+    expect(t.wait(0, 100, fresh) == -1, true, "stream: and every wait after");
+    t.setAll();
+    expect(t.wait(0, 100, fresh) == -1, true, "stream: closed stays closed, whatever arrives");
+
+    // setHaveWhere: a whole bitfield at once; whole pieces only (a file inside one piece).
+    TorrentStream u(QStringLiteral("/x/c.mkv"), QStringLiteral("c.mkv"), 4100, 300, 1000);
+    expect(u.firstPiece() == 4 && u.lastPiece() == 4, true, "stream: a small file inside one piece");
+    u.setHaveWhere([](int p) { return p == 4; });
+    expect(u.available(0, 1000) == 300 && u.complete(), true, "stream: its one piece is the whole file");
 }
 
 int main()
@@ -91,6 +160,8 @@ int main()
     expect(fromMap({{"limitLocal", "true"}}).limitLocal && !fromMap({}).limitLocal, true, "local peers: unlimited unless asked");
     expect(finishedSeeding(fromMap({{"seeding", false}}), 0, 0), true, "seeding off: done at once");
     expect(finishedSeeding(fromMap({}), 0.5, 3600), false, "seeding on, under its limits");
+
+    testStream();
 
     if (failures == 0)
         std::printf("downloads: all passed\n");

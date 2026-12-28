@@ -48,6 +48,8 @@ public:
     Q_INVOKABLE void pause(const QString &id);
     Q_INVOKABLE void resume(const QString &id);
     Q_INVOKABLE void remove(const QString &id, bool deleteFiles);
+    // DownloadBackend::stream: a torrent's file (by its exact size) to watch while it downloads.
+    QVariantMap stream(const QString &id, qint64 size);
     Q_INVOKABLE void useBuiltin();
     Q_INVOKABLE void setFolder(const QUrl &folder);
     // One option (a key of options), saved and applied at once; a value that doesn't check out keeps the old one.

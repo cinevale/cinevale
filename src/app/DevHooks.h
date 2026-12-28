@@ -175,7 +175,7 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
                                            {"quality", player->quality()}, {"volume", player->volume()}, {"muted", player->muted()},
                                            {"rate", sync ? sync->rate() : 1.0}, {"aspect", player->aspect()}, {"crop", player->crop()},
                                            {"liveBack", player->liveBack()}, {"liveAhead", player->liveAhead()},
-                                           {"recording", player->recording()},
+                                           {"recording", player->recording()}, {"buffering", player->buffering()},
                                            {"error", player->error()}});
 #ifdef CINEVALE_ROOMS
         if (auto *p2p = root->findChild<P2PBridge *>())
@@ -635,11 +635,23 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
             return reply(true, QString::fromUtf8(QJsonDocument(QJsonObject{
                 {"client", downloads->client()}, {"problem", downloads->problem()},
                 {"items", QJsonArray::fromVariantList(downloads->items())}}).toJson(QJsonDocument::Compact)));
-        // torrent=add:<magnet or .torrent path>, pause:<id>, resume:<id>, remove:<id>[:delete]
+        // torrent=add:<magnet or .torrent path>, pause:<id>, resume:<id>, remove:<id>[:delete], stream:<id>|<file size>
+        // (that file opened in the player while it downloads, as a room member's player opens the host's title)
         const QString verb = arg.section(QLatin1Char(':'), 0, 0), rest = arg.section(QLatin1Char(':'), 1);
         if (verb == QLatin1String("add")) {
             const QString error = downloads->add(rest);
             return reply(error.isEmpty(), error.isEmpty() ? QStringLiteral("torrent added") : QStringLiteral("torrent: ") + error);
+        }
+        if (verb == QLatin1String("stream")) {
+            if (!player)
+                return reply(false, QStringLiteral("torrent: no player"));
+            const QVariantMap stream = downloads->stream(rest.section(QLatin1Char('|'), 0, 0), rest.section(QLatin1Char('|'), 1).toLongLong());
+            if (stream.contains("error"))
+                return reply(false, QStringLiteral("torrent: %1%2").arg(stream.value("error").toString(),
+                                                                      stream.value("later").toBool() ? QStringLiteral(" (later)") : QString()));
+            player->load(QUrl(stream.value("url").toString()));
+            root->setProperty("showPlayer", true);
+            return reply(true, QStringLiteral("torrent streaming %1").arg(stream.value("name").toString()));
         }
         const QString id = rest.section(QLatin1Char(':'), 0, 0);
         if (verb == QLatin1String("pause"))
@@ -649,7 +661,7 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
         else if (verb == QLatin1String("remove"))
             downloads->remove(id, rest.section(QLatin1Char(':'), 1) == QLatin1String("delete"));
         else
-            return reply(false, QStringLiteral("torrent: add:, pause:, resume: or remove:"));
+            return reply(false, QStringLiteral("torrent: add:, pause:, resume:, remove: or stream:"));
         reply(true, QStringLiteral("torrent %1 %2").arg(verb, id));
 #endif
     } else if (name == QLatin1String("favorites")) { // what's starred, newest first

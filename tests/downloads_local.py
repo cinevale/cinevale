@@ -3,7 +3,9 @@
 Cinevale downloads them from a magnet that names that seeder (x.pe) and from a .torrent file, with the DHT, trackers
 and the router off (CINEVALE_TORRENT_OFFLINE). Checks the file arrives whole, pause and resume, that torrents come back
 after a restart, and remove with its files. Then the same through a pretend qBittorrent (its Web API, here): login,
-add with our category and limits, the list, pause, remove, and a wrong password.
+add with our category and limits, the list, pause, remove, and a wrong password. Then a film watched while it downloads
+from a slow seeder (TorrentStream.h): the ready check, the download's edge, quitting mid-wait, a seek past the edge and
+removing it while it plays (needs ffmpeg to make the film; that part is skipped without).
 
     python3 tests/downloads_local.py <the app> [work dir]
 
@@ -238,6 +240,8 @@ def qbittorrent(start, quit, home, app_port):
         check(wait(lambda: h.json("torrents")["items"][0]["state"] == "paused", 10), "qBittorrent: pause (stop, Web API 2.11)")
         h("torrent=pause:" + "1" * 40)
         check(not any(f.get("hashes") == "1" * 40 for _, f in FakeQbt.asked), "qBittorrent: never touches a torrent not ours")
+        check("built-in download client" in h("torrent=stream:%s|1000" % ("ab" * 20)),
+              "qBittorrent: watching while it downloads says it needs the built-in client")
         h("torrent=remove:%s:delete" % ("ab" * 20))
         check(wait(lambda: h.json("torrents")["items"] == [], 10)
               and any(p == "/api/v2/torrents/delete" and f.get("deleteFiles") == "true" for p, f in FakeQbt.asked),
@@ -395,6 +399,135 @@ def sharing(app, work, seed, info_hash, source, peer):
                 p.kill()
 
 
+def streaming(app, work, seed, info_hash, video, peer):
+    """Watching while it downloads: the player waits until 30 s are read ahead (the ready check), plays while the rest
+    comes, buffers at the download's edge instead of running past it (the room holds on that), stops cleanly when the
+    torrent is removed under a waiting read, fetches a seek past the edge first, lets go when the app quits mid-wait, and
+    after a restart plays what's already here."""
+    home = os.path.join(work, "stream")
+    os.makedirs(home)
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    # 120 KB/s, local peers too (the seeder is on this computer): slower than playing at 4x, faster than at 1x.
+    open(os.path.join(home, "config.ini"), "w").write("[downloads]\nfolder=%s/Media\ndownloadLimit=120\nlimitLocal=true\n" % home)
+    env = dict(os.environ, CINEVALE_HOME=home, CINEVALE_TORRENT_OFFLINE=str(port))
+    log = open(os.path.join(home, "app.log"), "a")
+    size = os.path.getsize(video)
+    stream = "torrent=stream:%s|%d" % (info_hash, size)
+    magnet = "torrent=add:magnet:?xt=urn:btih:%s&dn=Stream+Film.mkv&x.pe=%s" % (info_hash, peer)
+    procs = []
+
+    def start():
+        p = subprocess.Popen([app], env=env, stdout=log, stderr=subprocess.STDOUT)
+        procs.append(p)
+        if not wait(lambda: os.path.exists(os.path.join(home, "hooks.json")), 30):
+            raise SystemExit
+        return p, Hooks(home)
+
+    def player(h):
+        return h.json("state").get("player", {})
+
+    def progress(h):
+        return next((t["progress"] for t in h.json("torrents")["items"] if t["id"] == info_hash), None)
+
+    def fed(cond):
+        def step():  # the seeder knocks too: after a restart the app has only the resume data, which names no peer
+            seed.connect_peer(("127.0.0.1", port))
+            return cond()
+        return step
+
+    def opened(h, what):
+        answer = wait(fed(lambda: (lambda a: None if a.endswith("(later)") else a)(h(stream))), 30)
+        check(answer == "ok torrent streaming Stream Film.mkv", "stream: %s (%s)" % (what, answer))
+        if not answer:
+            raise SystemExit
+
+    def at_edge(h):
+        return wait(lambda: (lambda pl: pl if pl.get("buffering") and pl.get("position", 0) > 5 else None)(player(h)), 90)
+    try:
+        p, h = start()
+        check(h(stream).endswith("(later)"), "stream: a torrent not added yet is asked for again later")
+        check(h("torrent=stream:../../x|5").startswith("error torrent:"), "stream: a broken ID is refused")
+        check(h(magnet) == "ok torrent added", "stream: the torrent is added")
+        opened(h, "the film opens while it downloads")
+        check("isn't in this torrent" in h("torrent=stream:%s|%d" % (info_hash, size + 1)), "stream: a file of another size isn't there")
+
+        # The ready check: it plays only once 30 s are read ahead, and well before the download is done.
+        h("play")
+        check(bool(wait(lambda: player(h).get("buffering"), 15)), "stream: it buffers before it plays (the ready check)")
+        check(player(h).get("position", 1) < 1, "stream: and stays at the start meanwhile")
+        started = wait(lambda: (lambda pl: pl if pl.get("loaded") and not pl.get("buffering") and pl.get("position", 0) > 1 else None)(player(h)), 90)
+        done = progress(h)
+        check(started is not None and done is not None and done < 0.9,
+              "stream: then it plays while it downloads (%s%% done)" % (None if done is None else round(done * 100)))
+        check(started is not None and started.get("duration", 0) > 170, "stream: its length is known from the start")
+
+        # The download's edge: four times faster than it downloads, playback reaches it, and buffers there.
+        h("rate=4")
+        check(at_edge(h) is not None and progress(h) < 1, "stream: at the download's edge it buffers instead of running on")
+        seed.pause()  # nothing more comes: it stays held there
+        at = player(h).get("position", 0)
+        check(wait(lambda: player(h).get("position", 0) > at + 1, 4) is None and player(h).get("buffering"),
+              "stream: and stays held while nothing arrives")
+
+        # Removed (with its file) under a read that waits for a piece: the player stops, the app carries on.
+        h("torrent=remove:%s:delete" % info_hash)
+        check(bool(wait(lambda: "removed" in player(h).get("error", "") and not player(h).get("loaded"), 30)),
+              "stream: removing it under a waiting read stops the player, saying why (%s)" % player(h))
+        check(h(stream).endswith("(later)"), "stream: and the removed torrent can't be opened")
+
+        check(bool(wait(lambda: not os.path.exists(os.path.join(home, "Media", "Stream Film.mkv")), 15)), "stream: its file is deleted")
+
+        # From scratch again: a seek far past the download's edge is fetched first, and plays from there.
+        seed.resume()
+        check(h(magnet) == "ok torrent added", "stream: added again")
+        opened(h, "and opened again")
+        h("rate=1")
+        h("play")
+        check(bool(wait(lambda: player(h).get("duration", 0) > 170, 30)), "stream: its length known")
+        target = player(h)["duration"] / 2
+        h("seek=%d" % target)
+        landed = wait(fed(lambda: (lambda pl: pl if pl.get("position", 0) >= target and not pl.get("buffering") else None)(player(h))), 90)
+        done = progress(h)
+        check(landed is not None and done is not None and done < 0.95,
+              "stream: a seek past the download's edge plays once its pieces come, before the rest (%s%% done; %s)"
+              % (None if done is None else round(done * 100), player(h)))
+
+        # Quitting while the player waits for a piece: mpv's read lets go, nothing hangs.
+        seed.pause()
+        h("rate=4")
+        check(at_edge(h) is not None, "stream: at the edge again")
+        h("quit")
+        try:
+            p.wait(timeout=20)
+            check(True, "stream: quitting mid-wait doesn't hang")
+        except subprocess.TimeoutExpired:
+            check(False, "stream: quitting mid-wait doesn't hang")
+            p.kill()
+        wait(lambda: not os.path.exists(os.path.join(home, "hooks.json")), 5)
+
+        # After a restart what was downloaded is still there, and it carries on from where it was.
+        p, h = start()
+        check((wait(lambda: progress(h), 30) or 0) > 0.2, "stream: what was downloaded is kept across the restart (%s)" % progress(h))
+        seed.resume()
+        opened(h, "it opens again after a restart")
+        check(bool(wait(lambda: player(h).get("loaded") and player(h).get("duration", 0) > 170, 30)), "stream: loaded after the restart")
+        h("seek=%d" % (target + 5))
+        h("play")
+        check(wait(fed(lambda: player(h).get("position", 0) > target + 6 and not player(h).get("buffering")), 60) is not None,
+              "stream: and plays on from there (%s)" % player(h))
+        h("quit")
+        p.wait(timeout=20)
+    except SystemExit:
+        pass
+    finally:
+        seed.resume()
+        for p in procs:
+            if p.poll() is None:
+                p.kill()
+
+
 def slow_goodbye(app, work):
     """libtorrent's own shutdown (trackers, the DHT, the router) once took 30 s and more, and quitting waited for all
     of it. Made to take 30 s here (CINEVALE_TORRENT_SLOW_QUIT), the app must still be gone within its 5 s bound."""
@@ -456,6 +589,14 @@ def main():
         open(path, "wb").write(os.urandom(size))
         files[name] = path
         torrents[name] = make_torrent(path)
+    # A real film (three minutes, ~84 KB/s), to play while it downloads at 120 KB/s (streaming).
+    stream_film = os.path.join(src, "Stream Film.mkv")
+    if shutil.which("ffmpeg") and subprocess.run(
+            ["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25", "-f", "lavfi", "-i", "sine",
+             "-t", "180", "-c:v", "libx264", "-preset", "ultrafast", "-b:v", "600k", "-maxrate", "600k", "-bufsize", "1200k",
+             "-g", "50", "-c:a", "aac", "-b:a", "64k", stream_film], capture_output=True).returncode == 0:
+        files["Stream Film.mkv"] = stream_film
+        torrents["Stream Film.mkv"] = make_torrent(stream_film)
     open(os.path.join(work, "second.torrent"), "wb").write(torrents["Second File.mkv"])
     # Every app here is 127.0.0.1: without allow_multiple_connections_per_ip the seeder takes them all for one peer,
     # and after the first (the sharing part's sender) it would serve no other.
@@ -469,6 +610,9 @@ def main():
         atp.flags |= lt.torrent_flags.seed_mode
         handles[name] = seeder.add_torrent(atp)
     peer = "127.0.0.1:%d" % seeder.listen_port()
+    stream_info = None
+    if "Stream Film.mkv" in handles:
+        stream_info = str(infos["Stream Film.mkv"].info_hashes().v1)
     magnet = lt.make_magnet_uri(infos["Test Film.mkv"]) + "&x.pe=" + peer
 
     open(os.path.join(home, "config.ini"), "w").write("[downloads]\nfolder=%s\n" % folder)
@@ -547,6 +691,10 @@ def main():
         qbittorrent(start, quit, home, app_port)
         # Its v1 hash (info_hash() would give the best one: for these hybrid torrents, the v2 hash cut short).
         sharing(app, work, handles["Share Film.mkv"], str(infos["Share Film.mkv"].info_hashes().v1), files["Share Film.mkv"], peer)
+        if stream_info:
+            streaming(app, work, handles["Stream Film.mkv"], stream_info, files["Stream Film.mkv"], peer)
+        else:
+            print("skipped watching while it downloads: no ffmpeg to make the film")
         slow_goodbye(app, work)
     except SystemExit:
         pass

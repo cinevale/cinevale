@@ -103,6 +103,13 @@ void Downloads::pause(const QString &id) { if (DownloadsData::isTorrentId(id)) m
 void Downloads::resume(const QString &id) { if (DownloadsData::isTorrentId(id)) m_backend->resume(id); }
 void Downloads::remove(const QString &id, bool deleteFiles) { if (DownloadsData::isTorrentId(id)) m_backend->remove(id, deleteFiles); }
 
+QVariantMap Downloads::stream(const QString &id, qint64 size)
+{
+    if (!DownloadsData::isTorrentId(id) || size <= 0)
+        return {{"error", tr("That isn't a torrent and file Cinevale knows.")}};
+    return m_backend ? m_backend->stream(id, size) : QVariantMap{{"error", tr("The download client isn't running.")}};
+}
+
 void Downloads::useBuiltin()
 {
     if (m_client == QLatin1String("builtin"))

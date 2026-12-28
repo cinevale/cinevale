@@ -15,6 +15,7 @@
 
 struct mpv_handle;
 struct MpvLink;
+class TorrentStream;
 
 // A video player inside QML: libmpv draws into this item through its OpenGL render API, so the video sits in the
 // window like any other item. Needs the OpenGL scene graph backend (main.cpp picks it).
@@ -216,6 +217,9 @@ private:
     qint64 m_fileSize = 0;
     QString m_pendingName; // the file being opened, until mpv says it loaded
     QString m_filePath, m_pendingPath; // the same, for a local file
+    std::shared_ptr<TorrentStream> m_torrent; // a torrent watched while it downloads (load); dropped by the next open
+    QTimer m_torrentCheck; // while one plays: its download removed under it stops it (mpv may be idle at the end)
+    void checkTorrent();
     qint64 m_pendingSize = 0;
     QString m_videoId;
     QString m_pendingVideoId;

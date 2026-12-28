@@ -5,6 +5,10 @@
 #ifdef CINEVALE_AVAILABLE
 #include "MediaLinks.h"
 #endif
+#if defined(CINEVALE_AVAILABLE) && defined(CINEVALE_DOWNLOADS)
+#include "Downloads.h"
+#include <QQmlEngine>
+#endif
 #ifdef CINEVALE_CAST
 #include "CastSession.h"
 #endif
@@ -20,6 +24,7 @@ constexpr int HeartbeatMs = 2000; // the host resends its state this often
 constexpr int FollowMs = 500; // a member checks its drift this often
 constexpr int SettleMs = 1000;
 constexpr qint64 OpenGapMs = 2000; // a member opens what the host plays at most this often (followHostMedia)
+constexpr int MaxOffers = 500; // titles remembered from a room's offers: far more than a watch party shares
 qint64 now() { return QDateTime::currentMSecsSinceEpoch(); }
 } // namespace
 
@@ -66,6 +71,16 @@ void SyncController::setBridge(P2PBridge *bridge)
         connect(bridge, &P2PBridge::controlRequested, this, &SyncController::onControl);
         connect(bridge, &P2PBridge::videoRequested, this, &SyncController::onVideoRequest);
         connect(bridge, &P2PBridge::channelRequested, this, &SyncController::onChannelRequest);
+#if defined(CINEVALE_AVAILABLE) && defined(CINEVALE_DOWNLOADS)
+        connect(bridge, &P2PBridge::shareReceived, this, [this](const QString &, const QVariantMap &offer) {
+            if (m_offers.size() >= MaxOffers)
+                m_offers.erase(m_offers.begin());
+            m_offers.insert(offer.value("hash").toString(), offer);
+            // The title the host plays now, offered after it started: look again at the host's next state.
+            if (m_remote.value("file").toObject().value("title").toObject().value("hash").toString() == offer.value("hash").toString())
+                m_hostTitleSeen.clear();
+        });
+#endif
         connect(bridge, &P2PBridge::peerReady, this, [this](const QString &id, const QString &state, bool casting) {
             m_ready.insert(id, state);
             casting ? void(m_castingPeers.insert(id)) : void(m_castingPeers.remove(id));
@@ -382,6 +397,7 @@ void SyncController::onRoomChanged()
         m_hostVideoSeen.clear();
         m_hostChannelSeen.clear();
         m_hostTitleSeen.clear();
+        m_offers.clear();
         m_ready.clear();
         m_castingPeers.clear();
         m_sentReady.clear(); // the next sidecar starts with "none"
@@ -460,16 +476,46 @@ void SyncController::followHostMedia()
     if (const QJsonObject title = m_remote.value("file").toObject().value("title").toObject(); m_player && !title.isEmpty()) {
         const QString key = QString::fromUtf8(QJsonDocument(title).toJson(QJsonDocument::Compact));
         if (key != m_hostTitleSeen) {
-            m_hostTitleSeen = key;
             const QString path = MediaLinks::match(title.value("kind").toString(), title.value("id").toInteger(),
                                                    title.value("season").toInt(-1), title.value("episode").toInt(-1),
                                                    hostFileSize(), title.value("hash").toString());
-            if (!path.isEmpty() && path != QFileInfo(m_player->filePath()).canonicalFilePath()) {
-                m_lastHostOpen = now();
-                m_player->load(QUrl::fromLocalFile(path));
+            if (!path.isEmpty()) {
+                m_hostTitleSeen = key;
+                if (path != QFileInfo(m_player->filePath()).canonicalFilePath()) {
+                    m_lastHostOpen = now();
+                    m_player->load(QUrl::fromLocalFile(path));
+                }
+            } else if (openDownloading(title)) {
+                m_hostTitleSeen = key;
             }
         }
     }
+#endif
+}
+
+bool SyncController::openDownloading(const QJsonObject &title)
+{
+#if defined(CINEVALE_AVAILABLE) && defined(CINEVALE_DOWNLOADS)
+    // The offer for this very file: same title, episode, size and hash (the host's state and the offer were each
+    // checked as they arrived; the torrent's ID comes from the offer, never from the state).
+    const auto it = m_offers.constFind(title.value("hash").toString());
+    if (it == m_offers.cend() || it->value("size").toLongLong() != hostFileSize() || it->value("kind").toString() != title.value("kind").toString()
+        || it->value("id").toLongLong() != title.value("id").toInteger() || it->value("season").toInt() != title.value("season").toInt(-1)
+        || it->value("episode").toInt() != title.value("episode").toInt(-1))
+        return true; // nothing of ours to open: as when there's no copy
+    QQmlEngine *engine = qmlEngine(this);
+    auto *downloads = engine ? engine->singletonInstance<Downloads *>("Cinevale", "Downloads") : nullptr;
+    if (!downloads)
+        return true;
+    const QVariantMap stream = downloads->stream(it->value("info").toString(), hostFileSize());
+    if (stream.contains("error"))
+        return !stream.value("later").toBool(); // not taken yet, or its file list still on its way: ask again
+    m_lastHostOpen = now();
+    m_player->load(QUrl(stream.value("url").toString()));
+    return true;
+#else
+    Q_UNUSED(title);
+    return true;
 #endif
 }
 

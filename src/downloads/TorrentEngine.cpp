@@ -3,8 +3,10 @@
 #include "AppHome.h"
 #include "DownloadLog.h"
 #include "DownloadsData.h"
+#include "TorrentStreams.h"
 #include "Tsan.h"
 
+#include <QDateTime>
 #include <QDeadlineTimer>
 #include <QDir>
 #include <QFile>
@@ -23,7 +25,9 @@
 #include <libtorrent/read_resume_data.hpp>
 #include <libtorrent/session.hpp>
 #include <libtorrent/session_params.hpp>
+#include <libtorrent/torrent_info.hpp>
 #include <libtorrent/torrent_status.hpp>
+#include <libtorrent/version.hpp>
 #include <libtorrent/write_resume_data.hpp>
 
 namespace lt = libtorrent;
@@ -172,6 +176,9 @@ TorrentEngine::~TorrentEngine()
 {
     blockSignals(true); // our owner may be half gone
     m_poll.stop();
+    for (Watched &w : m_streams) // a player waiting for a piece gets an error now, not a wait for a client that's gone
+        w.stream->close();
+    m_streams.clear();
     // A torrent added just now (a quit within the second) has no handle yet: wait for libtorrent's word on it, which
     // saves it as for any add, or it would be gone at the next start.
     for (QDeadlineTimer deadline(5000); m_pendingAdds > 0 && !deadline.hasExpired();) {
@@ -264,6 +271,9 @@ void TorrentEngine::pause(const QString &id)
         h.unset_flags(lt::torrent_flags::auto_managed); // or the queue would start it again
         h.pause();
     }
+    for (auto it = m_streams.begin(); it != m_streams.end(); ++it) // paused now: never handed back to the queue (unwatch)
+        if (it.key().startsWith(id + QLatin1Char('/')))
+            it->forced = false;
 }
 
 void TorrentEngine::resume(const QString &id)
@@ -280,6 +290,16 @@ void TorrentEngine::remove(const QString &id, bool deleteFiles)
     if (!DownloadsData::isTorrentId(id) || !m_status.contains(id))
         return;
     DownloadLog::write(QStringLiteral("remove %1%2").arg(id, deleteFiles ? QStringLiteral(" and its files") : QString()));
+    for (auto it = m_streams.begin(); it != m_streams.end();) { // its players stop waiting: the file won't come now
+        if (it.key().startsWith(id + QLatin1Char('/'))) {
+            if (deleteFiles || !it->stream->complete()) // a whole file that stays can play on to its end
+                it->stream->close();
+            it = m_streams.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    m_savePaths.remove(id);
     if (auto h = m_handles.take(id); h.is_valid()) {
         m_idOf.remove(h.id());
         m_session->remove_torrent(h, deleteFiles ? lt::session::delete_files : lt::remove_flags_t{});
@@ -309,10 +329,14 @@ void TorrentEngine::apply(const DownloadsData::Options &options)
     m_options = options;
     m_session->apply_settings(packFor(options));
     applyLocalLimits();
-    for (const auto &h : std::as_const(m_handles)) {
+    QSet<QString> watched;
+    for (auto it = m_streams.cbegin(); it != m_streams.cend(); ++it)
+        watched.insert(it.key().section(QLatin1Char('/'), 0, 0));
+    for (auto it = m_handles.cbegin(); it != m_handles.cend(); ++it) {
+        const lt::torrent_handle &h = it.value();
         if (!h.is_valid())
             continue;
-        if (options.sequential)
+        if (options.sequential || watched.contains(it.key())) // one being watched stays in order
             h.set_flags(lt::torrent_flags::sequential_download);
         else
             h.unset_flags(lt::torrent_flags::sequential_download);
@@ -323,7 +347,8 @@ void TorrentEngine::apply(const DownloadsData::Options &options)
 void TorrentEngine::poll()
 {
     handleAlerts();
-    m_session->post_torrent_updates(); // a state_update_alert with what changed, next poll
+    feedStreams();
+    m_session->post_torrent_updates(); // a state_update_alert with what changed (pieces too), next poll
     if (++m_ticks % 60 == 0)
         saveResume(false);
 }
@@ -391,6 +416,17 @@ void TorrentEngine::handleAlerts()
                     state = finished ? QStringLiteral("seeding") : QStringLiteral("downloading");
                 const qint64 left = st.total_wanted - st.total_wanted_done;
                 const QString name = QString::fromStdString(st.name);
+                m_savePaths.insert(id, QString::fromStdString(st.save_path));
+                for (auto it = m_streams.begin(); it != m_streams.end(); ++it) { // what its watched files have on disk now
+                    if (!it.key().startsWith(id + QLatin1Char('/')))
+                        continue;
+                    if (finished) { // every wanted piece, and a watched file is wanted
+                        it->stream->setAll();
+                    } else if (!st.pieces.empty()) {
+                        const int count = st.pieces.size();
+                        it->stream->setHaveWhere([&st, count](int p) { return p < count && st.pieces[lt::piece_index_t(p)]; });
+                    }
+                }
                 m_status.insert(id, QVariantMap{
                     {"id", id}, {"name", name.isEmpty() ? id : name}, {"state", state}, {"progress", double(st.progress)},
                     {"size", qint64(st.total_wanted)}, {"done", qint64(st.total_wanted_done)},
@@ -430,4 +466,122 @@ void TorrentEngine::rebuild()
         if (m_status.contains(id))
             m_items.append(m_status.value(id));
     emit DownloadBackend::changed();
+}
+
+namespace {
+constexpr qint64 StreamIdleMs = 60 * 1000; // a stream no player has open for this long is let go (feedStreams)
+constexpr qint64 AheadSeconds = 5; // pieces put first from where the players read: what downloads in this long
+qint64 nowMs() { return QDateTime::currentMSecsSinceEpoch(); }
+} // namespace
+
+QVariantMap TorrentEngine::stream(const QString &id, qint64 size)
+{
+    const lt::torrent_handle h = m_handles.value(id);
+    if (!h.is_valid() || !m_savePaths.contains(id))
+        return {{"error", tr("That torrent isn't downloading here yet.")}, {"later", true}};
+    // A short call to libtorrent's thread, made only when a player asks for a file.
+    const std::shared_ptr<const lt::torrent_info> ti = h.torrent_file();
+    if (!ti)
+        return {{"error", tr("The torrent's list of files hasn't arrived yet.")}, {"later", true}};
+#if LIBTORRENT_VERSION_NUM >= 20100
+    const lt::file_storage &fs = ti->layout(); // 2.1 renamed it; 2.0 (Debian's) has only files()
+#else
+    const lt::file_storage &fs = ti->files();
+#endif
+    lt::file_index_t file{-1};
+    for (const lt::file_index_t i : fs.file_range()) {
+        if (fs.pad_file_at(i) || fs.file_size(i) != size)
+            continue;
+        if (file != lt::file_index_t{-1}) // two files of that size: which one the host plays can't be told apart
+            return {{"error", tr("This torrent has more than one file of that size.")}};
+        file = i;
+    }
+    if (file == lt::file_index_t{-1} || size <= 0)
+        return {{"error", tr("That file isn't in this torrent.")}};
+
+    const QString key = id + QLatin1Char('/') + QString::number(static_cast<int>(file));
+    const QString name = QString::fromStdString(std::string(fs.file_name(file)));
+    if (const auto it = m_streams.constFind(key); it != m_streams.cend() && !it->stream->closed())
+        return {{"url", it->url}, {"name", name}, {"size", size}};
+
+    const QString path = QString::fromStdString(fs.file_path(file, m_savePaths.value(id).toStdString()));
+    Watched w;
+    w.stream = std::make_shared<TorrentStream>(path, name, fs.file_offset(file), size, ti->piece_length());
+    w.url = TorrentStreams::urlFor(w.stream);
+    if (m_status.value(id).value("progress").toDouble() >= 1.0)
+        w.stream->setAll(); // already here: nothing to wait for
+    h.set_flags(lt::torrent_flags::sequential_download);
+    h.post_status(); // what's on disk already (handleAlerts), for a torrent whose state isn't changing
+    // Its last piece early: many containers keep their index at the end, and players read it when they open.
+    h.piece_priority(lt::piece_index_t(w.stream->lastPiece()), lt::top_priority);
+    DownloadLog::write(QStringLiteral("watch %1 file %2 (%3 bytes)").arg(id).arg(static_cast<int>(file)).arg(size));
+    m_streams.insert(key, w);
+    feedStreams(); // its first pieces asked for now, not at the next poll
+    return {{"url", w.url}, {"name", name}, {"size", size}};
+}
+
+void TorrentEngine::feedStreams()
+{
+    const qint64 now = nowMs();
+    for (auto it = m_streams.begin(); it != m_streams.end();) {
+        Watched &w = it.value();
+        const QString id = it.key().section(QLatin1Char('/'), 0, 0);
+        const lt::torrent_handle h = m_handles.value(id);
+        w.idleSince = w.stream->readers.load() > 0 ? 0 : w.idleSince ? w.idleSince : now;
+        if (!h.is_valid() || (w.idleSince && now - w.idleSince > StreamIdleMs)) {
+            unwatch(id, w);
+            it = m_streams.erase(it);
+            continue;
+        }
+        const QString state = m_status.value(id).value("state").toString();
+        if (state == QLatin1String("queued") && !w.forced) { // waiting its turn: watching can't wait
+            w.forced = true;
+            h.unset_flags(lt::torrent_flags::auto_managed);
+            h.resume();
+        }
+        if (!w.stream->complete()) {
+            // The pieces from where the players read come first: top priority, which the piece picker serves before
+            // the rest, as many as come in the next few seconds at the speed it downloads. (Not deadlines: with a slow
+            // peer libtorrent can leave a piece with a deadline unrequested for good. Nor sequential download alone:
+            // it can leave the very first piece for later.)
+            const TorrentStream &s = *w.stream;
+            const int from = s.pieceOf(s.wanted());
+            const qint64 rate = qMax<qint64>(m_status.value(id).value("down").toLongLong(), 64 * 1024);
+            const int ahead = int(std::clamp<qint64>(rate * AheadSeconds / s.pieceLength(), 4, 256));
+            for (auto p = w.asked.begin(); p != w.asked.end();) {
+                // Behind the readers (done with), or far from them after a seek: back to normal, so they don't
+                // compete with what the readers wait for now.
+                const bool stale = *p < from || *p > from + 2 * ahead;
+                if (stale && *p != s.lastPiece() && !s.has(*p))
+                    h.piece_priority(lt::piece_index_t(*p), lt::default_priority);
+                p = stale ? w.asked.erase(p) : std::next(p);
+            }
+            for (int p = from, k = 0; p <= s.lastPiece() && k < ahead; ++p, ++k) {
+                if (!s.has(p) && !w.asked.contains(p)) {
+                    h.piece_priority(lt::piece_index_t(p), lt::top_priority);
+                    w.asked.insert(p);
+                }
+            }
+        }
+        ++it;
+    }
+}
+
+void TorrentEngine::unwatch(const QString &id, Watched &w)
+{
+    w.stream->close();
+    DownloadLog::write(QStringLiteral("stop watching %1").arg(id));
+    const lt::torrent_handle h = m_handles.value(id);
+    if (!h.is_valid())
+        return;
+    for (const int p : std::as_const(w.asked)) // what we put first, back to normal
+        if (!w.stream->has(p))
+            h.piece_priority(lt::piece_index_t(p), lt::default_priority);
+    bool other = false; // another of its files still watched keeps it in order
+    for (auto it = m_streams.cbegin(); it != m_streams.cend(); ++it)
+        other = other || (it->stream != w.stream && it.key().startsWith(id + QLatin1Char('/')));
+    if (!m_options.sequential && !other)
+        h.unset_flags(lt::torrent_flags::sequential_download);
+    if (w.forced && !m_stopped.contains(id))
+        h.set_flags(lt::torrent_flags::auto_managed); // back in the queue, as it was
 }

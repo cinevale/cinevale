@@ -153,7 +153,7 @@ if(CINEVALE_DOWNLOADS)
     list(APPEND app_qml src/qml/downloads/DownloadsPage.qml src/qml/downloads/DownloadsSettings.qml)
     list(APPEND app_sources src/downloads/DownloadsData.h src/downloads/DownloadLog.h src/downloads/DownloadBackend.h src/downloads/TorrentEngine.h
         src/downloads/TorrentEngine.cpp src/downloads/QbtClient.h src/downloads/QbtClient.cpp src/downloads/Downloads.h
-        src/downloads/Downloads.cpp)
+        src/downloads/Downloads.cpp src/downloads/TorrentStream.h src/downloads/TorrentStreams.h src/downloads/TorrentStreams.cpp)
     list(APPEND app_icons trash)
     # The built-in torrent client. macOS: brew install libtorrent-rasterbar; Debian/Ubuntu: libtorrent-rasterbar-dev.
     find_package(LibtorrentRasterbar REQUIRED)
@@ -536,7 +536,7 @@ if(NOT ANDROID AND NOT IOS)
         # The built-in download client end to end, on this computer only (skipped without libtorrent's Python bindings).
         if(CINEVALE_DOWNLOADS AND CINEVALE_HOOKS)
             add_test(NAME downloads_local COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/downloads_local.py $<TARGET_FILE:cinevale>)
-            set_tests_properties(downloads_local PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 240)
+            set_tests_properties(downloads_local PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 420)
         endif()
         # VOA end to end: a pretend Prowlarr, a local seeder, import into the library (skipped without libtorrent's bindings).
         if(CINEVALE_VOA AND CINEVALE_HOOKS)

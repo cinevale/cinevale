@@ -20,7 +20,14 @@
 #   linked (~1 min):        a film linked to a movie (needs -DCINEVALE_LIBRARY=ON -DCINEVALE_AVAILABLE=ON): the host
 #                          opens it; the guest opens nothing, but has its own copy linked to the same movie, and must
 #                          open that and follow: play, pause, seek, play
+#   torrent (~3 min):       watching while it downloads (also needs -DCINEVALE_DOWNLOADS=ON and a Python with
+#                          libtorrent's bindings): the host seeds a film linked to a movie and shares it with the room;
+#                          the guest downloads that torrent (160 KB/s, from the host only, on this computer) and opens
+#                          nothing, but must open it while it downloads, hold the room while it buffers, and follow:
+#                          play, pause, a seek past its download's edge, play
 set -eu
+HOST_TORRENT=CINEVALE_UNUSED=
+GUEST_TORRENT=CINEVALE_UNUSED=
 MODE=${1:-host}
 BUILD=${2:-build-dev}
 APP=$BUILD/cinevale.app/Contents/MacOS/cinevale
@@ -38,11 +45,17 @@ video) MEDIA=host; HOST="3:play,25:pause,30:seek=100,35:play,45:quality=360,60:q
 request) MEDIA=all; HOST="8:play,25:pause,30:seek=100,35:play,50:quit"; GUEST="1:video=${VIDEO:-d9MyW72ELq0}" ;;
 channel) MEDIA=all; HOST="8:play,20:pause,25:play,40:quit"; GUEST="1:channel=Test.zz#1,14:channel=Test.zz#0" ;;
 linked) MEDIA=host; HOST="3:play,25:pause,30:seek=100,35:play,50:quit"; GUEST="" ;;
-*) echo "usage: $0 [host|free|video|request|channel|linked] [build-dir]"; exit 2 ;;
+torrent) MEDIA=host; HOST="3:play,90:pause,95:seek=220,100:play,135:quit"; GUEST="" ;;
+*) echo "usage: $0 [host|free|video|request|channel|linked|torrent] [build-dir]"; exit 2 ;;
 esac
 
-ffmpeg -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=440 -t 240 \
-    -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac "$DIR/film.mp4"
+if [ "$MODE" = torrent ]; then # small enough to download at 160 KB/s faster than it plays; its index at the end
+    ffmpeg -loglevel error -f lavfi -i testsrc2=size=640x360:rate=25 -f lavfi -i sine=frequency=440 -t 240 \
+        -c:v libx264 -preset ultrafast -b:v 600k -maxrate 600k -bufsize 1200k -g 50 -pix_fmt yuv420p -c:a aac -b:a 64k "$DIR/film.mp4"
+else
+    ffmpeg -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=440 -t 240 \
+        -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac "$DIR/film.mp4"
+fi
 FAKE=CINEVALE_UNUSED=
 if [ "$MODE" = video ] || [ "$MODE" = request ] || [ "$MODE" = channel ]; then
     if [ -z "${LIVE:-}" ] || [ "$MODE" = channel ]; then # the film as a web video: two HLS qualities on a local server
@@ -78,10 +91,35 @@ if [ "$MODE" = video ] || [ "$MODE" = request ] || [ "$MODE" = channel ]; then
 else
     HOST_OPEN="CINEVALE_OPEN=$DIR/film.mp4"; GUEST_OPEN=$HOST_OPEN
 fi
-if [ "$MODE" = linked ]; then # each side's own copy, linked to the same movie in its library.db, as the link button does
+if [ "$MODE" = torrent ]; then # the host's copy is in its Downloads folder, its torrent made here; the guest has none
+    mkdir -p "$DIR/h/Media" "$DIR/g"
+    mv "$DIR/film.mp4" "$DIR/h/Media/film.mp4"
+    LT_PY=python3
+    $LT_PY -c 'import libtorrent' 2>/dev/null || LT_PY=/opt/homebrew/bin/python3
+    $LT_PY -c 'import libtorrent' 2>/dev/null || { echo "skipped: no Python with libtorrent's bindings"; exit 77; }
+    INFO=$($LT_PY - "$DIR/h/Media/film.mp4" "$DIR/film.torrent" <<'PY'
+import os, sys, warnings
+warnings.simplefilter("ignore", DeprecationWarning)
+import libtorrent as lt
+fs = lt.file_storage(); lt.add_files(fs, sys.argv[1])
+t = lt.create_torrent(fs); lt.set_piece_hashes(t, os.path.dirname(sys.argv[1]))
+data = lt.bencode(t.generate()); open(sys.argv[2], "wb").write(data)
+print(lt.torrent_info(lt.bdecode(data)).info_hashes().v1)
+PY
+)
+    HPORT=$((30000 + $$ % 10000)); GPORT=$((HPORT + 1))
+    HOST_OPEN="CINEVALE_OPEN=$(cd "$DIR/h/Media" && pwd -P)/film.mp4"; GUEST_OPEN="CINEVALE_UNUSED="
+    HOST_TORRENT="CINEVALE_TORRENT_OFFLINE=$HPORT"; GUEST_TORRENT="CINEVALE_TORRENT_OFFLINE=$GPORT"
+fi
+if [ "$MODE" = linked ] || [ "$MODE" = torrent ]; then # each side's own copy, linked to the same movie in its library.db, as the link button does
     mkdir -p "$DIR/h" "$DIR/g"
-    cp "$DIR/film.mp4" "$DIR/g/my-copy.mp4"
-    python3 - "$DIR/h" "$DIR/film.mp4" "$DIR/g" "$DIR/g/my-copy.mp4" <<'PY'
+    if [ "$MODE" = linked ]; then
+        cp "$DIR/film.mp4" "$DIR/g/my-copy.mp4"
+        set -- "$DIR/h" "$DIR/film.mp4" "$DIR/g" "$DIR/g/my-copy.mp4"
+    else
+        set -- "$DIR/h" "$DIR/h/Media/film.mp4" # only the host has it; the guest's library is empty
+    fi
+    python3 - "$@" <<'PY'
 import hashlib, json, os, sqlite3, sys
 def file_hash(path): # MediaLinksData::fileHash: SHA-1 of the size, the first and the last 64 KB
     n = os.path.getsize(path); h = hashlib.sha1(str(n).encode())
@@ -101,20 +139,47 @@ for home, film in zip(sys.argv[1::2], sys.argv[2::2]):
                (os.path.realpath(film), size, digest))
     db.commit()
 PY
-    GUEST_OPEN="CINEVALE_UNUSED=" # the guest opens nothing: its copy opens when the host's state arrives
+    [ "$MODE" = linked ] && GUEST_OPEN="CINEVALE_UNUSED=" # the guest opens nothing: its copy opens when the host's state arrives
 fi
 
 # Web videos are off until turned on in Settings: on for both, as a user who wants them would have it.
 mkdir -p "$DIR/h" "$DIR/g"
 printf '[General]\nwebVideo=true\n' | tee "$DIR/h/config.ini" > "$DIR/g/config.ini"
+if [ "$MODE" = torrent ]; then # the guest downloads slower than the host could send (local peers limited too)
+    # Its real path (mktemp's /var is a link): the library keeps real paths, and the share finds the torrent by its path.
+    printf '[downloads]\nfolder=%s\n' "$(cd "$DIR/h/Media" && pwd -P)" >> "$DIR/h/config.ini"
+    printf '[downloads]\nfolder=%s/Media\ndownloadLimit=160\nlimitLocal=true\n' "$DIR/g" >> "$DIR/g/config.ini"
+fi
 
-env CINEVALE_HOME=$DIR/h CINEVALE_CREATE=$DIR/code CINEVALE_MEDIA=$MEDIA "$HOST_OPEN" "$FAKE" CINEVALE_TRACE=1 \
+env CINEVALE_HOME=$DIR/h CINEVALE_CREATE=$DIR/code CINEVALE_MEDIA=$MEDIA "$HOST_OPEN" "$FAKE" "$HOST_TORRENT" CINEVALE_TRACE=1 \
     CINEVALE_SCRIPT="$HOST" "$APP" 2> "$DIR/host.log" &
 HP=$!
-env CINEVALE_HOME=$DIR/g CINEVALE_JOIN=$DIR/code "$GUEST_OPEN" "$FAKE" CINEVALE_TRACE=1 \
+env CINEVALE_HOME=$DIR/g CINEVALE_JOIN=$DIR/code "$GUEST_OPEN" "$FAKE" "$GUEST_TORRENT" CINEVALE_TRACE=1 \
     CINEVALE_SCRIPT="$GUEST" "$APP" 2> "$DIR/guest.log" &
 GP=$!
+if [ "$MODE" = torrent ]; then # through the hooks, as the buttons would: the host seeds and shares, the guest downloads
+    $LT_PY - "$DIR" "$INFO" "$GPORT" "$HPORT" "$(cd "$(dirname "$0")" && pwd)" <<'PY' &
+import json, os, sys, time
+d, info, gport, hport, tests = sys.argv[1:]
+sys.path.insert(0, tests)
+from downloads_local import Hooks, wait
+for side in ("h", "g"):
+    wait(lambda: os.path.exists(os.path.join(d, side, "hooks.json")), 60)
+host, guest = Hooks(os.path.join(d, "h")), Hooks(os.path.join(d, "g"))
+print("host:", host("torrent=add:" + os.path.join(d, "film.torrent")), file=sys.stderr)
+seeding = wait(lambda: any(t["progress"] == 1 for t in host.json("torrents").get("items", [])), 60)
+print("host seeding:", bool(seeding), file=sys.stderr)
+# The guest adds the shared torrent (as Add to collection would) with the host as its peer: no DHT for torrents here.
+print("guest:", guest("torrent=add:magnet:?xt=urn:btih:%s&dn=film.mp4&x.pe=127.0.0.1:%s" % (info, hport)), file=sys.stderr)
+# Once the guest is in the room (let in, linked to the host), as a host shares after seeing them join.
+joined = wait(lambda: (lambda r: r.get("state") == "inRoom" and r.get("peers", 0) > 0)(guest.json("state").get("room", {})), 120)
+shared = joined and host("share=room:movie|949|-1|-1|Test") == "ok shared with the room"
+print("shared:", bool(shared), file=sys.stderr)
+PY
+    DP=$!
+fi
 wait $HP
+[ -n "${DP:-}" ] && wait $DP 2>/dev/null || true
 
 python3 - "$DIR" "$MODE" "$HOST" "$GUEST" <<'EOF'
 import bisect, statistics, sys
@@ -179,12 +244,22 @@ phases = {
     # The guest finds its copy and opens it once the host's state arrives (~3 s); the room holds play meanwhile.
     'linked': lambda: [('playing', 8, H[1], 150), ('paused', H[1] + 3, H[2] - 0.5, 50), ('paused after seek', H[2] + 3, H[3] - 0.5, 50),
              ('playing after seek', H[3] + 6, H[4], 150)],
+    # The guest opens the film once the offer and the host's state are in, then reads 30 s ahead (the room holds play
+    # meanwhile); after the seek it fetches the pieces there first and holds the room again. Measured once each is past.
+    'torrent': lambda: [('playing', H[1] - 15, H[1], 150), ('paused', H[1] + 3, H[2] - 0.5, 50),
+             ('playing after seek', H[4] - 12, H[4], 150)],
     'request': lambda: [('playing', 13, H[1], 150), ('paused', H[1] + 3, H[2] - 0.5, 50), ('paused after seek', H[2] + 3, H[3] - 0.5, 50),
              ('playing after seek', H[3] + 6, H[4], 150)],
     'free': lambda: [('guest on its own', G[1] + 2, G[2], -5000), ('synced to host', G[2] + 6, H[1], 150),
              ('host paused, guest plays on', H[1] + 3, H[2] - 1, -2000)],
 }[mode]()
 ok = True
+if mode == 'torrent': # the room really waited for the guest: the host stood paused while it was meant to play
+    held = [((int(p[1]) - t0) / 1000, p[3] == '1') for p in (l.split() for l in open(d + '/host.log')) if p and p[0] == 'trace']
+    for name, a, b in (('room held for the ready check', H[0] + 1, H[1]), ('room held after the seek', H[3], H[4])):
+        n = sum(1 for t, paused in held if a <= t < b and paused) / 4 # samples every 250 ms
+        ok &= n >= 2
+        print('%-28s %6.1f s paused while playing  (min 2)  %s' % (name, n, 'ok' if n >= 2 else 'FAIL'))
 for name, a, b, limit in phases:
     v = [g for s, g in gaps if a <= s < b]
     passed = bool(v) and (max(v) <= limit if limit > 0 else min(v) >= -limit)
