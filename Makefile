@@ -181,9 +181,15 @@ check-memory:
 	@$(call setup,$(TEST_FEATURES) hooks)
 	$(call sanitize,$(ASAN_BUILD),-fsanitize=address$(,)undefined -fno-sanitize-recover=undefined)
 	$(MAKE) --no-print-directory check-threads
+# TSan's reports go to files in $(TSAN_REPORTS), not to the apps' logs: a test that passed deletes its logs, and a
+# report there was once lost that way. Any file left fails the run, whether the tests passed or not.
+TSAN_REPORTS := $(TSAN_BUILD)/reports
 check-threads:
 	@$(call setup,$(TEST_FEATURES) hooks)
-	$(call sanitize,$(TSAN_BUILD),-fsanitize=thread,TSAN_OPTIONS="suppressions=$(CURDIR)/tests/tsan.supp")
+	@mkdir -p $(TSAN_REPORTS) && rm -f $(TSAN_REPORTS)/tsan.*
+	$(call sanitize,$(TSAN_BUILD),-fsanitize=thread,TSAN_OPTIONS="suppressions=$(CURDIR)/tests/tsan.supp:log_path=$(CURDIR)/$(TSAN_REPORTS)/tsan"); \
+	status=$$?; if ls $(TSAN_REPORTS)/tsan.* >/dev/null 2>&1; then \
+	echo "ThreadSanitizer reported (each file is one process's report):"; ls $(TSAN_REPORTS)/tsan.*; status=1; fi; exit $$status
 
 mobile:
 	@echo "make mobile: coming soon"

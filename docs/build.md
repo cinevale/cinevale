@@ -163,7 +163,8 @@ without clang-tidy, `brew install llvm` or `apt install clang-tidy`), `lifetime_
 `tests/quit_midway.py` (quits in the middle of casting, imports, loads, torrents and playback; run it in the ASan build
 to catch a use after free; a hang saves every thread's stack in its logs). Every test that drives the app also fails
 if the app's log holds a sanitizer report. `make check-threads` reads `tests/tsan.supp`, which lists only false
-reports from Qt not being built with ThreadSanitizer. AGENTS.md section 6 has the rules.
+reports from Qt not being built with ThreadSanitizer, and writes each report to a file in `build/tsan/reports/` rather
+than the app's log: any file there fails the run, even when every test passed (a passing test deletes its logs). AGENTS.md section 6 has the rules.
 
 `ctest` also runs `tests/feature_builds.py`, which builds a few feature sets beside the test build (in
 `build/test/feature-builds/`) and checks that each holds only its own parts and starts without QML errors. The first run
