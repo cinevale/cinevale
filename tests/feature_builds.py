@@ -39,6 +39,7 @@ OWNER = {
     "RequestButton": "requests", "RequestsPage": "requests", "RequestsSettings": "requests",
     "Tray": "tray", "TraySettings": "tray", "Autostart": "tray",
     "Sharing": ("available", "downloads"),  # a tuple: in a build with all of them
+    "SandboxStatus": "sandbox", "SandboxSettings": "sandbox",
 }
 QML_TROUBLE = ("qrc:", "ReferenceError", "TypeError", "is not a type", "is not defined", "Cannot assign", "Cannot read")
 

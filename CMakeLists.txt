@@ -122,7 +122,9 @@ endif()
 if(CINEVALE_SANDBOX)
     # The app's side: starting boxes, the link to them, and the jobs they do (handover/sandbox-design.md).
     list(APPEND app_sources src/sandbox/Wire.h src/sandbox/Channel.h src/sandbox/Channel.cpp src/sandbox/Lockdown.h
-        src/sandbox/Box.h src/sandbox/Box.cpp src/sandbox/MediaJobs.h src/sandbox/MediaJobs.cpp)
+        src/sandbox/Box.h src/sandbox/Box.cpp src/sandbox/MediaJobs.h src/sandbox/MediaJobs.cpp src/sandbox/SandboxStatus.h
+        src/sandbox/SandboxStatus.cpp)
+    list(APPEND app_qml src/qml/sandbox/SandboxSettings.qml)
 endif()
 if(CINEVALE_LIBRARY)
     list(APPEND app_qml src/qml/library/LibraryView.qml src/qml/library/LibraryHeader.qml
