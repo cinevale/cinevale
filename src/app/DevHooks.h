@@ -205,7 +205,14 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
         }
         const bool hovered = item->property("hovered").toBool();
         QPointer<QQuickItem> target(item);
-        QTimer::singleShot(300, window, [root, window, target, dialog, at, hovered, arg, reply, mode] {
+        QTimer::singleShot(300, window, [root, window, target, dialog, at0 = at, hovered, arg, reply, mode] {
+            // Where it is now: a list that changed meanwhile (a TV found again) moves its rows, and a press at the old
+            // spot would land on whatever is there instead.
+            const QPointF at = target ? target->mapToScene(QPointF(target->width() / 2, target->height() / 2)) : at0;
+            if (at != at0) {
+                QMouseEvent move(QEvent::MouseMove, at, at, window->mapToGlobal(at), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &move);
+            }
             QMouseEvent press(QEvent::MouseButtonPress, at, at, window->mapToGlobal(at), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
             QCoreApplication::sendEvent(window, &press);
             const bool pressed = target && target->property("pressed").toBool();

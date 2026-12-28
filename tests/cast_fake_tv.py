@@ -422,8 +422,16 @@ def main():
         h("play")
         time.sleep(1)
         check(cast_button().startswith("ok"), "the cast button is there again")
-        time.sleep(0.5)
-        check(h("click=castTo:Cast Test TV").startswith("ok"), "picking the Cast TV again")
+        picks = []  # until the press lands on it: its menu fades in ("still opening"), and a press elsewhere closes it
+
+        def pick():
+            picks.append(h("click=castTo:Cast Test TV"))
+            if "pressed 1" in picks[-1]:
+                return True
+            if "no such item" in picks[-1] or "pressed 0" in picks[-1]:
+                cast_button()  # the menu closed: open it again
+            return False
+        check(bool(wait(pick, 10)), "picking the Cast TV again (%s)" % (picks[-1][:120] if picks else "no answer"))
         check(bool(wait(lambda: state().get("state") == "playing", 20)), "playing on the TV before it disappears")
         time.sleep(1.5)
         at = state().get("position", 0)

@@ -76,7 +76,7 @@ Commands are `name` or `name=value`.
 | Rooms | `room=create[:host\|all\|free]`, `room=join:<code>`, `room=leave`, `room=chat:<text>`, `room=approve:<id>`, `room=deny:<id>`, `room=kick:<id>`, `room=host:<id>`, `room=end`, `room=newcode`, `room=close`, `room=sync`, `room=panel:on\|off` |
 | App | `close` (as the window's button; with downloads or the tray it only hides the window, and starting the app again shows it), `quit`; with the tray, `tray` (its menu: `-` separators, `(…)` status lines) and `tray=<item text>` (press it: `Open Cinevale`, `Downloads`, `Leave the room`, `Quit Cinevale`...) |
 
-A click answers with what happened: `hovered`, `pressed` (the press landed), and which item took the press; for a
+A click presses where the item is at that moment (rows that moved meanwhile are followed) and answers with what happened: `hovered`, `pressed` (the press landed), and which item took the press; for a
 button in a dialog also `still pressed at release` and `dialog open after`. A dialog still fading in answers `error ...
 its dialog is still opening; try again`. To know a dialog's button really ran, wait for `dialog open after 0`: a press
 can be taken away before its release, so `pressed 1` alone isn't a click.
