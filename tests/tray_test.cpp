@@ -33,10 +33,10 @@ static void carryOver()
 {
 #ifdef Q_OS_MACOS
     const QString dir = QDir::homePath() + "/Library/LaunchAgents", old = dir + "/org.openchief.openrave.plist",
-                  ours = dir + "/org.openchief.kinora.plist";
+                  ours = dir + "/org.openchief.cinevale.plist";
 #else
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/autostart",
-                  old = dir + "/openrave.desktop", ours = dir + "/kinora.desktop";
+                  old = dir + "/openrave.desktop", ours = dir + "/cinevale.desktop";
 #endif
     expect(put(old, "old"), "carry over: set up");
     {
@@ -55,13 +55,13 @@ static void carryOver()
         Autostart a;
         expect(!a.enabled() && !QFileInfo::exists(ours), "carry over: neither: nothing is written");
     }
-    expect(put(old, "old"), "carry over: KINORA_HOME, set up");
-    qputenv("KINORA_HOME", QDir::homePath().toUtf8());
+    expect(put(old, "old"), "carry over: CINEVALE_HOME, set up");
+    qputenv("CINEVALE_HOME", QDir::homePath().toUtf8());
     {
         Autostart a;
-        expect(!a.enabled() && QFileInfo::exists(old), "carry over: a copy with its own KINORA_HOME leaves the old entry alone");
+        expect(!a.enabled() && QFileInfo::exists(old), "carry over: a copy with its own CINEVALE_HOME leaves the old entry alone");
     }
-    qunsetenv("KINORA_HOME");
+    qunsetenv("CINEVALE_HOME");
     QFile::remove(old);
     expect(put(old, "old"), "carry over: can't write, set up");
     QFile::setPermissions(dir, QFile::ReadOwner | QFile::ExeOwner);
@@ -76,8 +76,8 @@ static void carryOver()
 
 int main(int argc, char *argv[])
 {
-    const QString plist = AutostartEntry::plist(QStringLiteral("/Apps/Open & <Rave>.app/Contents/MacOS/kinora"));
-    expect(plist.contains(QStringLiteral("<string>/Apps/Open &amp; &lt;Rave&gt;.app/Contents/MacOS/kinora</string><string>--login</string>")),
+    const QString plist = AutostartEntry::plist(QStringLiteral("/Apps/Open & <Rave>.app/Contents/MacOS/cinevale"));
+    expect(plist.contains(QStringLiteral("<string>/Apps/Open &amp; &lt;Rave&gt;.app/Contents/MacOS/cinevale</string><string>--login</string>")),
            "plist: the path is escaped, then --login");
     expect(plist.contains(QStringLiteral("<key>RunAtLoad</key><true/>")), "plist: runs at login");
 
@@ -89,7 +89,7 @@ int main(int argc, char *argv[])
 #ifndef Q_OS_WIN
     QTemporaryDir home;
     qputenv("HOME", home.path().toUtf8());
-    qunsetenv("KINORA_HOME"); // set, nothing would be carried over (checked below)
+    qunsetenv("CINEVALE_HOME"); // set, nothing would be carried over (checked below)
     qputenv("XDG_CONFIG_HOME", (home.path() + "/.config").toUtf8());
     QCoreApplication app(argc, argv); // AutostartEntry::program()
     carryOver();

@@ -10,7 +10,7 @@
 #include <QStringList>
 #include <QUrl>
 
-// One extension: a folder in <Kinora home>/extensions with an extension.json (the build feature "extensions"):
+// One extension: a folder in <Cinevale home>/extensions with an extension.json (the build feature "extensions"):
 //   { "name": "Skip intro", "description": "...", "version": "1.0",
 //     "mpv": ["skip-intro.lua"],          // mpv scripts (.lua or .js), relative to the folder
 //     "controlsPlayback": true,          // its scripts seek/pause/change speed: kept out of rooms we don't control

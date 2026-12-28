@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Kinora
+Name=Cinevale
 Comment=Watch videos, alone or together
-Exec=kinora %F
-Icon=kinora
+Exec=cinevale %F
+Icon=cinevale
 Categories=AudioVideo;Video;Player;
 MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;
 Terminal=false

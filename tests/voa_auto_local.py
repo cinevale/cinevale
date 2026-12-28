@@ -53,7 +53,7 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     app = sys.argv[1]
-    work = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(prefix="kinora-voa-auto-")
+    work = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(prefix="cinevale-voa-auto-")
     seed, home, dl, movies = (os.path.join(work, x) for x in ("seed", "home", "dl", "lib/Movies"))
     os.makedirs(home, exist_ok=True)
     seeder = lt.session({"listen_interfaces": "127.0.0.1:0", "enable_dht": False, "enable_lsd": False,
@@ -102,8 +102,8 @@ def main():
                       "episode_groups": {"results": []}}, "append_to_response=alternative_titles%2Cepisode_groups")
     for n, aired in ((1, "2020-01-01"), (2, "2025-01-01"), (3, soon)):
         cache("tv/5005/season/%d" % n, {"episodes": [{"episode_number": e, "air_date": aired, "name": "Episode %d" % e} for e in (1, 2)]})
-    env = dict(os.environ, KINORA_HOME=home, KINORA_TORRENT_OFFLINE=str(app_port), KINORA_VOA_STALL_SECONDS="20",
-               KINORA_VOA_BACKLOG_MS="3600000")  # backlog steps only when asked below; no day's wait between searches
+    env = dict(os.environ, CINEVALE_HOME=home, CINEVALE_TORRENT_OFFLINE=str(app_port), CINEVALE_VOA_STALL_SECONDS="20",
+               CINEVALE_VOA_BACKLOG_MS="3600000")  # backlog steps only when asked below; no day's wait between searches
     if os.path.exists(os.path.join(home, "hooks.json")):
         os.remove(os.path.join(home, "hooks.json"))
     proc = subprocess.Popen([app], env=env, stdout=open(os.path.join(work, "app.log"), "a"), stderr=subprocess.STDOUT)

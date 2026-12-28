@@ -1,4 +1,4 @@
-# Developing Kinora
+# Developing Cinevale
 
 For people changing the code. The rules for working on it, for people and agents alike, are in
 [`AGENTS.md`](../AGENTS.md); building is in [build.md](build.md).
@@ -21,8 +21,8 @@ For people changing the code. The rules for working on it, for people and agents
 | `p2p/` | P2P core (Bare package, `rooms`): rooms, invite codes, authentication, join approval, signed room ledger (`roomstate.js`) |
 | `resolver/` | Web-video lookup (Bare package, `web-video`): `resolve.mjs` and `playlist.js`, run in its own process |
 | `docs/` | `build.md` (building), `features.md` (what each part does), `development.md` (this page) |
-| `AGENTS.md` | The rules for developing Kinora, for people and agents (`CLAUDE.md` points to it) |
-| `skills/`, `.claude-plugin/` | A Claude Code plugin: the `kinora:hooks` skill controls a running app (a build with `hooks`). Install with `/plugin install kinora --marketplace openchief/kinora` |
+| `AGENTS.md` | The rules for developing Cinevale, for people and agents (`CLAUDE.md` points to it) |
+| `skills/`, `.claude-plugin/` | A Claude Code plugin: the `cinevale:hooks` skill controls a running app (a build with `hooks`). Install with `/plugin install cinevale --marketplace openchief/cinevale` |
 | `tests/` | C++ unit tests (`*_test.cpp`: IPTV, casting, downloads, VOA, extension manifests and more), the feature menu's and setup's tests, `feature_builds.py` (each feature set holds only its own parts), `watch_party.sh` (two app instances watching together) and `fake_resolve.mjs` (its stand-in for web-video lookups), pretend TVs (`fake_cast_tv.py`, `fake_dlna_tv.py`) and the casting tests, `downloads_local.py` (torrents seeded here), and the VOA tests with a pretend Prowlarr, SABnzbd and NZBGet (`voa_*.py`) |
 | `scripts/` | `choose_features.py` (the feature menu), `setup.py` (what a build needs), and macOS packaging: removing Qt add-ons that can't load, signing |
 | `packaging/` | The container builds: `linux/` (AppImage and Flatpak), `windows/` (the cross-build) |

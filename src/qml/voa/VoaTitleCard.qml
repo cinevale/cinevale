@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // One of VOA's titles on its grid: a tall poster with a thin status bar along its foot, then its name, year and status.
 AbstractButton {

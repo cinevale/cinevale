@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // Settings → VOA → quality profiles and custom formats (build feature "voa", VoaProfiles.h): edit them here or in
 // <home>/voa-profiles.json. Every change is saved at once, checked as the file is.
@@ -130,7 +130,7 @@ ColumnLayout {
     }
 
     Label { text: qsTr("Custom formats"); color: Theme.textSecondary; font.weight: Font.DemiBold; Layout.topMargin: 16 }
-    Note { text: qsTr("A name and a pattern a release's name must match (or, turned around, must not), scored in each profile above. Other conditions (group, resolution, source, codec, HDR, required) can be set in voa-profiles.json in Kinora's data folder.") }
+    Note { text: qsTr("A name and a pattern a release's name must match (or, turned around, must not), scored in each profile above. Other conditions (group, resolution, source, codec, HDR, required) can be set in voa-profiles.json in Cinevale's data folder.") }
     Repeater {
         model: Indexers.formats
         delegate: RowLayout {

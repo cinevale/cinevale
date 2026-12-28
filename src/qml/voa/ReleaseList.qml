@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // The last search's releases (Indexers.results), best first: quality, size, seeds and where from, and Grab, which
 // sends one to the download client. Those that don't match what was asked for are hidden unless "Show all" is on.

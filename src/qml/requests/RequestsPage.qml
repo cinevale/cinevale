@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // The library's Requests section (build feature "requests", with "voa"): what was requested from title pages, newest
 // first, each with where it is (looking for it, downloading, waiting for its release, available), Open in VOA and

@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import Kinora
+import Cinevale
 
 // Modal dialog on the app surface with a 1px divider border and a large title.
 Dialog {

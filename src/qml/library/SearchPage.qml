@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import Kinora
+import Cinevale
 
 // Movies and series matching the search, as a grid of cards.
 GridView {

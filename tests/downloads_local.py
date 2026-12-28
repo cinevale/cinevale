@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The download client end to end, on this computer only. Built in: a libtorrent seeder here serves files it made up,
-Kinora downloads them from a magnet that names that seeder (x.pe) and from a .torrent file, with the DHT, trackers
-and the router off (KINORA_TORRENT_OFFLINE). Checks the file arrives whole, pause and resume, that torrents come back
+Cinevale downloads them from a magnet that names that seeder (x.pe) and from a .torrent file, with the DHT, trackers
+and the router off (CINEVALE_TORRENT_OFFLINE). Checks the file arrives whole, pause and resume, that torrents come back
 after a restart, and remove with its files. Then the same through a pretend qBittorrent (its Web API, here): login,
 add with our category and limits, the list, pause, remove, and a wrong password.
 
@@ -90,7 +90,7 @@ def wait(predicate, seconds):
 
 
 class FakeQbt(http.server.BaseHTTPRequestHandler):
-    """qBittorrent's Web API v2, as much as Kinora uses: one user, torrents in categories, a log of what was asked."""
+    """qBittorrent's Web API v2, as much as Cinevale uses: one user, torrents in categories, a log of what was asked."""
     password = "secret"
     torrents = [{"hash": "1" * 40, "name": "Someone else's torrent", "category": "", "state": "uploading"}]
     categories = set()
@@ -205,7 +205,7 @@ def options(start, quit, home, folder, magnet):
 
 
 def qbittorrent(start, quit, home, app_port):
-    """The same client through the pretend qBittorrent: what Kinora sends it and shows of it."""
+    """The same client through the pretend qBittorrent: what Cinevale sends it and shows of it."""
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeQbt)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = "http://127.0.0.1:%d/" % server.server_port
@@ -230,7 +230,7 @@ def qbittorrent(start, quit, home, app_port):
         sent = next((f for p, f in FakeQbt.asked if p == "/api/v2/torrents/add"), {})
         check(sent.get("dlLimit") == str(100 * 1024) and sent.get("upLimit") == "0" and sent.get("sequentialDownload") == "true",
               "qBittorrent: sent with our speed limits and download order")
-        check(sent.get("category") == "kinora" and sent.get("ratioLimit") == "2" and sent.get("seedingTimeLimit") == str(3 * 24 * 60),
+        check(sent.get("category") == "cinevale" and sent.get("ratioLimit") == "2" and sent.get("seedingTimeLimit") == str(3 * 24 * 60),
               "qBittorrent: sent with our category and seeding limits")
         check(added is not None and added["id"] == "ab" * 20 and added["state"] == "downloading" and added["peers"] == 2,
               "qBittorrent: listed with its state and peers")
@@ -249,7 +249,7 @@ def qbittorrent(start, quit, home, app_port):
         proc, h = start()
         check(wait(lambda: [t["id"] for t in h.json("torrents")["items"]] == ["2" * 40], 10),
               "qBittorrent: a torrent in the category before the rename is listed")
-        check([t["category"] for t in FakeQbt.torrents] == ["", "kinora"],
+        check([t["category"] for t in FakeQbt.torrents] == ["", "cinevale"],
               "qBittorrent: moved into ours, and no one else's torrent touched")
         quit(proc, h)
     finally:
@@ -274,7 +274,7 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     app = sys.argv[1]
-    work = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(prefix="kinora-downloads-")
+    work = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(prefix="cinevale-downloads-")
     src, home, folder = (os.path.join(work, d) for d in ("seed", "home", "downloads"))
     for d in (src, home):
         os.makedirs(d, exist_ok=True)
@@ -303,7 +303,7 @@ def main():
     with socket.socket() as s:  # a free port for the app, so the seeder can reach it for the .torrent (no x.pe there)
         s.bind(("127.0.0.1", 0))
         app_port = s.getsockname()[1]
-    env = dict(os.environ, KINORA_HOME=home, KINORA_TORRENT_OFFLINE=str(app_port))
+    env = dict(os.environ, CINEVALE_HOME=home, CINEVALE_TORRENT_OFFLINE=str(app_port))
     log = open(os.path.join(work, "app.log"), "a")
 
     def start():

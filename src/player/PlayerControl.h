@@ -8,7 +8,7 @@
 
 #include "MpvPlayer.h"
 
-#ifdef KINORA_CAST
+#ifdef CINEVALE_CAST
 class CastSession;
 #endif
 
@@ -90,7 +90,7 @@ protected:
     bool m_wantPlay = false; // play was pressed (actual playing also needs nobody to be buffering)
     double m_rate = 1; // the speed we play (and, as a room's host, send)
     bool m_webVideo = false;
-#ifdef KINORA_CAST
+#ifdef CINEVALE_CAST
     QPointer<CastSession> m_cast; // SyncController drives it too: a room member's TV follows the host
 #endif
 

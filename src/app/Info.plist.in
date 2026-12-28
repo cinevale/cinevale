@@ -39,6 +39,6 @@
 
 	<key>NSSupportsAutomaticGraphicsSwitching</key>
 	<true/>
-${KINORA_PLIST_EXTRA}
+${CINEVALE_PLIST_EXTRA}
 </dict>
 </plist>

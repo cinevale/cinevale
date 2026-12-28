@@ -31,9 +31,9 @@ const hash = (ns, code) => {
 }
 
 // Hashed and namespaced, so DHT nodes see a topic, not the code.
-const topic = (code) => hash('kinora/invite/v3:', code)
+const topic = (code) => hash('cinevale/invite/v3:', code)
 
 // The key both sides prove the code with. Not the topic: DHT nodes see that.
-const key = (code) => hash('kinora/invite-key/v2:', code)
+const key = (code) => hash('cinevale/invite-key/v2:', code)
 
 module.exports = { generate, normalize, topic, key }

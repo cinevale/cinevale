@@ -104,7 +104,7 @@ class App:
     def __init__(self, app, home, env=None):
         self.home = home
         self.log = os.path.join(home, "app.log")
-        self.proc = subprocess.Popen([app], env=dict(os.environ, KINORA_HOME=home, **(env or {})),
+        self.proc = subprocess.Popen([app], env=dict(os.environ, CINEVALE_HOME=home, **(env or {})),
                                      stdout=open(self.log, "w"), stderr=subprocess.STDOUT)
         if not wait(lambda: os.path.exists(os.path.join(home, "hooks.json")) or self.proc.poll() is not None, 60) \
                 or self.proc.poll() is not None:
@@ -305,9 +305,9 @@ def cast_probe(ctx):
     description, _ = fake_tv(ctx, "fake_dlna_tv.py", r"description at (http://\S+)", "--name", "Quit Test DLNA", "--no-ssdp")
     streams = Streams(ctx.work)
     ctx.cleanup.append(streams.release)
-    app = ctx.start(KINORA_CAST_DEVICE=description)
+    app = ctx.start(CINEVALE_CAST_DEVICE=description)
     pick_tv(app, "dlna", "Quit Test DLNA")
-    # A link opens here first; then it goes to the TV, which (DLNA) only takes streams through Kinora: probed first.
+    # A link opens here first; then it goes to the TV, which (DLNA) only takes streams through Cinevale: probed first.
     app.h("open=" + streams.base + "/film.mp4")
     if not wait(streams.held.is_set, 30):
         raise RuntimeError("the cast probe never asked for the stream (agents seen: %s)" % sorted(set(streams.agents)))
@@ -323,7 +323,7 @@ def cast_stream(ctx):
                     "-i", "sine=frequency=440", "-t", "60", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
                     "-c:a", "ac3", film], check=True)
     port, log = fake_tv(ctx, "fake_cast_tv.py", r"Cast on port (\d+)", "--name", "Quit Test TV", "--no-mdns")
-    app = ctx.start(KINORA_CAST_DEVICE="127.0.0.1:%s:Quit Test TV" % port)
+    app = ctx.start(CINEVALE_CAST_DEVICE="127.0.0.1:%s:Quit Test TV" % port)
     pick_tv(app, "cast", "Quit Test TV")
     app.h("cast=file:" + film)
     st = wait(lambda: app.h.json("cast=state").get("state") == "playing" and app.h.json("cast=state"), 30)
@@ -518,7 +518,7 @@ def torrent_downloading(ctx):
     folder = os.path.join(ctx.work, "downloads")
     # 64 KB/s, on this computer too: 16 MB stays downloading for minutes.
     open(os.path.join(ctx.home, "config.ini"), "w").write("[downloads]\nfolder=%s\ndownloadLimit=64\nlimitLocal=true\n" % folder)
-    app = ctx.start(KINORA_TORRENT_OFFLINE="1")
+    app = ctx.start(CINEVALE_TORRENT_OFFLINE="1")
     if app.h("torrent=add:" + magnet) != "ok torrent added":
         raise RuntimeError("the torrent wasn't added")
 
@@ -620,17 +620,17 @@ def rooms(app_path, work):
     film = clip(os.path.join(work, "film.mp4"), 240)
 
     def pair(label, guests=1):
-        """A host with the film, in a room that lets everyone in (KINORA_CREATE), and guests that join it by its
-        code (KINORA_JOIN) with their own copy of it, as tests/watch_party.sh starts them."""
+        """A host with the film, in a room that lets everyone in (CINEVALE_CREATE), and guests that join it by its
+        code (CINEVALE_JOIN) with their own copy of it, as tests/watch_party.sh starts them."""
         base = tempfile.mkdtemp(dir=work, prefix=label + "-")
         code = os.path.join(base, "code")
         homes = [os.path.join(base, n) for n in ["host"] + ["guest%d" % i for i in range(guests)]]
         for d in homes:
             os.makedirs(d)
-        host = App(app_path, homes[0], {"KINORA_CREATE": code, "KINORA_MEDIA": "host", "KINORA_OPEN": film})
+        host = App(app_path, homes[0], {"CINEVALE_CREATE": code, "CINEVALE_MEDIA": "host", "CINEVALE_OPEN": film})
         if not wait(lambda: os.path.exists(code), 120):
             raise RuntimeError("no room code (is the DHT reachable?)")
-        return base, host, [App(app_path, d, {"KINORA_JOIN": code, "KINORA_OPEN": film}) for d in homes[1:]]
+        return base, host, [App(app_path, d, {"CINEVALE_JOIN": code, "CINEVALE_OPEN": film}) for d in homes[1:]]
 
     def finish(name, apps, base, note=""):
         problems = []
@@ -695,7 +695,7 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     app_path = sys.argv[1]
-    work = tempfile.mkdtemp(prefix="kinora-quit-")
+    work = tempfile.mkdtemp(prefix="cinevale-quit-")
     if sys.argv[2:] == ["--rooms"]:
         rooms(app_path, work)
     else:

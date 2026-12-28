@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Windows libraries for the cross build (packaging/windows/Dockerfile): MSYS2's clang64 packages of what Kinora links
+"""Windows libraries for the cross build (packaging/windows/Dockerfile): MSYS2's clang64 packages of what Cinevale links
 (Qt, libmpv, FFmpeg), with everything they depend on, unpacked into a folder. They're built with clang, libc++ and the
 UCRT, as llvm-mingw builds, so they link with it.
 

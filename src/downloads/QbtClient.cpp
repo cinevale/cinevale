@@ -16,8 +16,8 @@
 namespace {
 constexpr int Timeout = 10000;
 constexpr qint64 MaxList = 16 * 1024 * 1024;
-const QString Category = QStringLiteral("kinora");
-const QString OldCategory = QStringLiteral("openrave"); // the category of Kinora's torrents before its rename (adoptOld)
+const QString Category = QStringLiteral("cinevale");
+const QString OldCategory = QStringLiteral("openrave"); // the category of Cinevale's torrents before its rename (adoptOld)
 } // namespace
 
 QbtClient::QbtClient(const QUrl &base, const QString &user, const QString &password, QObject *parent)
@@ -194,7 +194,7 @@ QString QbtClient::addMagnet(const QString &magnet)
 QString QbtClient::addTorrentFile(const QByteArray &data)
 {
     if (data.isEmpty() || data.size() > DownloadsData::MaxTorrentFile || !data.startsWith('d')) // bencoded: a dictionary
-        return tr("That isn't a torrent file Kinora can read.");
+        return tr("That isn't a torrent file Cinevale can read.");
     return addForm({}, data);
 }
 

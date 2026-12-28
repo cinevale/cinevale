@@ -11,7 +11,7 @@
 
 class QNetworkReply;
 
-// The user's own qBittorrent, over its Web API (v2), instead of the built-in client. Only torrents in its "kinora"
+// The user's own qBittorrent, over its Web API (v2), instead of the built-in client. Only torrents in its "cinevale"
 // category are listed and touched, so the rest of the user's torrents stay theirs. Polled every 2 s.
 class QbtClient : public DownloadBackend
 {

@@ -1,6 +1,6 @@
 import QtQml
 import QtQuick
-import Kinora
+import Cinevale
 
 // Movies and series from TMDB (build feature "movies"): Discover, Movies and Series, their genres, title pages and
 // search, for LibraryView, which makes this only in builds with movies.
@@ -92,7 +92,7 @@ QtObject {
     }
     readonly property Component titlePage: Component {
         TitlePage {
-            objectName: "titlePage" // DevHooks: KINORA_SCROLL
+            objectName: "titlePage" // DevHooks: CINEVALE_SCROLL
             sidePadding: pages.library.sidePadding
             onOpen: (type, id) => pages.library.openTitle(type, id)
             onPlayTrailer: (videoId, title, player) => pages.library.playTrailer(videoId, title, player)

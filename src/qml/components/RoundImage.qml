@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Window
-import Kinora
+import Cinevale
 
 // Artwork cropped to fill, with rounded corners, fading in once loaded. The artwork provider crops and rounds it as it
 // decodes (image://art/round<r>/...), at the size shown: one plain texture, no mask or offscreen pass per picture.

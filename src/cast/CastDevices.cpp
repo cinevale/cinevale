@@ -36,10 +36,10 @@ CastDevices::CastDevices(QObject *parent) : QObject(parent)
     connect(&m_ask, &QTimer::timeout, this, &CastDevices::ask);
     connect(&m_socket, &QUdpSocket::readyRead, this, &CastDevices::read);
     connect(&m_ssdp, &QUdpSocket::readyRead, this, &CastDevices::readSsdp);
-    // Hooks builds only (tests): KINORA_CAST_DEVICE lists a TV without asking the network, for machines where
+    // Hooks builds only (tests): CINEVALE_CAST_DEVICE lists a TV without asking the network, for machines where
     // multicast doesn't get through (a test's pretend TV on 127.0.0.1). Never forgotten. <host>:<port>:<name> for a Cast
     // device; a DLNA renderer's description link (http://...) for one of those.
-    const QStringList givens = BuildFeatures::Hooks ? qEnvironmentVariable("KINORA_CAST_DEVICE").split(QLatin1Char(';'), Qt::SkipEmptyParts)
+    const QStringList givens = BuildFeatures::Hooks ? qEnvironmentVariable("CINEVALE_CAST_DEVICE").split(QLatin1Char(';'), Qt::SkipEmptyParts)
                                                     : QStringList();
     for (const QString &given : givens) {
       if (given.startsWith(QLatin1String("http://"))) {
@@ -49,7 +49,7 @@ CastDevices::CastDevices(QObject *parent) : QObject(parent)
         const QStringList parts = given.split(QLatin1Char(':'));
         if (parts.size() >= 3 && !QHostAddress(parts[0]).isNull() && parts[1].toUInt() > 0) {
             const QString name = clean(parts.mid(2).join(QLatin1Char(':')));
-            m_devices.insert(QStringLiteral("env:") + name, {QStringLiteral("env:") + name, name, QStringLiteral("Set by KINORA_CAST_DEVICE"),
+            m_devices.insert(QStringLiteral("env:") + name, {QStringLiteral("env:") + name, name, QStringLiteral("Set by CINEVALE_CAST_DEVICE"),
                                                              QHostAddress(parts[0]), quint16(parts[1].toUInt()), std::numeric_limits<qint64>::max()});
         }
       }
@@ -144,7 +144,7 @@ void CastDevices::readSsdp()
         const QNetworkDatagram d = m_ssdp.receiveDatagram(4096);
         const QHostAddress from(d.senderAddress().toIPv4Address());
         const QUrl location(DlnaData::answer(d.data()).value(QStringLiteral("location")));
-        // Its description only from where it answered: a made-up LOCATION can't send Kinora to another machine.
+        // Its description only from where it answered: a made-up LOCATION can't send Cinevale to another machine.
         if (from.isNull() || location.scheme() != QLatin1String("http") || QHostAddress(location.host()) != from)
             continue;
         bool known = false;

@@ -1,19 +1,19 @@
 ---
 name: hooks
-description: Control a running Kinora video player through its hooks socket - play files, links and IPTV channels, pause, seek, change volume, tracks, full screen, browse the library, star favourites, run rooms, take screenshots, and read the player's state. Use when the user asks to do something in a running Kinora app (built with FEATURES=hooks, e.g. make test), or to check or test the app the way a user would. Not for Settings, which hooks can't touch.
+description: Control a running Cinevale video player through its hooks socket - play files, links and IPTV channels, pause, seek, change volume, tracks, full screen, browse the library, star favourites, run rooms, take screenshots, and read the player's state. Use when the user asks to do something in a running Cinevale app (built with FEATURES=hooks, e.g. make test), or to check or test the app the way a user would. Not for Settings, which hooks can't touch.
 ---
 
-# Controlling Kinora with hooks
+# Controlling Cinevale with hooks
 
 A build with the `hooks` feature (every `make test` build, or `make build FEATURES="... hooks"`) listens on a local
 socket that only the user's account can open. While it runs, it writes the socket's path and a random token to
-`<home>/hooks.json`, where `<home>` is `$KINORA_HOME` if set, else `~/.kinora`. The file is removed when the app
+`<home>/hooks.json`, where `<home>` is `$CINEVALE_HOME` if set, else `~/.cinevale`. The file is removed when the app
 quits, and when the user turns **Allow hooks** off in Settings. Hooks are experimental.
 
 ## Talking to it
 
 1. Read `<home>/hooks.json`: `{"socket": "<path>", "token": "<hex>", "pid": <n>}`.
-2. Connect to `socket` (a Unix socket on macOS and Linux; a named pipe `\\.\pipe\kinora-hooks-<pid>` on Windows).
+2. Connect to `socket` (a Unix socket on macOS and Linux; a named pipe `\\.\pipe\cinevale-hooks-<pid>` on Windows).
 3. Send the token as the first line. The app answers `ok ready`, or `error bad token` and closes.
 4. Send one command per line. Each gets exactly one line back: `ok <result>` or `error <why>`.
 
@@ -22,7 +22,7 @@ Send a batch like this (no files needed; pass the commands as arguments):
 ```sh
 python3 - state "section=iptv" "key=Down" <<'PY'
 import json, os, socket, sys
-home = os.environ.get("KINORA_HOME") or os.path.expanduser("~/.kinora")
+home = os.environ.get("CINEVALE_HOME") or os.path.expanduser("~/.cinevale")
 try:
     info = json.load(open(os.path.join(home, "hooks.json")))
 except OSError:
@@ -53,12 +53,12 @@ PY
 Without Python (macOS, Linux), `nc` works too:
 
 ```sh
-H=${KINORA_HOME:-~/.kinora}/hooks.json
+H=${CINEVALE_HOME:-~/.cinevale}/hooks.json
 { printf '%s\nstate\n' "$(jq -r .token $H)"; sleep 1; } | nc -U "$(jq -r .socket $H)"  # nc quits when input ends: give it a moment
 ```
 
-To start an app to control: `make test`, then run `build/test/kinora.app/Contents/MacOS/kinora &` (macOS) or
-`build/test/kinora &`, and wait until `hooks.json` appears. With `KINORA_HOME=<scratch dir>` the user's own data
+To start an app to control: `make test`, then run `build/test/cinevale.app/Contents/MacOS/cinevale &` (macOS) or
+`build/test/cinevale &`, and wait until `hooks.json` appears. With `CINEVALE_HOME=<scratch dir>` the user's own data
 stays untouched. Don't launch or quit the user's own running app unless they ask.
 
 ## Commands
@@ -72,9 +72,9 @@ Commands are `name` or `name=value`.
 | Playing | `open=<link>` (as pasted), `file=<path>`, `channel=<iptv-org id>` (its best stream), `stream=<n>`, `play`, `pause`, `toggle`, `seek=<s>`, `skip=<±s>`, `golive`, `rate=<x>`, `record[=on|off]` (to `<home>/recordings`), `volume=<0-100>`, `mute[=on\|off]`, `audio=<id>`, `sub=<id>` (`sub=0` turns captions off), `subfile=<path>`, `quality=<height>`, `aspect=<w:h>` (empty for the source's), `crop=`, `fill=on\|off`, `fullscreen[=on\|off]`, `size=<w>x<h>` (the window, no longer maximised: to check narrow layouts), `player` (show the full player), `stop` |
 | Library | `section=` discover, movies, series, iptv, favorites, available, requests or downloads; `search=<text>`; `category=<id>` (a TMDB genre id or an iptv-org category); `title=movie/<id>` or `tv/<id>`; `trailer`; `favorite` (stars or unstars what's showing) or `favorite=movie/<id>`, `tv/<id>`, `channel/<id>`; `link=<path>` (link a file, or a series' folder, to the title page showing) and `links` (what's linked); with cast, `cast` (the TVs found), `cast=to:<id>`, `cast=file:<path>`, `cast=play|pause|stop|state`, `cast=seek:<s>`, `cast=volume:<0-100>`, `cast=file:<path>|start=<s>|audio=<stream>|subs=<file or #stream>` (test against `tests/fake_cast_tv.py`, not someone's TV); click `castButton`, then `castTo:<TV name>`, `castHere` or `castStop`; `back` (as Esc); `country=<code>`; `showall=on\|off` |
 | Downloads | `torrents` (JSON: client, problem, items with id, name, state, progress, size, down, up, eta, seeds, peers, ratio, path), `torrent=add:<magnet or .torrent path>`, `torrent=pause:<id>`, `torrent=resume:<id>`, `torrent=remove:<id>[:delete]`; click `torrentPause:<id>`, `torrentRemove:<id>`. Test with `tests/downloads_local.py` (seeded on this computer), not public torrents |
-| VOA | `indexers` (with `titles`, VOA's list), `imports` (grabs and their import: downloading, importing, imported, failed), `voa=scan:movie\|tv`, `voa=add:<kind>\|<tmdb>\|<title>\|<year>`, `voa=monitor:<kind>\|<tmdb>\|on\|off`, `voa=missing:<kind>\|<tmdb>`, `voa=rss`, `voa=request:<kind>\|<tmdb>\|<title>\|<year>[\|all\|latest\|future]`, `voa=unrequest:<kind>\|<tmdb>`, `voa=requests` (JSON, each with state and progress; with `requests`), click `requestButton`, `requestEpisodes:<choice>`, `requestOpen:<tmdb>`, `requestCancel:<tmdb>`, `voa=episodes:<tmdb>[\|all\|latest\|future]` (which of a series' episodes are wanted), `voa=availability:<tmdb>[\|announced\|cinemas\|released]` (a movie's minimum availability; read answers it and `released`/`waiting`), `voa=backlog` (one backlog step; `KINORA_VOA_BACKLOG_MS` sets its interval and drops the day's wait, for tests); with `usenet`, `indexers` also shows `usenet` (the client) and `usenetProblem`, `voa=anime:<tmdb>[\|on\|off]`, `voa=names:<kind>\|<tmdb>\|<a>;<b>`, `releases` (JSON: pending, failures, results with key, title, quality, seeders, indexer, matches, why), `voa=movie:<tmdb>\|<imdb>\|<title>\|<year>[\|<alias>;…]`, `voa=episode:<tmdb>\|<tvdb>\|<title>\|<season>\|<episode, -1 for the season>[\|<alias>;…]`, `voa=grab:<key>`; on the page click `voaTab:movie|tv|wanted|calendar`, `voaAdd` then `voaAddKind:movie|tv`, `voaAddField` then `type=`, `voaFound:<tmdb id>`, `voaScan` (import existing), `voaSearchAll`, `voaRss`, `voaSort:title|year|added`, `voaFilter:all|monitored|missing|downloaded|waiting`, `voaTitle:<tmdb id>` (a poster: opens its page), `voaBack`; on a title's page `voaMonitored`, `voaAnime`, `voaOtherNames`, `voaProfile:<name>`, `voaEpisodes:<choice>`, `voaAvailability:<choice>`, `voaSearchMissing`, `voaRemove:<tmdb id>`, `voaSeasonRow:<n>` (opens its episodes), `voaSeasonMonitor:<n>`, `voaSeasonSearch:<n>`, `voaEpisodeMonitor:<s>:<e>`, `voaEpisodeSearch:<s>:<e>`, `voaPlay:<i>`, `voaShowFile:<i>`, `voaUnblock:<i>`, `voaSearchMovie`, `voaSeason:<n>`, `voaSearchEpisode:<n>`, `voaSearchSeason`, `grab:<key>`, `showAllReleases` (rows below the window's height need scrolling first: hooks click only what's on screen); the tabs' lists are `voaWanted` (rows `voaWantedRow:…`, `voaWantedSearch:<kind>:<id>`) and `voaCalendar`. Prowlarr's and the Usenet client's addresses and keys are set in Settings (or the scratch home's config.ini `[voa]`), never by hooks; read keys without printing them |
+| VOA | `indexers` (with `titles`, VOA's list), `imports` (grabs and their import: downloading, importing, imported, failed), `voa=scan:movie\|tv`, `voa=add:<kind>\|<tmdb>\|<title>\|<year>`, `voa=monitor:<kind>\|<tmdb>\|on\|off`, `voa=missing:<kind>\|<tmdb>`, `voa=rss`, `voa=request:<kind>\|<tmdb>\|<title>\|<year>[\|all\|latest\|future]`, `voa=unrequest:<kind>\|<tmdb>`, `voa=requests` (JSON, each with state and progress; with `requests`), click `requestButton`, `requestEpisodes:<choice>`, `requestOpen:<tmdb>`, `requestCancel:<tmdb>`, `voa=episodes:<tmdb>[\|all\|latest\|future]` (which of a series' episodes are wanted), `voa=availability:<tmdb>[\|announced\|cinemas\|released]` (a movie's minimum availability; read answers it and `released`/`waiting`), `voa=backlog` (one backlog step; `CINEVALE_VOA_BACKLOG_MS` sets its interval and drops the day's wait, for tests); with `usenet`, `indexers` also shows `usenet` (the client) and `usenetProblem`, `voa=anime:<tmdb>[\|on\|off]`, `voa=names:<kind>\|<tmdb>\|<a>;<b>`, `releases` (JSON: pending, failures, results with key, title, quality, seeders, indexer, matches, why), `voa=movie:<tmdb>\|<imdb>\|<title>\|<year>[\|<alias>;…]`, `voa=episode:<tmdb>\|<tvdb>\|<title>\|<season>\|<episode, -1 for the season>[\|<alias>;…]`, `voa=grab:<key>`; on the page click `voaTab:movie|tv|wanted|calendar`, `voaAdd` then `voaAddKind:movie|tv`, `voaAddField` then `type=`, `voaFound:<tmdb id>`, `voaScan` (import existing), `voaSearchAll`, `voaRss`, `voaSort:title|year|added`, `voaFilter:all|monitored|missing|downloaded|waiting`, `voaTitle:<tmdb id>` (a poster: opens its page), `voaBack`; on a title's page `voaMonitored`, `voaAnime`, `voaOtherNames`, `voaProfile:<name>`, `voaEpisodes:<choice>`, `voaAvailability:<choice>`, `voaSearchMissing`, `voaRemove:<tmdb id>`, `voaSeasonRow:<n>` (opens its episodes), `voaSeasonMonitor:<n>`, `voaSeasonSearch:<n>`, `voaEpisodeMonitor:<s>:<e>`, `voaEpisodeSearch:<s>:<e>`, `voaPlay:<i>`, `voaShowFile:<i>`, `voaUnblock:<i>`, `voaSearchMovie`, `voaSeason:<n>`, `voaSearchEpisode:<n>`, `voaSearchSeason`, `grab:<key>`, `showAllReleases` (rows below the window's height need scrolling first: hooks click only what's on screen); the tabs' lists are `voaWanted` (rows `voaWantedRow:…`, `voaWantedSearch:<kind>:<id>`) and `voaCalendar`. Prowlarr's and the Usenet client's addresses and keys are set in Settings (or the scratch home's config.ini `[voa]`), never by hooks; read keys without printing them |
 | Rooms | `room=create[:host\|all\|free]`, `room=join:<code>`, `room=leave`, `room=chat:<text>`, `room=approve:<id>`, `room=deny:<id>`, `room=kick:<id>`, `room=host:<id>`, `room=end`, `room=newcode`, `room=close`, `room=sync`, `room=panel:on\|off` |
-| App | `close` (as the window's button; with downloads or the tray it only hides the window, and starting the app again shows it), `quit`; with the tray, `tray` (its menu: `-` separators, `(…)` status lines) and `tray=<item text>` (press it: `Open Kinora`, `Downloads`, `Leave the room`, `Quit Kinora`...) |
+| App | `close` (as the window's button; with downloads or the tray it only hides the window, and starting the app again shows it), `quit`; with the tray, `tray` (its menu: `-` separators, `(…)` status lines) and `tray=<item text>` (press it: `Open Cinevale`, `Downloads`, `Leave the room`, `Quit Cinevale`...) |
 
 Objects `click=` can find by name include `searchField`, `headerArrow` (opens the header's drawer; click it before
 `favoritesButton`, `availableButton`, `requestsButton`, `downloadsButton`, `playerButton` or `drawerRoomButton`, which

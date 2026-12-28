@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // A channel's streams (right-click or I on a tile): working ones first, each with what its check found; pick one.
 // Also stars the channel for Favourites.
@@ -41,7 +41,7 @@ ThemedDialog {
         anchors.fill: parent
         spacing: 8
         FlatButton {
-            objectName: "channelFavorite" // DevHooks: KINORA_STEPS click=channelFavorite
+            objectName: "channelFavorite" // DevHooks: CINEVALE_STEPS click=channelFavorite
             readonly property bool starred: Favorites.items.length >= 0 && Favorites.has("channel", picker.channelId)
             Layout.bottomMargin: 8
             text: starred ? qsTr("In favourites") : qsTr("Favourite")

@@ -1,13 +1,13 @@
-# Kinora's Flatpak, built by `make flatpak` (packaging/linux/flatpak-build.sh), which fills in @FEATURES@.
+# Cinevale's Flatpak, built by `make flatpak` (packaging/linux/flatpak-build.sh), which fills in @FEATURES@.
 # Qt comes from KDE's runtime; libmpv and what it needs beyond the runtime (libass, libplacebo) are built here, and
 # libtorrent (the download client, with Boost's headers it builds on).
-id: io.github.openchief.Kinora
+id: io.github.openchief.Cinevale
 runtime: org.kde.Platform
 runtime-version: '6.11' # 6.12 on Flathub has no Qt in it yet (Dec 2026)
 sdk: org.kde.Sdk
-command: kinora
-rename-desktop-file: kinora.desktop
-rename-icon: kinora
+command: cinevale
+rename-desktop-file: cinevale.desktop
+rename-icon: cinevale
 finish-args:
   - --share=ipc
   - --share=network # rooms, TMDB, web videos, and finding TVs on the home network
@@ -16,7 +16,7 @@ finish-args:
   - --socket=pulseaudio
   - --device=dri
   - --filesystem=home # a player opens, links and records files anywhere in your home folder
-  - --persist=.kinora # its own ~/.kinora, kept in the sandbox's home
+  - --persist=.cinevale # its own ~/.cinevale, kept in the sandbox's home
 cleanup:
   - /include
   - /lib/pkgconfig
@@ -65,12 +65,12 @@ modules:
         url: https://github.com/arvidn/libtorrent/releases/download/v2.0.11/libtorrent-rasterbar-2.0.11.tar.gz
         sha256: f0db58580f4f29ade6cc40fa4ba80e2c9a70c90265cd77332d3cdec37ecf1e6d
 
-  - name: kinora
+  - name: cinevale
     buildsystem: cmake-ninja
-    config-opts: [-DCMAKE_BUILD_TYPE=Release, -DKINORA_BUNDLE_QT=OFF, @FEATURES@]
+    config-opts: [-DCMAKE_BUILD_TYPE=Release, -DCINEVALE_BUNDLE_QT=OFF, @FEATURES@]
     post-install:
-      - install -Dm644 packaging/linux/kinora.desktop /app/share/applications/kinora.desktop
-      - install -Dm644 src/assets/app-icon/app-icon.svg /app/share/icons/hicolor/scalable/apps/kinora.svg
+      - install -Dm644 packaging/linux/cinevale.desktop /app/share/applications/cinevale.desktop
+      - install -Dm644 src/assets/app-icon/app-icon.svg /app/share/icons/hicolor/scalable/apps/cinevale.svg
     sources:
       - type: dir
         path: ../..

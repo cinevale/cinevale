@@ -7,72 +7,72 @@
 // CMakeLists.txt). An off feature's code isn't in the app at all: CMakeLists.txt leaves out its C++ and QML files, and
 // what's shared checks these (BuildFeatures in C++, the Features singleton in QML) where it reaches into one.
 namespace BuildFeatures {
-#ifdef KINORA_ROOMS
+#ifdef CINEVALE_ROOMS
 constexpr bool Rooms = true;
 #else
 constexpr bool Rooms = false;
 #endif
-#ifdef KINORA_WEB_VIDEO
+#ifdef CINEVALE_WEB_VIDEO
 constexpr bool WebVideo = true;
 #else
 constexpr bool WebVideo = false;
 #endif
-#ifdef KINORA_CAST
+#ifdef CINEVALE_CAST
 constexpr bool Cast = true;
 #else
 constexpr bool Cast = false;
 #endif
-#ifdef KINORA_LIBRARY
+#ifdef CINEVALE_LIBRARY
 constexpr bool Library = true;
 #else
 constexpr bool Library = false;
 #endif
-#ifdef KINORA_MOVIES
+#ifdef CINEVALE_MOVIES
 constexpr bool Movies = true;
 #else
 constexpr bool Movies = false;
 #endif
-#ifdef KINORA_IPTV
+#ifdef CINEVALE_IPTV
 constexpr bool Iptv = true;
 #else
 constexpr bool Iptv = false;
 #endif
-#ifdef KINORA_AVAILABLE
+#ifdef CINEVALE_AVAILABLE
 constexpr bool Available = true;
 #else
 constexpr bool Available = false;
 #endif
-#ifdef KINORA_REQUESTS
+#ifdef CINEVALE_REQUESTS
 constexpr bool Requests = true;
 #else
 constexpr bool Requests = false;
 #endif
-#ifdef KINORA_DOWNLOADS
+#ifdef CINEVALE_DOWNLOADS
 constexpr bool Downloads = true;
 #else
 constexpr bool Downloads = false;
 #endif
-#ifdef KINORA_VOA
+#ifdef CINEVALE_VOA
 constexpr bool Voa = true;
 #else
 constexpr bool Voa = false;
 #endif
-#ifdef KINORA_USENET
+#ifdef CINEVALE_USENET
 constexpr bool Usenet = true;
 #else
 constexpr bool Usenet = false;
 #endif
-#ifdef KINORA_TRAY
+#ifdef CINEVALE_TRAY
 constexpr bool Tray = true;
 #else
 constexpr bool Tray = false;
 #endif
-#ifdef KINORA_EXTENSIONS
+#ifdef CINEVALE_EXTENSIONS
 constexpr bool Extensions = true;
 #else
 constexpr bool Extensions = false;
 #endif
-#ifdef KINORA_HOOKS
+#ifdef CINEVALE_HOOKS
 constexpr bool Hooks = true;
 #else
 constexpr bool Hooks = false;

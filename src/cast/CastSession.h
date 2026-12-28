@@ -66,7 +66,7 @@ public:
     Q_INVOKABLE QString playFile(const QString &path, const QString &title, double start = 0, int audio = -1,
                                  const QString &subtitles = {}, int subtitleStream = -1);
     // Play a stream on the TV: an IPTV channel, a link, or a web video (its picture and sound links), as
-    // MpvPlayer::streamSource gives it. Straight to the TV when it can fetch it itself; through Kinora when it needs
+    // MpvPlayer::streamSource gives it. Straight to the TV when it can fetch it itself; through Cinevale when it needs
     // headers, is a web video, or the TV refused it. "" when it's on its way, else why not.
     Q_INVOKABLE QString playStream(const QVariantMap &source, const QString &title, double start = 0);
     Q_INVOKABLE void play() { if (m_client) m_client->play(); }
@@ -89,13 +89,13 @@ private:
     MediaServer m_server;
     void adopt(CastTarget *client); // the TV's client (nullptr: none), the last one let go of
     void send(double start); // (re)load what's playing from start seconds
-    void relay(double start); // a link through Kinora: probed first (off this thread), then sent
+    void relay(double start); // a link through Cinevale: probed first (off this thread), then sent
 
     QVariantMap m_device; // the TV in use, as CastDevices lists it
     // What's playing: the file, how it goes (CastFormats::Plan), and where its stream started (the TV counts from 0).
     QString m_path, m_title, m_subtitles, m_error; // m_path: what's playing (a file, or a stream's link)
     CastPipeline::Source m_source; // a stream: its links, headers, live
-    bool m_stream = false, m_relayed = false; // a stream; going through Kinora
+    bool m_stream = false, m_relayed = false; // a stream; going through Cinevale
     int m_generation = 0; // a probe that comes back after something else was sent is dropped
     int m_subtitleStream = -1;
     QString m_vttKey; // the subtitles read last ("<file>|<stream>"), as WebVTT from the film's start: retimed per send

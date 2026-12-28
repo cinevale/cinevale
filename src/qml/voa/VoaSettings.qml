@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // Settings → VOA (build feature "voa", Indexers.h): your Prowlarr's or Jackett's address and API key, and the indexers
 // it has.
@@ -69,7 +69,7 @@ ColumnLayout {
         }
         Label {
             Layout.fillWidth: true
-            text: panel.message !== "" ? panel.message : !Indexers.configured ? qsTr("Kinora comes with no indexers: it searches the ones in your %1.").arg(panel.managerName)
+            text: panel.message !== "" ? panel.message : !Indexers.configured ? qsTr("Cinevale comes with no indexers: it searches the ones in your %1.").arg(panel.managerName)
                 : Indexers.problem !== "" ? Indexers.problem : (Indexers.list.length === 1 ? qsTr("Connected: 1 indexer.") : qsTr("Connected: %1 indexers.").arg(Indexers.list.length))
             color: panel.message !== "" || (Indexers.configured && Indexers.problem !== "") ? Theme.danger : Theme.textTertiary
             font.pixelSize: Theme.fontSmall

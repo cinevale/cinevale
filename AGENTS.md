@@ -1,6 +1,6 @@
-# Developing Kinora
+# Developing Cinevale
 
-Rules for anyone, person or agent, changing this repository. Kinora is a Qt 6 / QML video player built on libmpv,
+Rules for anyone, person or agent, changing this repository. Cinevale is a Qt 6 / QML video player built on libmpv,
 with optional parts chosen at build time: P2P rooms (a Bare package in `p2p/`), web videos (`resolver/`), a TMDB
 library with IPTV, Available and favourites, casting to TVs, a torrent client (Downloads), VOA (finding and filing
 movies and series through the user's own Prowlarr or Jackett, with Usenet as its own feature), a tray icon,
@@ -33,8 +33,8 @@ concurrency safety, reliability, performance, maintainability. Never trade an ea
   `__pycache__/`, build output, secrets, local design references (`dist-css/`) or local notes.
 - Never install software on someone's machine yourself (brew, apt, npm -g, pip...). Say what to run. `make build`
   installs only after asking the user (`scripts/setup.py`).
-- Never touch the user's own data (`~/.kinora`, their config and keys) or their running app unless asked. Test in a
-  scratch `KINORA_HOME`. Don't read the user's keys to make a test work: make the test not need them (a pretend
+- Never touch the user's own data (`~/.cinevale`, their config and keys) or their running app unless asked. Test in a
+  scratch `CINEVALE_HOME`. Don't read the user's keys to make a test work: make the test not need them (a pretend
   service, cached answers).
 
 ## 2. Before writing code
@@ -53,14 +53,14 @@ Every optional part is a build feature, off unless asked for (`make build` build
 test` turns on all). A new optional part gets a feature from its first commit:
 
 1. `src/app/Features.h`: a `BuildFeatures` constant and a property on the QML `Features` singleton.
-2. `CMakeLists.txt`: a `KINORA_<NAME>` option, the name in `KINORA_FEATURES`, and its C++, QML and icons in its
-   own `if(KINORA_<NAME>)` lists; `tests/feature_builds.py`: its types in `OWNER`.
+2. `CMakeLists.txt`: a `CINEVALE_<NAME>` option, the name in `CINEVALE_FEATURES`, and its C++, QML and icons in its
+   own `if(CINEVALE_<NAME>)` lists; `tests/feature_builds.py`: its types in `OWNER`.
 3. `Makefile`: the name in `KNOWN_FEATURES`.
 4. `scripts/choose_features.py`: its description (and `EXPERIMENTAL` if it is); `scripts/setup.py`: what it needs.
 5. The feature tables in `README.md` and `docs/build.md`, and its section in `docs/features.md`.
 
 Code for a feature is left out of builds without it, not just hidden: shared C++ reaches it behind
-`#ifdef KINORA_<NAME>`, and shared QML never names its types, only loads its files by name when `Features.*` says so
+`#ifdef CINEVALE_<NAME>`, and shared QML never names its types, only loads its files by name when `Features.*` says so
 (a guarded one-line use of its singleton is fine). A feature's settings panel is its own QML file, loaded by name from
 `SettingsPage.qml`. Keep Bare packages out of the app when no feature needs them.
 
@@ -110,7 +110,7 @@ on a shared computer.
 - **Secrets** (TMDB key, indexer and Usenet keys, qBittorrent password) live only in `config.ini` under `AppHome`,
   owner-only. Never log, print or show them: every error that might carry a URL goes through a scrubber
   (`Indexers::errorOf`). In tests and tools, print a key's length, never the key.
-- **Everything Kinora saves** lives under `AppHome` (`~/.kinora`), owner-only, written with `QSaveFile` so a crash
+- **Everything Cinevale saves** lives under `AppHome` (`~/.cinevale`), owner-only, written with `QSaveFile` so a crash
   never leaves half a file. The one exception is the tray's Start at login item, where the system looks for it.
 - SQL is always parameterised. No shell commands built from untrusted text: use explicit argument lists. TLS is
   verified, except where a protocol makes it impossible (Cast's self-signed certificates), and that is documented.
@@ -238,7 +238,7 @@ plainly which ran, what they showed, and what wasn't checked.
 
 **For every change:**
 - `make test` (or `cmake --build build/test` and `ctest --test-dir build/test`): every test passes.
-- Look at it: drive the running app with the `kinora:hooks` skill (`skills/hooks/SKILL.md`), read `state`, take
+- Look at it: drive the running app with the `cinevale:hooks` skill (`skills/hooks/SKILL.md`), read `state`, take
   screenshots and look at them. Wait on `state` rather than fixed sleeps.
 
 **For C++ changes, also the sanitizer builds:** `make check-memory` builds and runs every test with AddressSanitizer
@@ -247,10 +247,10 @@ and UBSan (`build/asan`), then with ThreadSanitizer (`build/tsan`); `make check-
 features off):
 
 ```sh
-cmake -S . -B build/asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DKINORA_ROOMS=ON -DKINORA_WEB_VIDEO=ON -DKINORA_CAST=ON \
-  -DKINORA_LIBRARY=ON -DKINORA_MOVIES=ON -DKINORA_IPTV=ON -DKINORA_AVAILABLE=ON -DKINORA_REQUESTS=ON \
-  -DKINORA_DOWNLOADS=ON -DKINORA_VOA=ON -DKINORA_USENET=ON -DKINORA_TRAY=ON -DKINORA_EXTENSIONS=ON \
-  -DKINORA_HOOKS=ON -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined" \
+cmake -S . -B build/asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCINEVALE_ROOMS=ON -DCINEVALE_WEB_VIDEO=ON -DCINEVALE_CAST=ON \
+  -DCINEVALE_LIBRARY=ON -DCINEVALE_MOVIES=ON -DCINEVALE_IPTV=ON -DCINEVALE_AVAILABLE=ON -DCINEVALE_REQUESTS=ON \
+  -DCINEVALE_DOWNLOADS=ON -DCINEVALE_VOA=ON -DCINEVALE_USENET=ON -DCINEVALE_TRAY=ON -DCINEVALE_EXTENSIONS=ON \
+  -DCINEVALE_HOOKS=ON -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined" \
   -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
 cmake --build build/asan && (cd build/asan && ctest)     # every test, no sanitizer report
 ```
@@ -294,7 +294,7 @@ hardware), say why, and test the rule in isolation (a pure function with a unit 
 
 **Tests themselves:** every test that drives the app fails when the app's log holds a sanitizer report
 (`sanitizer_reports()` in `tests/downloads_local.py`), since a report doesn't always stop the app. Offline and deterministic (pretend services, local seeders, hand-made cached answers), in a
-scratch `KINORA_HOME`, with no fixed sleeps where a state can be waited on. When a test fails, find out why before
+scratch `CINEVALE_HOME`, with no fixed sleeps where a state can be waited on. When a test fails, find out why before
 changing anything: a flaky test is a bug in the test or the code, so name its cause (load, a race, a missing wait)
 before calling it flaky, and fix the race if it's in the test. Never weaken or delete a check to make it pass.
 
@@ -335,7 +335,7 @@ cancellation, and adding elections made a takeover possible. So:
 - Never write the name of the web-video site in code, comments, file names, UI strings, docs or commit messages. Say
   "web video" or "the video site". The one exception is the npm package name in imports and `package.json`/lock files.
 - Never name other streaming services, even as a design reference.
-- Kinora is published as source only, under GPL-3.0: no prebuilt binaries or store releases. It ships no indexers
+- Cinevale is published as source only, under GPL-3.0: no prebuilt binaries or store releases. It ships no indexers
   and suggests none.
 - UI text is short, plain and specific: say what happened and what to do next.
 

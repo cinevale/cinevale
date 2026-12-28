@@ -69,7 +69,7 @@ inline QString loadOrCreate(const QString &file, QString *error)
     const QString seed = o.value("seed").toString();
     static const QRegularExpression hex64(QStringLiteral("^[0-9a-f]{64}$"));
     if (o.value("version").toInt() != 1 || !hex64.match(seed).hasMatch()) {
-        *error = QStringLiteral("%1 is not a valid Kinora key; move it away to start with a new identity").arg(file);
+        *error = QStringLiteral("%1 is not a valid Cinevale key; move it away to start with a new identity").arg(file);
         return {};
     }
     return seed;

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // IPTV as a TV screen (build feature "iptv"): one country's channels (IptvClient.country) in rows by category, as
 // tiles. The focused tile tints the background and names its row and itself at the top; arrow keys move the focus,

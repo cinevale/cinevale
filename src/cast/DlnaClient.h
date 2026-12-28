@@ -36,7 +36,7 @@ public:
     QHostAddress localAddress() const override { return m_local; }
     QString error() const override { return m_error; }
     CastFormats::Receiver receiver() const override { return m_receiver; }
-    bool fetchesLinks() const override { return false; } // streams go through Kinora: renderers' HLS support varies
+    bool fetchesLinks() const override { return false; } // streams go through Cinevale: renderers' HLS support varies
 
 private:
     using Reply = std::function<void(bool ok, const QHash<QString, QString> &fields)>;

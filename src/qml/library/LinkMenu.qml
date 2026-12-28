@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Dialogs
-import Kinora
+import Cinevale
 
 // Files on this computer linked to a title (build feature "available", MediaLinks.h). The title page loads this by
 // name for its Play button, its link icon and its episodes, so builds without Available don't hold it.

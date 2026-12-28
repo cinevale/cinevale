@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // TMDB's terms: their logo and this notice wherever their data is shown; the logo smaller than ours.
 RowLayout {

@@ -1,6 +1,6 @@
 #include "PlayerControl.h"
 #include "VideoLink.h"
-#ifdef KINORA_CAST
+#ifdef CINEVALE_CAST
 #include "CastSession.h"
 #endif
 
@@ -28,7 +28,7 @@ void PlayerControl::playerStateChanged()
 
 QObject *PlayerControl::cast() const
 {
-#ifdef KINORA_CAST
+#ifdef CINEVALE_CAST
     return m_cast;
 #else
     return nullptr;
@@ -37,7 +37,7 @@ QObject *PlayerControl::cast() const
 
 void PlayerControl::setCast(QObject *cast)
 {
-#ifdef KINORA_CAST
+#ifdef CINEVALE_CAST
     auto *session = qobject_cast<CastSession *>(cast);
     if (session == m_cast)
         return;
@@ -62,7 +62,7 @@ void PlayerControl::setCast(QObject *cast)
 
 bool PlayerControl::casting() const
 {
-#ifdef KINORA_CAST
+#ifdef CINEVALE_CAST
     return m_cast && m_cast->casting();
 #else
     return false;
@@ -92,7 +92,7 @@ void PlayerControl::setWebVideo(bool on)
 void PlayerControl::play()
 {
     m_wantPlay = true;
-#ifdef KINORA_CAST
+#ifdef CINEVALE_CAST
     if (casting())
         m_cast->play();
 #endif
@@ -102,7 +102,7 @@ void PlayerControl::play()
 void PlayerControl::pause()
 {
     m_wantPlay = false;
-#ifdef KINORA_CAST
+#ifdef CINEVALE_CAST
     if (casting())
         m_cast->pause();
 #endif
@@ -111,7 +111,7 @@ void PlayerControl::pause()
 
 void PlayerControl::seek(double seconds)
 {
-#ifdef KINORA_CAST
+#ifdef CINEVALE_CAST
     if (casting())
         m_cast->seek(seconds);
 #endif

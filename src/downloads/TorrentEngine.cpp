@@ -59,7 +59,7 @@ lt::settings_pack packFor(const DownloadsData::Options &o)
         alerts |= lt::alert_category::tracker | lt::alert_category::connect | lt::alert_category::port_mapping
                 | lt::alert_category::dht | lt::alert_category::ip_block | lt::alert_category::performance_warning;
     p.set_int(lt::settings_pack::alert_mask, alerts);
-    p.set_str(lt::settings_pack::user_agent, "Kinora");
+    p.set_str(lt::settings_pack::user_agent, "Cinevale");
     p.set_int(lt::settings_pack::stop_tracker_timeout, 1); // quitting never waits long on a tracker
     p.set_int(lt::settings_pack::download_rate_limit, o.downloadLimit * 1024); // 0: none
     p.set_int(lt::settings_pack::upload_rate_limit, o.uploadLimit * 1024);
@@ -77,11 +77,11 @@ lt::settings_pack packFor(const DownloadsData::Options &o)
                          : o.encryption == QLatin1String("off") ? lt::settings_pack::pe_disabled : lt::settings_pack::pe_enabled;
     p.set_int(lt::settings_pack::out_enc_policy, encryption);
     p.set_int(lt::settings_pack::in_enc_policy, encryption);
-#ifdef KINORA_HOOKS
+#ifdef CINEVALE_HOOKS
     // Tests: peers only from a magnet's x.pe or ones that connect to us, on this computer; nothing asks the DHT, trackers
     // or the router. Its value is the port to listen on (tests/downloads_local.py), or anything under 1024 for any.
-    if (qEnvironmentVariableIsSet("KINORA_TORRENT_OFFLINE")) {
-        const int test = qEnvironmentVariableIntValue("KINORA_TORRENT_OFFLINE");
+    if (qEnvironmentVariableIsSet("CINEVALE_TORRENT_OFFLINE")) {
+        const int test = qEnvironmentVariableIntValue("CINEVALE_TORRENT_OFFLINE");
         p.set_bool(lt::settings_pack::enable_dht, false);
         p.set_bool(lt::settings_pack::enable_lsd, false);
         p.set_bool(lt::settings_pack::enable_upnp, false);
@@ -169,11 +169,11 @@ QString TorrentEngine::addMagnet(const QString &magnet)
 QString TorrentEngine::addTorrentFile(const QByteArray &data)
 {
     if (data.isEmpty() || data.size() > DownloadsData::MaxTorrentFile)
-        return tr("That isn't a torrent file Kinora can read.");
+        return tr("That isn't a torrent file Cinevale can read.");
     lt::error_code ec;
     lt::add_torrent_params params = lt::load_torrent_buffer({data.constData(), data.size()}, ec, lt::load_torrent_limits{});
     if (ec)
-        return tr("That isn't a torrent file Kinora can read.");
+        return tr("That isn't a torrent file Cinevale can read.");
     return add(params);
 }
 

@@ -1,8 +1,8 @@
 import QtQuick
-import Kinora
+import Cinevale
 
 // Loads one QML file of a UI extension (Extensions.list entry's ui: button, settings or section). The extension's
-// root item gets `extension` ({ id, name, folder, dataDir }) if it declares that property; through `import Kinora`
+// root item gets `extension` ({ id, name, folder, dataDir }) if it declares that property; through `import Cinevale`
 // it also has Extensions.player, the main player. Its code runs with the app's own rights: only turned-on extensions
 // are loaded, and their files were checked to be inside their folder (ExtensionManifest.h).
 Loader {

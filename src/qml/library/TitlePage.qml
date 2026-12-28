@@ -3,7 +3,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Controls.impl // IconImage
 import QtQuick.Layouts
 import QtQuick.Window
-import Kinora
+import Cinevale
 
 // One movie or series: backdrop, title logo, facts, overview, cast, seasons, and more like it.
 Flickable {
@@ -51,7 +51,7 @@ Flickable {
         id: linkLoader
         Component.onCompleted: if (Features.available) setSource("LinkMenu.qml", { page: page })
     }
-    function watchTrailer() { // the Watch trailer button (and DevHooks: KINORA_WATCH_TRAILER)
+    function watchTrailer() { // the Watch trailer button (and DevHooks: CINEVALE_WATCH_TRAILER)
         if (trailer === "") return
         trailerOpened = true // the background one stops: no two trailers at once
         // Reuse the background player and the trailer it has cached, if it got that far.
@@ -353,7 +353,7 @@ Flickable {
                     }
                     IconButton { // star it: kept with what this page shows, for the Favourites page
                         id: favoriteButton
-                        objectName: "favoriteButton" // DevHooks: KINORA_STEPS click=favoriteButton
+                        objectName: "favoriteButton" // DevHooks: CINEVALE_STEPS click=favoriteButton
                         readonly property bool starred: Favorites.items.length >= 0 && Favorites.has(page.mediaType, String(page.tmdbId))
                         visible: page.details !== null
                         icon.source: starred ? "../../assets/icons/star-fill.svg" : "../../assets/icons/star.svg" // Phosphor "star"

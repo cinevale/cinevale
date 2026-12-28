@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // Settings → VOA, for requests (build feature "requests"): the quality profile a request gets, for movies and for
 // series. Changed for one title later on its VOA page. SettingsPage loads this by name.

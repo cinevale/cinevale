@@ -1,8 +1,8 @@
 #!/bin/sh
 # Two real app instances watch together over the public DHT, driven by the dev hooks (src/app/DevHooks.h); afterwards the
 # guest's position is compared with the host's, phase by phase. Needs a dev build
-# with rooms, and web videos for video/request (cmake -B build-dev -DKINORA_HOOKS=ON -DKINORA_ROOMS=ON
-# -DKINORA_WEB_VIDEO=ON) and ffmpeg. Windows will open. KEEP=1 keeps the logs.
+# with rooms, and web videos for video/request (cmake -B build-dev -DCINEVALE_HOOKS=ON -DCINEVALE_ROOMS=ON
+# -DCINEVALE_WEB_VIDEO=ON) and ffmpeg. Windows will open. KEEP=1 keeps the logs.
 #   tests/watch_party.sh [host|free] [build-dev]
 #   host (default, ~2 min): the host plays, pauses, seeks and changes speed; the guest (no control) pauses on its own
 #                          for a while, then catches up
@@ -14,17 +14,17 @@
 #   ask the video site, which turns away bursts of requests; LIVE=1 VIDEO=<link or id> asks it for real)
 #   request (~1 min):       media 'all': the guest asks for the video (VIDEO) and the host, who opened nothing, plays it
 #                          for both
-#   channel (~40 s):        IPTV (needs -DKINORA_LIBRARY=ON -DKINORA_IPTV=ON), media 'all': the guest picks a
+#   channel (~40 s):        IPTV (needs -DCINEVALE_LIBRARY=ON -DCINEVALE_IPTV=ON), media 'all': the guest picks a
 #                          channel and later its other stream; the host opens each and the guest follows, also pause.
 #                          The channel is made up, its two streams served locally: iptv-org is never asked
-#   linked (~1 min):        a film linked to a movie (needs -DKINORA_LIBRARY=ON -DKINORA_AVAILABLE=ON): the host
+#   linked (~1 min):        a film linked to a movie (needs -DCINEVALE_LIBRARY=ON -DCINEVALE_AVAILABLE=ON): the host
 #                          opens it; the guest opens nothing, but has its own copy linked to the same movie, and must
 #                          open that and follow: play, pause, seek, play
 set -eu
 MODE=${1:-host}
 BUILD=${2:-build-dev}
-APP=$BUILD/kinora.app/Contents/MacOS/kinora
-[ -x "$APP" ] || APP=$BUILD/kinora
+APP=$BUILD/cinevale.app/Contents/MacOS/cinevale
+[ -x "$APP" ] || APP=$BUILD/cinevale
 DIR=$(mktemp -d)
 GP=
 SP=
@@ -43,7 +43,7 @@ esac
 
 ffmpeg -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=440 -t 240 \
     -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac "$DIR/film.mp4"
-FAKE=KINORA_UNUSED=
+FAKE=CINEVALE_UNUSED=
 if [ "$MODE" = video ] || [ "$MODE" = request ] || [ "$MODE" = channel ]; then
     if [ -z "${LIVE:-}" ] || [ "$MODE" = channel ]; then # the film as a web video: two HLS qualities on a local server
         mkdir "$DIR/hls"
@@ -59,7 +59,7 @@ if [ "$MODE" = video ] || [ "$MODE" = request ] || [ "$MODE" = channel ]; then
         python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$DIR/hls" >/dev/null 2>&1 &
         SP=$!
         export FAKE_STREAMS="http://127.0.0.1:$PORT"
-        FAKE="KINORA_RESOLVER=$(cd "$(dirname "$0")" && pwd)/fake_resolve.mjs"
+        FAKE="CINEVALE_RESOLVER=$(cd "$(dirname "$0")" && pwd)/fake_resolve.mjs"
     fi
     if [ "$MODE" = channel ]; then # one made-up channel, its streams 720p and 360p, as a fresh copy of iptv-org's list
         for side in h g; do
@@ -71,12 +71,12 @@ if [ "$MODE" = video ] || [ "$MODE" = request ] || [ "$MODE" = channel ]; then
             echo '[{"id":"general","name":"General"}]' > "$DIR/$side/iptv/categories.json"
             echo '[]' | tee "$DIR/$side/iptv/logos.json" > "$DIR/$side/iptv/blocklist.json"
         done
-        FAKE=KINORA_UNUSED=
+        FAKE=CINEVALE_UNUSED=
     fi
-    [ "$MODE" = video ] && HOST_OPEN="KINORA_OPEN_VIDEO=${VIDEO:-d9MyW72ELq0}" || HOST_OPEN="KINORA_UNUSED="
-    GUEST_OPEN="KINORA_UNUSED=" # the guest opens nothing (in request mode it asks for the video)
+    [ "$MODE" = video ] && HOST_OPEN="CINEVALE_OPEN_VIDEO=${VIDEO:-d9MyW72ELq0}" || HOST_OPEN="CINEVALE_UNUSED="
+    GUEST_OPEN="CINEVALE_UNUSED=" # the guest opens nothing (in request mode it asks for the video)
 else
-    HOST_OPEN="KINORA_OPEN=$DIR/film.mp4"; GUEST_OPEN=$HOST_OPEN
+    HOST_OPEN="CINEVALE_OPEN=$DIR/film.mp4"; GUEST_OPEN=$HOST_OPEN
 fi
 if [ "$MODE" = linked ]; then # each side's own copy, linked to the same movie in its library.db, as the link button does
     mkdir -p "$DIR/h" "$DIR/g"
@@ -101,18 +101,18 @@ for home, film in zip(sys.argv[1::2], sys.argv[2::2]):
                (os.path.realpath(film), size, digest))
     db.commit()
 PY
-    GUEST_OPEN="KINORA_UNUSED=" # the guest opens nothing: its copy opens when the host's state arrives
+    GUEST_OPEN="CINEVALE_UNUSED=" # the guest opens nothing: its copy opens when the host's state arrives
 fi
 
 # Web videos are off until turned on in Settings: on for both, as a user who wants them would have it.
 mkdir -p "$DIR/h" "$DIR/g"
 printf '[General]\nwebVideo=true\n' | tee "$DIR/h/config.ini" > "$DIR/g/config.ini"
 
-env KINORA_HOME=$DIR/h KINORA_CREATE=$DIR/code KINORA_MEDIA=$MEDIA "$HOST_OPEN" "$FAKE" KINORA_TRACE=1 \
-    KINORA_SCRIPT="$HOST" "$APP" 2> "$DIR/host.log" &
+env CINEVALE_HOME=$DIR/h CINEVALE_CREATE=$DIR/code CINEVALE_MEDIA=$MEDIA "$HOST_OPEN" "$FAKE" CINEVALE_TRACE=1 \
+    CINEVALE_SCRIPT="$HOST" "$APP" 2> "$DIR/host.log" &
 HP=$!
-env KINORA_HOME=$DIR/g KINORA_JOIN=$DIR/code "$GUEST_OPEN" "$FAKE" KINORA_TRACE=1 \
-    KINORA_SCRIPT="$GUEST" "$APP" 2> "$DIR/guest.log" &
+env CINEVALE_HOME=$DIR/g CINEVALE_JOIN=$DIR/code "$GUEST_OPEN" "$FAKE" CINEVALE_TRACE=1 \
+    CINEVALE_SCRIPT="$GUEST" "$APP" 2> "$DIR/guest.log" &
 GP=$!
 wait $HP
 

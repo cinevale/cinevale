@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // A scan of the library folder: each folder matched to TMDB's first answer, sure when the title and year agree; sure
 // matches can be added together. Files stay where they are (Indexers.linkExisting).

@@ -43,9 +43,9 @@ QML_TROUBLE = ("qrc:", "ReferenceError", "TypeError", "is not a type", "is not d
 
 
 def types_in(build):
-    """The Kinora module's types in a build: C++ ones (qmltypes) and QML files (qmldir), by name."""
-    module = os.path.join(build, "Kinora")
-    names = set(re.findall(r'"Kinora/(\w+) ', open(os.path.join(module, "kinora.qmltypes")).read()))
+    """The Cinevale module's types in a build: C++ ones (qmltypes) and QML files (qmldir), by name."""
+    module = os.path.join(build, "Cinevale")
+    names = set(re.findall(r'"Cinevale/(\w+) ', open(os.path.join(module, "cinevale.qmltypes")).read()))
     for root, _, files in os.walk(module):
         if "qmldir" in files:
             names |= set(re.findall(r"^(\w+) \d+\.\d+ \S+\.qml$", open(os.path.join(root, "qmldir")).read(), re.M))
@@ -53,7 +53,7 @@ def types_in(build):
 
 
 def app_path(build):
-    for path in ("kinora.app/Contents/MacOS/kinora", "kinora.exe", "kinora"):
+    for path in ("cinevale.app/Contents/MacOS/cinevale", "cinevale.exe", "cinevale"):
         if os.path.isfile(os.path.join(build, path)):
             return os.path.join(build, path)
     return None
@@ -61,9 +61,9 @@ def app_path(build):
 
 def start(app):
     """Run the app in a scratch home until its hooks answer, ask its state, quit. Returns (why it failed or "", output)."""
-    home = tempfile.mkdtemp(prefix="kinora-features-")
+    home = tempfile.mkdtemp(prefix="cinevale-features-")
     out = tempfile.TemporaryFile(mode="w+")
-    proc = subprocess.Popen([app], env=dict(os.environ, KINORA_HOME=home), stdout=out, stderr=subprocess.STDOUT)
+    proc = subprocess.Popen([app], env=dict(os.environ, CINEVALE_HOME=home), stdout=out, stderr=subprocess.STDOUT)
     why = ""
     try:
         hooks = os.path.join(home, "hooks.json")
@@ -100,11 +100,11 @@ def main():
     for name, chosen in SETS.items():
         build = os.path.join(work, name)
         on = set(chosen) | {"hooks"}
-        flags = ["-DKINORA_%s=%s" % (f.upper().replace("-", "_"), "ON" if f in on else "OFF") for f in FEATURES]
+        flags = ["-DCINEVALE_%s=%s" % (f.upper().replace("-", "_"), "ON" if f in on else "OFF") for f in FEATURES]
         print("== %s: %s" % (name, " ".join(sorted(on))), flush=True)
         built = True
         for cmd in (["cmake", "-S", source, "-B", build, "-DCMAKE_BUILD_TYPE=Debug"] + extra + flags,
-                    ["cmake", "--build", build, "--target", "kinora"]):
+                    ["cmake", "--build", build, "--target", "cinevale"]):
             done = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             if done.returncode != 0:
                 print(done.stdout[-4000:])

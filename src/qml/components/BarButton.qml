@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import Kinora
+import Cinevale
 
 // A round icon button for a player's control bar, white on the video.
 ToolButton {

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""A pretend Cast TV on this computer, for trying Kinora's casting (src/cast/) without a real one.
+"""A pretend Cast TV on this computer, for trying Cinevale's casting (src/cast/) without a real one.
 
     python3 tests/fake_cast_tv.py [--name "Test TV"] [--show] [--mkv] [--video h264,vp9] [--audio aac,mp3]
 
-It answers mDNS for _googlecast._tcp, so it shows in Kinora's "Play on" list; speaks the Cast protocol over TLS
+It answers mDNS for _googlecast._tcp, so it shows in Cinevale's "Play on" list; speaks the Cast protocol over TLS
 (a throwaway self-signed certificate, as real TVs have); and, like Google's Default Media Receiver, fetches what it's
-asked to load from Kinora's file server. It looks at the file with ffprobe and refuses containers and codecs a real
+asked to load from Cinevale's file server. It looks at the file with ffprobe and refuses containers and codecs a real
 receiver wouldn't take (MP4/WebM, H.264/VP8/VP9, AAC/MP3/Opus/Vorbis/FLAC unless told otherwise), so conversion can be
 tested. --show plays it in an mpv window that follows play, pause, seek and volume, and reports mpv's real position;
 without it, the position is a clock. Every message is printed. Standard library only; needs openssl and ffprobe (and
@@ -392,7 +392,7 @@ def mdns(tv, port):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--name", default="Kinora Test TV")
+    ap.add_argument("--name", default="Cinevale Test TV")
     ap.add_argument("--port", type=int, default=0, help="the Cast port (default: any free one)")
     ap.add_argument("--no-mdns", action="store_true", help="don't announce it on the network (tests give it by address)")
     ap.add_argument("--show", action="store_true", help="play it in an mpv window")

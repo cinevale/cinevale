@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // A series' seasons, newest first (Indexers.seasonsOf): each monitored or not, how many of its aired episodes are
 // here, a search for its pack, and, opened, its episodes with their status, switch and search.

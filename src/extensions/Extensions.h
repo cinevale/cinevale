@@ -11,7 +11,7 @@
 class QJSEngine;
 class QQmlEngine;
 
-// The extensions in <Kinora home>/extensions (ExtensionManifest.h), and which ones the user turned on in Settings
+// The extensions in <Cinevale home>/extensions (ExtensionManifest.h), and which ones the user turned on in Settings
 // (config.ini, [extensions]; new ones start off). Build feature "extensions": without it the list is always empty.
 class Extensions : public QObject
 {

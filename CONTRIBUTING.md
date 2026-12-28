@@ -1,11 +1,11 @@
-# Contributing to Kinora
+# Contributing to Cinevale
 
 Thanks for wanting to help. Bug reports, ideas, docs fixes and code are all welcome.
 
 ## Reporting a bug or asking for a feature
 
 Open an issue and pick **Bug report** or **Feature idea**. For a bug, say what you did, what happened and what you
-expected, and how you built Kinora (your system and the features you chose). A screenshot or the app's output helps
+expected, and how you built Cinevale (your system and the features you chose). A screenshot or the app's output helps
 a lot.
 
 Found a security problem, for example in rooms? Please don't open a public issue: report it privately through the
@@ -24,7 +24,7 @@ it, so two people don't do the same work.
 
 ## The rules
 
-[AGENTS.md](AGENTS.md) has the rules for changing Kinora, for people and AI agents alike. The ones that matter most:
+[AGENTS.md](AGENTS.md) has the rules for changing Cinevale, for people and AI agents alike. The ones that matter most:
 
 - **Every optional part is a build feature**, left out of the app entirely when not chosen. A new optional part gets
   its own feature from its first commit; AGENTS.md lists the five places it touches.
@@ -40,4 +40,4 @@ Where things are: [docs/development.md](docs/development.md) has the project lay
 
 ## License
 
-Kinora is GPL-3.0. By contributing, you agree your contribution is published under the same license.
+Cinevale is GPL-3.0. By contributing, you agree your contribution is published under the same license.

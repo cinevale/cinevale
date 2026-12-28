@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Controls.impl // IconImage
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // Available (build feature "available"): what's on this computer, ready to play. Movies and series linked to files
 // (MediaLinks, from their title pages) and the player's recordings (Recordings), laid out as Favourites is: a hero of

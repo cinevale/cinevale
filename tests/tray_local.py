@@ -4,7 +4,7 @@ a start at login that stays in the tray, a room kept (and muted, if asked) with 
 
     python3 tests/tray_local.py <the app>
 
-Needs a build with tray and hooks; the room part runs only in builds with rooms. Never touches ~/.kinora, and never
+Needs a build with tray and hooks; the room part runs only in builds with rooms. Never touches ~/.cinevale, and never
 turns on Start at login (that writes outside the home).
 """
 import json
@@ -17,7 +17,7 @@ import tempfile
 import time
 
 APP = sys.argv[1]
-work = tempfile.mkdtemp(prefix="kinora-tray-")
+work = tempfile.mkdtemp(prefix="cinevale-tray-")
 fails = 0
 
 
@@ -69,7 +69,7 @@ class Hooks:
 
 def start(home, *args):
     os.makedirs(home, exist_ok=True)
-    proc = subprocess.Popen([APP, *args], env=dict(os.environ, KINORA_HOME=home),
+    proc = subprocess.Popen([APP, *args], env=dict(os.environ, CINEVALE_HOME=home),
                             stdout=open(os.path.join(home, "app.log"), "w"), stderr=subprocess.STDOUT)
     if not wait(lambda: os.path.exists(os.path.join(home, "hooks.json")), 30):
         proc.kill()
@@ -79,7 +79,7 @@ def start(home, *args):
 
 
 def quit_by_tray(proc, h):
-    h("tray=Quit Kinora")
+    h("tray=Quit Cinevale")
     try:
         proc.wait(timeout=10)
     except subprocess.TimeoutExpired:
@@ -102,11 +102,11 @@ try:
     home = os.path.join(work, "home")
     proc, h = start(home)
     menu = h.json("tray")
-    check(isinstance(menu, list) and menu[:1] == ["Hide Kinora"] and menu[-1:] == ["Quit Kinora"], "the menu: Hide first, Quit last (%s)" % menu)
+    check(isinstance(menu, list) and menu[:1] == ["Hide Cinevale"] and menu[-1:] == ["Quit Cinevale"], "the menu: Hide first, Quit last (%s)" % menu)
     h("close")
     check(bool(visible(h, False)) and proc.poll() is None, "closing hides the window; the app runs on")
     check("trayHintShown=true" in open(os.path.join(home, "config.ini")).read(), "the first close's notice is kept as shown")
-    check(h.json("tray")[:1] == ["Open Kinora"], "the menu then offers Open Kinora")
+    check(h.json("tray")[:1] == ["Open Cinevale"], "the menu then offers Open Cinevale")
     for item, section in (("Downloads", "downloads"), ("VOA", "voa"), ("Requests", "requests")):
         if item in menu:
             h("close")
@@ -114,7 +114,7 @@ try:
             h("tray=" + item)
             got = wait(lambda: (lambda s: s if s.get("visible") else None)(h.json("state")), 5) or {}
             check(got.get("section") == section, "%s opens the window on it (%s)" % (item, got.get("section")))
-    second = subprocess.run([APP], env=dict(os.environ, KINORA_HOME=home), capture_output=True, timeout=20)
+    second = subprocess.run([APP], env=dict(os.environ, CINEVALE_HOME=home), capture_output=True, timeout=20)
     check(second.returncode == 0, "a second start only shows the running copy")
     h("tray=Settings…")
     check(bool(wait(lambda: h.json("state").get("settingsOpen"), 5)), "Settings… opens Settings")
@@ -128,8 +128,8 @@ try:
     proc, h = start(home, "--login")
     # Waited for rather than read once: the window may be up for a moment as the app starts, then goes to the tray.
     check(bool(visible(h, False)), "a start at login stays in the tray")
-    h("tray=Open Kinora")
-    check(bool(visible(h, True)) and h.json("tray")[:1] == ["Hide Kinora"], "Open Kinora shows the window")
+    h("tray=Open Cinevale")
+    check(bool(visible(h, True)) and h.json("tray")[:1] == ["Hide Cinevale"], "Open Cinevale shows the window")
     if h("room=create").startswith("ok") and have_clip:
         if wait(lambda: h.json("state")["room"]["state"] == "inRoom", 30):
             h("file=" + clip)
@@ -143,14 +143,14 @@ try:
             player = s.get("player", {})
             check(s["room"]["state"] == "inRoom" and player.get("loaded") and not player.get("paused"), "closing keeps the room and its video going")
             check(bool(wait(lambda: h.json("state").get("player", {}).get("muted") is True, 10)), "muted while hidden (Settings → Tray)")
-            h("tray=Open Kinora")
+            h("tray=Open Cinevale")
             visible(h, True)
             check(h.json("state")["player"].get("muted") is False, "the sound comes back with the window")
             h("tray=Leave the room")
             check(bool(wait(lambda: h.json("state")["room"]["state"] != "inRoom", 10)), "Leave the room leaves")
         else:
             check(False, "a room for the room part")
-    check(quit_by_tray(proc, h), "Quit Kinora ends the app")
+    check(quit_by_tray(proc, h), "Quit Cinevale ends the app")
 except SystemExit:
     raise
 finally:

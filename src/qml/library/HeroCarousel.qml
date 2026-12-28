@@ -3,7 +3,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Controls.impl // IconImage
 import QtQuick.Layouts
 import QtQuick.Window
-import Kinora
+import Cinevale
 
 // The big picture at the top of a page: a few titles taking turns, each with its title logo, rank, facts and a way
 // in. Changes every 8 seconds unless the mouse is on it; the dots pick one. Favourites adds IPTV channels:

@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import Kinora
+import Cinevale
 
 // A volume slider: shows 0 while muted, and moving it up unmutes. Its target has volume (0-100) and muted: the player,
 // or (casting) the TV's.

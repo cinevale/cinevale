@@ -1,14 +1,14 @@
 {
-  "name": "kinora",
-  "description": "Kinora's Claude Code plugin: skills for working with the Kinora video player.",
+  "name": "cinevale",
+  "description": "Cinevale's Claude Code plugin: skills for working with the Cinevale video player.",
   "owner": {
-    "name": "Kinora"
+    "name": "Cinevale"
   },
   "plugins": [
     {
-      "name": "kinora",
+      "name": "cinevale",
       "source": "./",
-      "description": "Skills for Kinora: kinora:hooks controls a running app through its hooks socket."
+      "description": "Skills for Cinevale: cinevale:hooks controls a running app through its hooks socket."
     }
   ]
 }

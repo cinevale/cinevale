@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // Favourites (the header's star): a hero of everything starred, newest first, then rows of Movies, Series and
 // Channels. Built from what was saved with each (Favorites), so it opens offline and without a TMDB key. A channel

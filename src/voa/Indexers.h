@@ -44,7 +44,7 @@ class Indexers : public QObject
     Q_PROPERTY(QStringList failures READ failures NOTIFY resultsChanged) // "Name: why", for those that failed
     // VOA's own movies and series, newest first (library.db): [{ kind: "movie" | "tv", id, added, ...FavoritesData::entry }]
     Q_PROPERTY(QVariantList titles READ titles NOTIFY titlesChanged)
-#ifdef KINORA_REQUESTS
+#ifdef CINEVALE_REQUESTS
     // What was requested from the library (VoaRequests.cpp), newest first, each with its status: state "available",
     // "downloading" (with progress 0..1), "requested" (looking for it) or "waiting" (nothing it wants is out yet).
     Q_PROPERTY(QVariantList requests READ requests NOTIFY requestsChanged)
@@ -63,7 +63,7 @@ class Indexers : public QObject
     Q_PROPERTY(QStringList qualities READ qualities CONSTANT)
     // What the automation did last ("RSS checked at 10:02: grabbed 2"), for the page.
     Q_PROPERTY(QString automation READ automation NOTIFY automationChanged)
-#ifdef KINORA_USENET
+#ifdef CINEVALE_USENET
     // The user's Usenet client (build feature "usenet", VoaUsenet.cpp): "" none, "sabnzbd" or "nzbget"; NZB releases go to it.
     Q_PROPERTY(QString usenetClient READ usenetClient NOTIFY setupChanged)
     Q_PROPERTY(QString usenetUrl READ usenetUrl NOTIFY setupChanged)
@@ -146,7 +146,7 @@ public:
     Q_INVOKABLE void searchAllMissing();
     Q_PROPERTY(int searchAllLeft READ searchAllLeft NOTIFY searchAllChanged) // titles still to search
     int searchAllLeft() const { return int(m_searchAll.size()); }
-#ifdef KINORA_REQUESTS
+#ifdef CINEVALE_REQUESTS
     // A request from a title page: added to VOA with the requests profile, a series with which episodes (all, latest,
     // future), searched at once and monitored. Cancel takes it off VOA's list; files and downloads stay.
     Q_INVOKABLE void request(const QString &kind, const QString &id, const QVariantMap &info, const QString &episodes = QStringLiteral("all"));
@@ -162,7 +162,7 @@ public:
     Q_INVOKABLE void setOtherNames(const QString &kind, const QString &id, const QString &names);
     Q_INVOKABLE void rssSync(); // read the indexers' newest releases for anything wanted (every 15 minutes anyway)
     QString automation() const { return m_automation; }
-#ifdef KINORA_USENET
+#ifdef CINEVALE_USENET
     QString usenetClient() const { return m_usenet.client; }
     QString usenetUrl() const { return m_usenet.url.toString(); }
     QString usenetUser() const { return m_usenet.user; }
@@ -205,14 +205,14 @@ signals:
     void resultsChanged();
     void titlesChanged();
     void searchAllChanged();
-#ifdef KINORA_REQUESTS
+#ifdef CINEVALE_REQUESTS
     void requestsChanged();
 #endif
     void importsChanged();
     void profilesChanged();
     void monitorChanged(); // a title's profile or monitoring
     void automationChanged();
-#ifdef KINORA_USENET
+#ifdef CINEVALE_USENET
     void usenetChanged();
 #endif
     void grabbed(const QString &title, const QString &error); // after grab(): error "" when the client took it
@@ -262,7 +262,7 @@ private:
     void checkStalled(const QVariantList &torrents);
     void replaceOld(const QVariantMap &grab, const QStringList &newFiles);
     void setAutomation(const QString &line);
-#ifdef KINORA_USENET
+#ifdef CINEVALE_USENET
     // Usenet (VoaUsenet.cpp)
     // SABnzbd: its api with these query items (and an .nzb to upload); NZBGet: this JSON-RPC method and params.
     QNetworkReply *usenetCall(const QList<std::pair<QString, QString>> &sab, const QString &method, const QJsonArray &params,
@@ -334,7 +334,7 @@ private:
     void loadMovie(int tmdbId, std::function<void()> then); // its release dates (minimum availability), then then
     bool saveEpisodeRule(const QString &id, const QString &choice); // the series must be loaded; true when saved
     QHash<QString, VoaAuto::MonitorSwitches> monitorSwitches(const QString &id = {}) const; // series id -> its switches
-#ifdef KINORA_REQUESTS
+#ifdef CINEVALE_REQUESTS
     void refreshRequests(); // m_requests again, at most every 2 s (Downloads changes about every second)
     void buildRequests();
     QVariantList m_requests;
@@ -343,7 +343,7 @@ private:
     QTimer m_requestsLater;
 #endif
     QHash<qint64, qint64> m_stalledSince; // grab -> when its torrent last had nobody to download from
-#ifdef KINORA_USENET
+#ifdef CINEVALE_USENET
     struct Usenet { QString client, user, secret, problem; QUrl url; bool checking = false; qint64 lastCheck = 0; } m_usenet;
 #endif
     QTimer m_rss, m_tick; // tick: downloads checked though nothing changed (a stalled one doesn't)

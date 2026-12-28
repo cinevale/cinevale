@@ -1,13 +1,13 @@
 {
-  "name": "kinora",
+  "name": "cinevale",
   "version": "0.0.1",
-  "description": "Skills for working with Kinora, the watch-together video player: hooks controls a running app (a build with FEATURES=hooks).",
+  "description": "Skills for working with Cinevale, the watch-together video player: hooks controls a running app (a build with FEATURES=hooks).",
   "author": {
-    "name": "Kinora"
+    "name": "Cinevale"
   },
   "license": "GPL-3.0-only",
   "keywords": [
-    "kinora",
+    "cinevale",
     "video player",
     "mpv",
     "qt",

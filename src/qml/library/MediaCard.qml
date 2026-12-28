@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // A title as a wide backdrop card: the picture, its name on a fade, and a corner badge for new or upcoming titles
 // (or, in Available, ones whose files are missing).

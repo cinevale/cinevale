@@ -28,8 +28,8 @@ constexpr qint64 MaxAnswer = 16 * 1024 * 1024;
 
 int stallSeconds() // how long a download may have nobody to download from before it's given up
 {
-#ifdef KINORA_HOOKS
-    if (const int test = qEnvironmentVariableIntValue("KINORA_VOA_STALL_SECONDS"); test > 0) // tests
+#ifdef CINEVALE_HOOKS
+    if (const int test = qEnvironmentVariableIntValue("CINEVALE_VOA_STALL_SECONDS"); test > 0) // tests
         return test;
 #endif
     return 30 * 60;
@@ -127,7 +127,7 @@ QHash<std::pair<int, int>, std::pair<QString, int>> Indexers::haveAll(const QStr
                                                                        const QHash<QString, std::pair<QString, int>> &imported) const
 {
     QHash<std::pair<int, int>, std::pair<QString, int>> best;
-    auto *media = qmlEngine(this) ? qmlEngine(this)->singletonInstance<MediaLinks *>("Kinora", "MediaLinks") : nullptr;
+    auto *media = qmlEngine(this) ? qmlEngine(this)->singletonInstance<MediaLinks *>("Cinevale", "MediaLinks") : nullptr;
     if (!media)
         return best;
     const bool movie = kind == QLatin1String("movie");
@@ -169,7 +169,7 @@ void Indexers::loadEpisodes(int tmdbId, std::function<void()> then)
         then();
         return;
     }
-    auto *tmdb = qmlEngine(this) ? qmlEngine(this)->singletonInstance<TmdbClient *>("Kinora", "TmdbClient") : nullptr;
+    auto *tmdb = qmlEngine(this) ? qmlEngine(this)->singletonInstance<TmdbClient *>("Cinevale", "TmdbClient") : nullptr;
     if (!tmdb) {
         then();
         return;
@@ -244,7 +244,7 @@ void Indexers::loadMovie(int tmdbId, std::function<void()> then)
         then();
         return;
     }
-    auto *tmdb = qmlEngine(this) ? qmlEngine(this)->singletonInstance<TmdbClient *>("Kinora", "TmdbClient") : nullptr;
+    auto *tmdb = qmlEngine(this) ? qmlEngine(this)->singletonInstance<TmdbClient *>("Cinevale", "TmdbClient") : nullptr;
     if (!tmdb) {
         then();
         return;
@@ -612,7 +612,7 @@ int Indexers::decide(const Found &found, const QList<VoaAuto::Item> &items, bool
             const TorznabData::Release &r = found[i].first;
             ReleaseParser::Parsed placed = parsed[i];
             VoaAuto::resolve(placed, map); // anime numbered straight through, daily shows by date
-#ifdef KINORA_USENET
+#ifdef CINEVALE_USENET
             const bool nzbUnusable = r.nzb && m_usenet.client.isEmpty();
 #else
             const bool nzbUnusable = r.nzb; // never here: dropped as they come in
@@ -718,8 +718,8 @@ void Indexers::backlogStep()
 {
     if (!m_backlog.isActive()) {
         int ms = BacklogStepMinutes * 60 * 1000;
-#ifdef KINORA_HOOKS
-        if (const int test = qEnvironmentVariableIntValue("KINORA_VOA_BACKLOG_MS"); test > 0) // tests
+#ifdef CINEVALE_HOOKS
+        if (const int test = qEnvironmentVariableIntValue("CINEVALE_VOA_BACKLOG_MS"); test > 0) // tests
             ms = test;
 #endif
         connect(&m_backlog, &QTimer::timeout, this, &Indexers::backlogStep, Qt::UniqueConnection);
@@ -740,8 +740,8 @@ void Indexers::backlogStep()
         off.insert(q.value(0).toString() + QLatin1Char('/') + q.value(1).toString());
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     qint64 again = BacklogAgainMs;
-#ifdef KINORA_HOOKS
-    if (qEnvironmentVariableIntValue("KINORA_VOA_BACKLOG_MS") > 0)
+#ifdef CINEVALE_HOOKS
+    if (qEnvironmentVariableIntValue("CINEVALE_VOA_BACKLOG_MS") > 0)
         again = 0;
 #endif
     QString kind, id;
@@ -833,7 +833,7 @@ void Indexers::checkStalled(const QVariantList &torrents)
             }
         }
     }
-    auto *downloads = qmlEngine(this) ? qmlEngine(this)->singletonInstance<Downloads *>("Kinora", "Downloads") : nullptr;
+    auto *downloads = qmlEngine(this) ? qmlEngine(this)->singletonInstance<Downloads *>("Cinevale", "Downloads") : nullptr;
     for (const auto &[grabId, torrent, grab] : stalled) {
         m_stalledSince.remove(grabId);
         if (downloads)
@@ -849,7 +849,7 @@ void Indexers::checkStalled(const QVariantList &torrents)
 // or linked from their own library, is never touched).
 void Indexers::replaceOld(const QVariantMap &grab, const QStringList &newFiles)
 {
-    auto *media = qmlEngine(this) ? qmlEngine(this)->singletonInstance<MediaLinks *>("Kinora", "MediaLinks") : nullptr;
+    auto *media = qmlEngine(this) ? qmlEngine(this)->singletonInstance<MediaLinks *>("Cinevale", "MediaLinks") : nullptr;
     if (!media || newFiles.isEmpty())
         return;
     const QString kind = grab.value("kind").toString();

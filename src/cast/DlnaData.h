@@ -48,7 +48,7 @@ struct Device {
 };
 
 // A renderer's description (the XML at its LOCATION). Control links are resolved against base and kept only if they
-// stay on base's host and port: a description can't send Kinora anywhere else. nullopt without an AVTransport.
+// stay on base's host and port: a description can't send Cinevale anywhere else. nullopt without an AVTransport.
 inline std::optional<Device> description(const QByteArray &xml, const QUrl &base)
 {
     if (xml.size() > MaxDescription)

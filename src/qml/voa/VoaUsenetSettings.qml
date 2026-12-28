@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // Settings → VOA → Usenet client (build feature "usenet", VoaUsenet.cpp): the user's SABnzbd or NZBGet on this
 // computer. VoaSettings loads this by name.

@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // Settings → Downloads (build feature "downloads", Downloads.h): which client, where files go, speed, seeding, the
 // queue, the network, and the debug log. SettingsPage loads this by name. Changes apply at once; config.ini's
@@ -109,14 +109,14 @@ ColumnLayout {
                 Layout.fillWidth: true
                 text: panel.message !== "" ? panel.message
                     : Downloads.client !== "qbittorrent" ? qsTr("Turn on the Web UI in qBittorrent's settings first.")
-                    : Downloads.problem !== "" ? Downloads.problem : qsTr("Connected. Torrents go to its “kinora” category.")
+                    : Downloads.problem !== "" ? Downloads.problem : qsTr("Connected. Torrents go to its “cinevale” category.")
                 color: panel.message !== "" || (Downloads.client === "qbittorrent" && Downloads.problem !== "") ? Theme.danger : Theme.textTertiary
                 font.pixelSize: Theme.fontSmall
                 wrapMode: Text.Wrap
                 textFormat: Text.PlainText
             }
         }
-        Note { text: qsTr("With qBittorrent, speed, seeding and download order below apply to Kinora's torrents only; its other settings stay in qBittorrent.") }
+        Note { text: qsTr("With qBittorrent, speed, seeding and download order below apply to Cinevale's torrents only; its other settings stay in qBittorrent.") }
     }
 
     Heading { text: qsTr("Speed") }
@@ -242,15 +242,15 @@ ColumnLayout {
     }
     RowLayout {
         spacing: 12
-        Note { text: qsTr("To client.log in the downloads folder of Kinora's data, for finding out what went wrong.") }
+        Note { text: qsTr("To client.log in the downloads folder of Cinevale's data, for finding out what went wrong.") }
         FlatButton { text: qsTr("Open folder"); onClicked: Qt.openUrlExternally(Downloads.logFolder) }
     }
 
     Heading { text: qsTr("Closing the window") }
     RowLayout {
         spacing: 12
-        Note { text: qsTr("Downloads and VOA keep going with the window closed. Open Kinora again to bring it back, or quit to stop them (Ctrl+Q).") }
-        FlatButton { objectName: "quitApp"; text: qsTr("Quit Kinora"); onClicked: Qt.quit() }
+        Note { text: qsTr("Downloads and VOA keep going with the window closed. Open Cinevale again to bring it back, or quit to stop them (Ctrl+Q).") }
+        FlatButton { objectName: "quitApp"; text: qsTr("Quit Cinevale"); onClicked: Qt.quit() }
     }
 
     FolderDialog {

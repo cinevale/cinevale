@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // Calendar: what airs or comes out in the next 30 days (Indexers.calendar), by day.
 Item {

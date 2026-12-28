@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // A titled row of backdrop cards from one TMDB list, scrolled sideways (trackpad, or the arrows on hover).
 // Hidden until it has something to show, and when the list fails. With no path it shows the results it's given, as

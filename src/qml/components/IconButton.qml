@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import Kinora
+import Cinevale
 
 // Round outline icon button (.icon-button in the reference): fills and gains a ring on hover or focus.
 Button {

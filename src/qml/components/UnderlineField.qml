@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import Kinora
+import Cinevale
 
 // Text field with only a bottom line (.search-field input): no box, transparent background.
 TextField {

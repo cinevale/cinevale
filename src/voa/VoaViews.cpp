@@ -22,7 +22,7 @@ constexpr int SearchAllGapMs = 20 * 1000;
 QVariantList Indexers::filesOf(const QString &kind, const QString &id) const
 {
     QVariantList out;
-    auto *media = qmlEngine(this) ? qmlEngine(this)->singletonInstance<MediaLinks *>("Kinora", "MediaLinks") : nullptr;
+    auto *media = qmlEngine(this) ? qmlEngine(this)->singletonInstance<MediaLinks *>("Cinevale", "MediaLinks") : nullptr;
     if (!media)
         return out;
     const QHash<QString, std::pair<QString, int>> imported = importedQualities();

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // Pick a file from this computer, or paste a web video link: the player's empty screen and its Open dialog.
 ColumnLayout {

@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Controls.impl // IconImage
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // The room: join or create when outside one; invite code, Disconnect and chat inside one.
 // Main.qml docks it on the right (resizable) on desktop and gives it the full width on mobile.

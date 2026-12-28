@@ -12,14 +12,14 @@
 
 #if defined(__has_feature)
 #if __has_feature(thread_sanitizer)
-#define KINORA_TSAN 1
+#define CINEVALE_TSAN 1
 #endif
 #endif
-#if !defined(KINORA_TSAN) && defined(__SANITIZE_THREAD__)
-#define KINORA_TSAN 1
+#if !defined(CINEVALE_TSAN) && defined(__SANITIZE_THREAD__)
+#define CINEVALE_TSAN 1
 #endif
 
-#ifdef KINORA_TSAN
+#ifdef CINEVALE_TSAN
 extern "C" void __tsan_acquire(void *addr);
 extern "C" void __tsan_release(void *addr);
 #endif
@@ -29,7 +29,7 @@ namespace Tsan {
 // Before handing work over: everything this thread did so far happens before the receiver's received().
 inline void handOff([[maybe_unused]] const void *token)
 {
-#ifdef KINORA_TSAN
+#ifdef CINEVALE_TSAN
     __tsan_release(const_cast<void *>(token));
 #endif
 }
@@ -37,7 +37,7 @@ inline void handOff([[maybe_unused]] const void *token)
 // First thing in the task.
 inline void received([[maybe_unused]] const void *token)
 {
-#ifdef KINORA_TSAN
+#ifdef CINEVALE_TSAN
     __tsan_acquire(const_cast<void *>(token));
 #endif
 }

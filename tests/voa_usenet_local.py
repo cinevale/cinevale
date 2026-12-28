@@ -129,7 +129,7 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     app = sys.argv[1]
-    WORK = work = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(prefix="kinora-usenet-")
+    WORK = work = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(prefix="cinevale-usenet-")
     home, movies, series = (os.path.join(work, x) for x in ("home", "lib/Movies", "lib/Series"))
     os.makedirs(home, exist_ok=True)
     prowlarr, sab, nzbget = serve(Prowlarr), serve(Sab), serve(NzbGet)
@@ -144,7 +144,7 @@ def main():
             % (prowlarr.server_port, KEY, movies, series, "".join("usenet%s=%s\n" % kv for kv in usenet.items())))
         if os.path.exists(os.path.join(home, "hooks.json")):
             os.remove(os.path.join(home, "hooks.json"))
-        procs.append(subprocess.Popen([app], env=dict(os.environ, KINORA_HOME=home), stdout=open(os.path.join(work, "app.log"), "a"),
+        procs.append(subprocess.Popen([app], env=dict(os.environ, CINEVALE_HOME=home), stdout=open(os.path.join(work, "app.log"), "a"),
                                       stderr=subprocess.STDOUT))
         d.wait(lambda: os.path.exists(os.path.join(home, "hooks.json")), 30)
         return d.Hooks(home)

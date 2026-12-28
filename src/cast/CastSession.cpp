@@ -43,7 +43,7 @@ void CastSession::adopt(CastTarget *client)
             return;
         const auto s = client->state();
         s == CastTarget::State::Playing ? m_tick.start() : m_tick.stop();
-        // A link the TV refused to fetch itself: once more, through Kinora (converted as needed), not given up on.
+        // A link the TV refused to fetch itself: once more, through Cinevale (converted as needed), not given up on.
         if (s == CastTarget::State::Failed && m_stream && !m_relayed) {
             m_relayed = true;
             relay(m_last);
@@ -192,7 +192,7 @@ QString CastSession::playStream(const QVariantMap &source, const QString &title,
     m_last = m_source.live ? 0 : start;
     m_error.clear();
     ++m_generation;
-    // Through Kinora when the TV couldn't fetch it as it is: a web video's two links, or a host that wants headers.
+    // Through Cinevale when the TV couldn't fetch it as it is: a web video's two links, or a host that wants headers.
     m_relayed = !m_source.audio.isEmpty() || !m_source.referrer.isEmpty() || !m_source.userAgent.isEmpty() || !m_client->fetchesLinks();
     if (m_relayed)
         relay(m_last);
@@ -250,7 +250,7 @@ void CastSession::send(double start)
         m_client->load({m_source.video, type, m_title, {}, {}, m_source.live, m_source.live ? 0 : start, 0});
         return;
     }
-    if (m_stream) { // through Kinora: its links, copied or converted
+    if (m_stream) { // through Cinevale: its links, copied or converted
         const CastPipeline::Source source = m_source;
         const CastFormats::Plan plan = m_plan;
         url = m_server.shareStream([source, plan, start] { return new CastStream(source, plan, start); },

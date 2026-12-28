@@ -2,10 +2,10 @@
 #include "AppHome.h"
 #include "BareRuntime.h"
 #include "Features.h"
-#ifdef KINORA_EXTENSIONS
+#ifdef CINEVALE_EXTENSIONS
 #include "Extensions.h"
 #endif
-#ifdef KINORA_IPTV
+#ifdef CINEVALE_IPTV
 #include "IptvClient.h"
 #endif
 #include "RecordingTrim.h"
@@ -159,7 +159,7 @@ private:
     QOpenGLFramebufferObject *m_drawnInto = nullptr; // the FBO the last frame went into (a resize makes a new one)
 };
 
-#ifdef KINORA_WEB_VIDEO
+#ifdef CINEVALE_WEB_VIDEO
 // One resolver process for every player, kept running while web videos are in use (resolve.mjs --serve): starting a
 // runtime and loading the site library was most of each lookup's second. It closes itself after a few idle minutes,
 // and the next lookup starts a new one.
@@ -309,7 +309,7 @@ MpvPlayer::MpvPlayer(QQuickItem *parent)
             QMetaObject::invokeMethod(link->item, &MpvPlayer::onEvents, Qt::QueuedConnection);
     }, m_link.get());
 
-#ifdef KINORA_WEB_VIDEO
+#ifdef CINEVALE_WEB_VIDEO
     m_lookupTimeout.setSingleShot(true);
     m_lookupTimeout.setInterval(20000);
     connect(&m_lookupTimeout, &QTimer::timeout, this, [this] {
@@ -461,7 +461,7 @@ void MpvPlayer::stopCurrent()
 
 void MpvPlayer::loadExtensions()
 {
-#ifdef KINORA_EXTENSIONS
+#ifdef CINEVALE_EXTENSIONS
     if (!m_extensions)
         return;
     for (const QString &script : Extensions::instance()->mpvScripts(m_playbackExtensions)) {
@@ -476,7 +476,7 @@ void MpvPlayer::loadExtensions()
 
 void MpvPlayer::loadVideo(const QString &linkOrId)
 {
-#ifndef KINORA_WEB_VIDEO
+#ifndef CINEVALE_WEB_VIDEO
     Q_UNUSED(linkOrId)
     setError(tr("This build has no web videos (build it with FEATURES=web-video)."));
 #else
@@ -503,7 +503,7 @@ void MpvPlayer::loadVideo(const QString &linkOrId)
 // Web stream URLs: https only. Dev builds also take the local test server (tests/watch_party.sh).
 static bool streamUrl(const QUrl &url)
 {
-#ifdef KINORA_HOOKS
+#ifdef CINEVALE_HOOKS
     if (url.scheme() == QLatin1String("http") && url.host() == QLatin1String("127.0.0.1"))
         return true;
 #endif
@@ -512,11 +512,11 @@ static bool streamUrl(const QUrl &url)
 
 void MpvPlayer::resolve(const QString &id, bool fresh)
 {
-#ifndef KINORA_WEB_VIDEO
+#ifndef CINEVALE_WEB_VIDEO
     Q_UNUSED(id) Q_UNUSED(fresh)
 #else
-#ifdef KINORA_HOOKS
-    if (const QString env = qEnvironmentVariable("KINORA_RESOLVER"); !env.isEmpty()) { // a stand-in that never asks
+#ifdef CINEVALE_HOOKS
+    if (const QString env = qEnvironmentVariable("CINEVALE_RESOLVER"); !env.isEmpty()) { // a stand-in that never asks
         const QString dir = BareRuntime::scriptsDir(QStringLiteral("resolver")); // the site (tests/fake_resolve.mjs)
         QStringList args{env, id, AppHome::path() + QStringLiteral("/video")};
         if (fresh)
@@ -570,7 +570,7 @@ void MpvPlayer::loadChannelStream(const QString &url, const QString &referrer, c
 
 void MpvPlayer::loadChannel(const QString &channelId, int stream)
 {
-#ifndef KINORA_IPTV
+#ifndef CINEVALE_IPTV
     Q_UNUSED(channelId) Q_UNUSED(stream)
     setError(tr("This build has no IPTV."));
 #else
@@ -609,7 +609,7 @@ void MpvPlayer::loadChannel(const QString &channelId, int stream)
 
 bool MpvPlayer::loadFromExtension(const QString &link)
 {
-#ifndef KINORA_EXTENSIONS
+#ifndef CINEVALE_EXTENSIONS
     Q_UNUSED(link)
     return false;
 #else
@@ -950,7 +950,7 @@ void MpvPlayer::savedPart(const QString &file)
 void MpvPlayer::stopResolving()
 {
     stopRecording(); // every open starts here: a recording never runs on into the next video
-#ifdef KINORA_WEB_VIDEO
+#ifdef CINEVALE_WEB_VIDEO
     if (m_lookupTicket) { // the warm resolver's answer to the last open, still on its way: dropped when it comes
         LookupServer::instance()->forget(std::exchange(m_lookupTicket, 0));
         m_lookupTimeout.stop();

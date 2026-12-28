@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import Kinora
+import Cinevale
 
 // Settings, in tabs (each only when the build has something for it): Profile (the username peers see as
 // "name (a1b2c3)"), Library (the TMDB key, write-only: never shown back), Playback (web videos, background trailers,
@@ -246,7 +246,7 @@ ColumnLayout {
                     }
                     Label {
                         Layout.fillWidth: true
-                        text: qsTr("Play video links and trailers. They are looked up and streamed from a third-party video site that Kinora is not affiliated with; turn this on only if you choose to use it. Off, the app never contacts that site.")
+                        text: qsTr("Play video links and trailers. They are looked up and streamed from a third-party video site that Cinevale is not affiliated with; turn this on only if you choose to use it. Off, the app never contacts that site.")
                         color: Theme.textTertiary
                         font.pixelSize: Theme.fontSmall
                         wrapMode: Text.Wrap
@@ -347,7 +347,7 @@ ColumnLayout {
                 }
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("Experimental. Lets tests and agents on this computer control Kinora through a local socket (the kinora:hooks skill). Off, nothing can, until you turn it back on. Hooks can't change Settings.")
+                    text: qsTr("Experimental. Lets tests and agents on this computer control Cinevale through a local socket (the cinevale:hooks skill). Off, nothing can, until you turn it back on. Hooks can't change Settings.")
                     color: Theme.textTertiary
                     font.pixelSize: Theme.fontSmall
                     wrapMode: Text.Wrap

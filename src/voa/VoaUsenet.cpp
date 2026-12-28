@@ -16,7 +16,7 @@
 #include <QUrlQuery>
 
 // VOA's Usenet half: NZB releases go to the user's SABnzbd or NZBGet, and what they finish is
-// imported like a torrent. Kinora has no Usenet client of its own.
+// imported like a torrent. Cinevale has no Usenet client of its own.
 
 QString Indexers::setupUsenet(const QString &client, const QString &url, const QString &user, const QString &secret)
 {

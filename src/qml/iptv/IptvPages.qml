@@ -1,6 +1,6 @@
 import QtQml
 import QtQuick
-import Kinora
+import Cinevale
 
 // IPTV (build feature "iptv"): the TV screen and its categories, for LibraryView, which makes this only in builds
 // with IPTV.

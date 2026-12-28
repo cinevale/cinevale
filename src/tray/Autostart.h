@@ -1,6 +1,6 @@
 #pragma once
 
-// Starting Kinora when the user logs in (build feature "tray", Settings → Tray). The one thing Kinora writes
+// Starting Cinevale when the user logs in (build feature "tray", Settings → Tray). The one thing Cinevale writes
 // outside its home, because each system looks for login items in its own place: a LaunchAgent on macOS, an autostart
 // .desktop file on Linux, the Run key on Windows. The entry starts it with --login, so it can stay in the tray.
 
@@ -16,7 +16,7 @@
 
 namespace AutostartEntry {
 
-inline const QString kLabel = QStringLiteral("org.openchief.kinora");
+inline const QString kLabel = QStringLiteral("org.openchief.cinevale");
 
 // A LaunchAgent that runs the program once at login.
 inline QString plist(const QString &program)
@@ -40,7 +40,7 @@ inline QString desktop(const QString &program)
         quoted += c;
     }
     quoted.replace(u'%', QStringLiteral("%%")); // % starts a field code there
-    return QStringLiteral("[Desktop Entry]\nType=Application\nName=Kinora\nExec=\"%1\" --login\nX-GNOME-Autostart-enabled=true\n").arg(quoted);
+    return QStringLiteral("[Desktop Entry]\nType=Application\nName=Cinevale\nExec=\"%1\" --login\nX-GNOME-Autostart-enabled=true\n").arg(quoted);
 }
 
 // What to start: this program, or the AppImage it runs from (its own path is a temporary mount).
@@ -81,16 +81,16 @@ signals:
 private:
     // Start at login turned on before the rename: that entry, under the old name, starts the old program and isn't
     // seen here. Ours is written in its place, and the old one (which only the old app wrote) removed once it is. Not
-    // by a copy with its own KINORA_HOME (a second copy, or a test): that one isn't the app the user starts at login.
+    // by a copy with its own CINEVALE_HOME (a second copy, or a test): that one isn't the app the user starts at login.
     void carryOver()
     {
-        if (qEnvironmentVariableIsEmpty("KINORA_HOME") && exists(true) && (exists(false) || write()))
+        if (qEnvironmentVariableIsEmpty("CINEVALE_HOME") && exists(true) && (exists(false) || write()))
             remove(true);
     }
 
 #ifdef Q_OS_WIN
     static QString runKey() { return QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"); }
-    static QString value(bool old) { return old ? QStringLiteral("OpenRave") : QStringLiteral("Kinora"); }
+    static QString value(bool old) { return old ? QStringLiteral("OpenRave") : QStringLiteral("Cinevale"); }
     bool exists(bool old) const { return QSettings(runKey(), QSettings::NativeFormat).contains(value(old)); }
 
     bool write()
@@ -114,7 +114,7 @@ private:
         return QDir::homePath() + QStringLiteral("/Library/LaunchAgents/") + label + QStringLiteral(".plist");
 #else
         return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-            + (old ? QStringLiteral("/autostart/openrave.desktop") : QStringLiteral("/autostart/kinora.desktop"));
+            + (old ? QStringLiteral("/autostart/openrave.desktop") : QStringLiteral("/autostart/cinevale.desktop"));
 #endif
     }
 
