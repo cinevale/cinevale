@@ -84,7 +84,7 @@ through `BuildFeatures` in C++ or the `Features` singleton in QML, loading its Q
 | `voa` | `-DCINEVALE_VOA=ON` | **Experimental.** VOA: search your own Prowlarr's or Jackett's indexers for movies and series, download them and import them into your library (needs `movies`, `downloads` and `available`; no extra libraries) |
 | `usenet` | `-DCINEVALE_USENET=ON` | **Experimental.** VOA's Usenet half: your Prowlarr's Usenet indexers, and NZB releases sent to your own SABnzbd or NZBGet on this computer (needs `voa`; no extra libraries). Without it VOA uses torrents only |
 | `tray` | `-DCINEVALE_TRAY=ON` | **Experimental.** A tray (menu bar) icon: closing the window keeps Cinevale running, with what runs in the background, shortcuts and Quit there; start at login. Links Qt Widgets (in Qt's base package) and uses the `Qt.labs.platform` QML module (Debian/Ubuntu `qml6-module-qt-labs-platform`). GNOME shows tray icons only with the AppIndicator extension |
-| `extensions` | `-DCINEVALE_EXTENSIONS=ON` | Extensions from `~/.cinevale/extensions`, each turned on in Settings: mpv scripts, video sources, UI ([README](../README.md#extensions)) |
+| `extensions` | `-DCINEVALE_EXTENSIONS=ON` | Extensions from `~/.cinevale/extensions`, each turned on in Settings: mpv scripts, video sources, UI ([features](features.md#extensions-extensions)) |
 | `hooks` | `-DCINEVALE_HOOKS=ON` | **Experimental**, things can break. Testing and automation: tests and agents control the running app over a local socket ([below](#controlling-the-app-hooks)). Never in a build for everyday use. `make test` always has it |
 
 `rooms`, `web-video` and `extensions` run on the Bare runtime. Rooms and web videos each have their own package

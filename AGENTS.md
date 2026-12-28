@@ -57,7 +57,7 @@ test` turns on all). A new optional part gets a feature from its first commit:
    own `if(CINEVALE_<NAME>)` lists; `tests/feature_builds.py`: its types in `OWNER`.
 3. `Makefile`: the name in `KNOWN_FEATURES`.
 4. `scripts/choose_features.py`: its description (and `EXPERIMENTAL` if it is); `scripts/setup.py`: what it needs.
-5. The feature tables in `README.md` and `docs/build.md`, and its section in `docs/features.md`.
+5. Its line in `README.md`'s feature list, its row in `docs/build.md`'s table, and its section in `docs/features.md`.
 
 Code for a feature is left out of builds without it, not just hidden: shared C++ reaches it behind
 `#ifdef CINEVALE_<NAME>`, and shared QML never names its types, only loads its files by name when `Features.*` says so
