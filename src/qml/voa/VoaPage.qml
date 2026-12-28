@@ -68,7 +68,8 @@ Item {
     function count(n, one, many) { return n === 1 ? one : many.arg(n) }
     function episodeCode(s, e) { return "S" + String(s).padStart(2, "0") + "E" + String(e).padStart(2, "0") }
 
-    // A card's status line: { state: complete | partial | missing | waiting | unmonitored, text, color, fill (0..1) }.
+    // A card's status line: { state: complete | partial | downloading | missing | waiting | unmonitored, text, color,
+    // fill (0..1) }. Downloading: a grab is on its way and nothing is here yet (not "missing": it's being fetched).
     function statusOf(t) {
         const key = t.kind + "/" + t.id
         const o = overview[key] ?? { monitored: true, have: 0 }
@@ -79,6 +80,7 @@ Item {
             if (o.have > 0)
                 return { state: w && w.cutoff > 0 ? "partial" : "complete", text: "✓ " + (o.quality || qsTr("Unknown")),
                          color: w && w.cutoff > 0 ? Theme.olive500 : Theme.accent, fill: 1 }
+            if (o.downloading) return { state: "downloading", text: qsTr("Downloading"), color: Theme.accent, fill: 0 }
             if (o.waiting) return { state: "waiting", text: qsTr("Waiting"), color: Theme.gray300, fill: 0 }
             return { state: "missing", text: qsTr("Missing"), color: Theme.textTertiary, fill: 0 }
         }
@@ -89,6 +91,7 @@ Item {
         if (o.have >= o.aired) // all here; olive while some are below the profile's cutoff
             return { state: "complete", text: qsTr("%1/%2 episodes").arg(o.have).arg(o.aired), color: w && w.cutoff > 0 ? Theme.olive500 : Theme.accent, fill: 1 }
         if (o.have > 0) return { state: "partial", text: qsTr("%1/%2 episodes").arg(o.have).arg(o.aired), color: Theme.olive500, fill: o.have / o.aired }
+        if (o.downloading) return { state: "downloading", text: qsTr("Downloading"), color: Theme.accent, fill: 0 }
         return { state: "missing", text: qsTr("Missing"), color: Theme.textTertiary, fill: 0 }
     }
     readonly property var shown: {

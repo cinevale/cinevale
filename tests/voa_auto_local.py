@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -140,6 +141,9 @@ def main():
 
         ITEMS["movie"] = [dead, item("Old.Dead.2001.720p.WEB-DL.x264-ALIVE", 3)]
         h("voa=add:movie|1001|Old Dead|2001")
+        # While its grab downloads, its card says so, not Missing (VoaPage.statusOf reads overview's downloading)
+        d.check(d.wait(lambda: h.json("voa=overview").get("movie/1001", {}).get("downloading") is True, 20) is not None,
+                "a movie being downloaded shows as downloading (%s)" % h.json("voa=overview").get("movie/1001"))
         dropped = d.wait(lambda: next((i for i in h.json("imports") if i["release"] == dead[0] and i["state"] == "failed"), None), 90)
         d.check(dropped is not None and "Nobody to download from" in dropped["message"],
                 "a download nobody seeds is dropped (%s)" % (dropped and dropped["message"]))
@@ -213,6 +217,27 @@ def main():
         d.check(asked is not None and asked["state"] == "imported", "the requested film is grabbed and imported by itself")
         d.check(d.wait(lambda: in_state("movie", "6006", "available"), 20) is not None,
                 "and its request says Available (%s)" % request("movie", "6006"))
+        # An upgrade still downloading leaves it Available (it's watchable already); and a grab whose torrent has gone
+        # from the client (removed there, or lost) is marked failed once the stall time is up, not "downloading" for ever.
+        import sqlite3
+        db = sqlite3.connect(os.path.join(home, "library.db"))
+        db.execute("INSERT INTO voa_grabs (ids, grab, state, added) VALUES (?, ?, 'downloading', 1)",
+                   ("f" * 40, json.dumps({"kind": "movie", "tmdbId": 6006, "title": "Asked Film", "year": 2006,
+                                          "release": "Asked.Film.2006.2160p.REMUX-GONE", "protocol": "torrent"})))
+        db.commit()
+        db.close()
+        # The list is worked out again within a few seconds of any change: watched for longer than that, it must never
+        # turn "downloading" (a single look could still see the list from before the grab).
+        states = set()
+        end = time.time() + 8
+        while time.time() < end:
+            states.add((request("movie", "6006") or {}).get("state"))
+            time.sleep(0.5)
+        d.check(states == {"available"}, "with an upgrade downloading, still Available (seen: %s)" % sorted(map(str, states)))
+        gone = d.wait(lambda: next((i for i in h.json("imports") if i["release"] == "Asked.Film.2006.2160p.REMUX-GONE"
+                                    and i["state"] == "failed"), None), 60)
+        d.check(gone is not None and "isn't in the download client" in gone["message"],
+                "a grab whose torrent is gone is marked failed (%s)" % (gone and gone["message"]))
         d.check(any(t["kind"] == "movie" and t["id"] == "6006" for t in h.json("indexers")["titles"]), "a request is on VOA's list, monitored")
         h("voa=request:tv|5005|Long Show|2020|future")
         d.check(d.wait(lambda: in_state("tv", "5005", "waiting"), 20) is not None and h("voa=episodes:5005") == "ok future",

@@ -347,6 +347,7 @@ private:
     QTimer m_requestsLater;
 #endif
     QHash<qint64, qint64> m_stalledSince; // grab -> when its torrent last had nobody to download from
+    QHash<qint64, qint64> m_goneSince; // grab -> since when its torrent hasn't been in the client's list
 #ifdef CINEVALE_USENET
     struct Usenet { QString client, user, secret, problem; QUrl url; bool checking = false; qint64 lastCheck = 0; } m_usenet;
 #endif

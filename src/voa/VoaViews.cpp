@@ -111,12 +111,18 @@ QVariantMap Indexers::overview() const
                 episodes[key].insert({q.value(3).toInt(), q.value(4).toInt()});
         }
     const QHash<QString, std::pair<QString, int>> imported = importedQualities();
+    QSet<QString> downloading; // titles with a grab on its way (downloading or importing): not "missing", one query
+    if (q.exec(QStringLiteral("SELECT grab FROM voa_grabs WHERE state IN ('downloading', 'importing')")))
+        while (q.next()) {
+            const QJsonObject g = QJsonDocument::fromJson(q.value(0).toByteArray()).object();
+            downloading.insert(g.value("kind").toString() + QLatin1Char('/') + QString::number(g.value("tmdbId").toInteger()));
+        }
     const QDate today = QDate::currentDate();
     QVariantMap out;
     for (const QString &key : std::as_const(ours)) {
         const Line line = lines.value(key); // none: monitored, released
         const int id = key.section(QLatin1Char('/'), 1).toInt();
-        QVariantMap o{{"monitored", line.monitored}};
+        QVariantMap o{{"monitored", line.monitored}, {"downloading", downloading.contains(key)}};
         if (key.startsWith(QLatin1String("movie/"))) {
             QString best;
             for (const QString &path : moviePaths.value(key)) {

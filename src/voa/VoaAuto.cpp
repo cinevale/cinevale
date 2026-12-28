@@ -808,17 +808,34 @@ void Indexers::rssSync()
 }
 
 // A download with nobody to download from (no seeds, no peers) for too long: given up, its release blocked, and the next
-// best looked for.
+// best looked for. A grab whose torrent isn't in the client at all for as long (removed there, or lost) is marked
+// failed too, saying so, without blocking its release: it would otherwise say "downloading" for ever.
 void Indexers::checkStalled(const QVariantList &torrents)
 {
     QSqlQuery q(LibraryDb::db());
     if (!q.exec(QStringLiteral("SELECT id, ids, grab FROM voa_grabs WHERE state = 'downloading'")))
         return;
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    auto *downloads = qmlEngine(this) ? qmlEngine(this)->singletonInstance<Downloads *>("Cinevale", "Downloads") : nullptr;
+    const bool clientOk = downloads && downloads->problem().isEmpty(); // an unreachable client lists nothing: not "gone"
     QList<std::tuple<qint64, QString, QVariantMap>> stalled;
+    QList<std::pair<qint64, QVariantMap>> gone;
+    QSet<qint64> seen;
     while (q.next()) {
         const qint64 grabId = q.value(0).toLongLong();
+        seen.insert(grabId);
         const QStringList ids = q.value(1).toString().split(QLatin1Char(','));
+        bool listed = false;
+        for (const QVariant &v : torrents)
+            listed = listed || ids.contains(v.toMap().value("id").toString());
+        const QVariantMap grab = QJsonDocument::fromJson(q.value(2).toByteArray()).object().toVariantMap();
+        if (listed || !clientOk || grab.value("protocol") == QLatin1String("usenet")) { // Usenet jobs: checkUsenet's
+            m_goneSince.remove(grabId);
+        } else if (!m_goneSince.contains(grabId)) {
+            m_goneSince.insert(grabId, now);
+        } else if (now - m_goneSince.value(grabId) > qint64(stallSeconds()) * 1000) {
+            gone.append({grabId, grab});
+        }
         for (const QVariant &v : torrents) {
             const QVariantMap t = v.toMap();
             if (!ids.contains(t.value("id").toString()))
@@ -833,7 +850,14 @@ void Indexers::checkStalled(const QVariantList &torrents)
             }
         }
     }
-    auto *downloads = qmlEngine(this) ? qmlEngine(this)->singletonInstance<Downloads *>("Cinevale", "Downloads") : nullptr;
+    for (auto it = m_goneSince.begin(); it != m_goneSince.end();) // grabs done or failed meanwhile
+        it = seen.contains(it.key()) ? std::next(it) : m_goneSince.erase(it);
+    for (const auto &[grabId, grab] : gone) {
+        m_goneSince.remove(grabId);
+        setGrabState(grabId, QStringLiteral("failed"), tr("Its download isn't in the download client any more."));
+        if (monitored(grab.value("kind").toString(), grab.value("tmdbId").toString()))
+            searchMissing(grab.value("kind").toString(), grab.value("tmdbId").toString());
+    }
     for (const auto &[grabId, torrent, grab] : stalled) {
         m_stalledSince.remove(grabId);
         if (downloads)

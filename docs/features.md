@@ -72,7 +72,8 @@ you choose when you build it, and a part you leave out isn't in the app at all.
   searched at once, grabbed if a release is out, and otherwise monitored until one is (its minimum availability
   decides when); a series first asks which episodes: **All seasons**, **Latest season on** or **Future episodes**.
   The button then shows where the request is: 🔍 looking for it, the download's percentage, 🕒 waiting for its release
-  or new episodes, ✓ available; pressing it opens the title in VOA. The **Requests** page lists them newest first, with
+  or new episodes, ✓ available (also while a better copy downloads: you can watch it already); pressing it opens the
+  title in VOA. The **Requests** page lists them newest first, with
   **Open in VOA** and **Cancel** (asked first; it takes the title off VOA's list and leaves its files). Requests are
   kept in `library.db` (`voa_requests`).
 - **Favourites:** star a movie or series on its page, or a channel (the ☆ on its tile, <kbd>F</kbd>, or the ☆ in the
@@ -156,8 +157,8 @@ film-strip button behind the header's **<** arrow). It's being built in stages; 
   indexers (with Jackett, the configured ones) and searches each through its Torznab (torrents) or Newznab (Usenet) feed, with what that indexer supports: a movie by its TMDB or IMDb ID where it can, else by name
   and year. Cinevale comes with no indexers and suggests none.
 - **Your list.** VOA's page has four tabs. **Movies** and **Series** show your titles as a poster grid, each with a
-  thin bar and a line saying how much of it is here (its quality, "3/4 episodes", **Missing**, **Waiting** for its
-  release or **Unmonitored**), sorted by title, year or when added, and filtered to the monitored, missing, downloaded
+  thin bar and a line saying how much of it is here (its quality, "3/4 episodes", **Downloading** while a grab
+  is on its way and nothing is here yet, **Missing**, **Waiting** for its release or **Unmonitored**), sorted by title, year or when added, and filtered to the monitored, missing, downloaded
   or waiting ones. **Wanted** lists every monitored episode or movie still missing, then those below their profile's
   cutoff, each with a search. **Calendar** shows what airs or comes out in the next 30 days. **Add** finds a movie or
   series on TMDB; **Search all missing** searches each title still missing something, one every 20 seconds so
@@ -217,7 +218,8 @@ film-strip button behind the header's **<** arrow). It's being built in stages; 
   with the title and kept 12 hours. With no home date known, 90 days after the cinema date stands in; a film TMDB has
   no dates for isn't held back. A monitored movie that hasn't reached it shows **Waiting for its release**, and is
   grabbed by the 15-minute feed or the backlog once it has. A download with nobody to download from for 30 minutes is dropped, its release
-  never grabbed again, and the next best taken. All of this runs while Cinevale is open, from the moment it starts,
+  never grabbed again, and the next best taken. A grab whose torrent is gone from the download client for as long
+  (removed there, or lost) is marked failed, saying so, instead of "downloading" for ever; its release isn't blocked. All of this runs while Cinevale is open, from the moment it starts,
   whatever is on screen: you don't need to open VOA, and it carries on while a video plays (full screen or in the
   small player). Closing the window doesn't stop it (see Downloads); it stops when Cinevale quits and picks up where it left off at the next start.
 - **Anime and daily shows.** Releases numbered straight through (`[Group] Show - 12`, batches `01 ~ 12`) are placed

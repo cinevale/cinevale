@@ -133,7 +133,9 @@ void Indexers::buildRequests()
         for (const auto &[kind, id, at] : std::as_const(asked)) {
             const QString k = key(kind, id);
             QVariantMap s;
-            if (const auto d = downloading.constFind(k); d != downloading.cend()) {
+            // Everything it wants is there: available, even while an upgrade downloads (it's watchable already).
+            const bool there = !missing.contains(k) && !haveAll(kind, id.toInt(), imported).isEmpty();
+            if (const auto d = downloading.constFind(k); d != downloading.cend() && !there) {
                 double sum = 0;
                 for (const double p : *d)
                     sum += p;
@@ -141,7 +143,6 @@ void Indexers::buildRequests()
             } else {
                 // Missing something it wants: looking for it. Else there (an upgrade may still come): available. Else
                 // nothing out yet that it wants (a film not released, a series only for future episodes): waiting.
-                const bool there = !haveAll(kind, id.toInt(), imported).isEmpty();
                 const QString state = missing.contains(k) ? QStringLiteral("requested") : there ? QStringLiteral("available") : QStringLiteral("waiting");
                 s = {{"state", state}, {"progress", 0}};
             }
