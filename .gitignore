@@ -100,3 +100,6 @@ idea.md
 
 # Claude Code's local working folders (agent worktrees, local settings)
 .claude/
+
+# Local knowledge graph built by graphify
+graphify-out/
