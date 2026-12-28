@@ -41,7 +41,8 @@ you choose when you build it, and a part you leave out isn't in the app at all.
   when it doesn't, with the subtitles and audio track you picked. A TV that disappears hands back to Cinevale, paused;
   quitting while casting asks first. IPTV channels, stream links and web videos cast too: a link the TV can fetch
   itself goes straight to it; one whose host wants headers, a web video (its picture and sound merged into one), or a
-  link the TV turns down goes through Cinevale, converted as needed. Your computer and the TV must be on the same
+  link the TV turns down goes through Cinevale, converted as needed (fetching each HLS segment on a new connection:
+  with connections kept between segments, FFmpeg 9.1 can abort the app). Your computer and the TV must be on the same
   network; the first time, allow Cinevale to find devices on the local network and to accept incoming connections.
   On a DLNA TV, streams always go through Cinevale, what it plays comes from what it says it supports, and subtitles
   aren't sent yet (each maker does them its own way). In a room, casting keeps you in step: when the host casts, the

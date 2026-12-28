@@ -49,14 +49,11 @@ struct Input {
             ctx->interrupt_callback.opaque = stop;
         }
         AVDictionary *opts = nullptr;
-        if (path.startsWith(QLatin1String("http://")) || path.startsWith(QLatin1String("https://"))) {
-            if (!source.referrer.isEmpty())
-                av_dict_set(&opts, "referer", source.referrer.constData(), 0);
-            if (!source.userAgent.isEmpty())
-                av_dict_set(&opts, "user_agent", source.userAgent.constData(), 0);
-            av_dict_set(&opts, "reconnect", "1", 0); // a dropped connection mid-film picks up again
-            av_dict_set(&opts, "reconnect_streamed", "1", 0);
-            av_dict_set(&opts, "rw_timeout", "15000000", 0); // 15 s without data: give up rather than hang
+        for (const auto &[key, value] : CastPipeline::openOptions(path, source)) {
+            if (av_dict_set(&opts, key.constData(), value.constData(), 0) < 0) {
+                av_dict_free(&opts);
+                return false; // ~Input frees ctx
+            }
         }
         const int r = avformat_open_input(&ctx, path.toUtf8().constData(), nullptr, &opts);
         av_dict_free(&opts);

@@ -2,6 +2,7 @@
 // what to do with a file a TV can't play (CastFormats.h).
 // Both read what anyone on the network sends, so the malformed cases matter as much as the good ones.
 #include "CastFormats.h"
+#include "CastPipeline.h"
 #include "CastV2Data.h"
 #include "DlnaData.h"
 #include "MdnsData.h"
@@ -215,6 +216,16 @@ int main()
     ac3mkv.audio = {stream(1, "ac3")};
     expect(plan(ac3mkv, -1, withMkv).mode == Plan::Direct, "AC-3, which DLNA TVs play, isn't converted for one");
     expect(DlnaData::receiver("").containers.contains("mp4"), "a renderer that says nothing: MP4");
+
+    // What FFmpeg is asked to open a link with (CastPipeline::openOptions).
+    const CastPipeline::Source locked{QStringLiteral("https://host/a.m3u8"), {}, "https://site/", "Agent/1", false};
+    const auto options = CastPipeline::openOptions(locked.video, locked);
+    expect(options.contains(std::pair<QByteArray, QByteArray>("http_persistent", "0")),
+           "a link: a new connection for each HLS segment (a kept one can abort the app in FFmpeg 9.1)");
+    expect(options.contains(std::pair<QByteArray, QByteArray>("referer", "https://site/"))
+               && options.contains(std::pair<QByteArray, QByteArray>("user_agent", "Agent/1")),
+           "a link: its host's referrer and user agent");
+    expect(CastPipeline::openOptions(QStringLiteral("/films/a.mkv"), locked).isEmpty(), "a file: no network options");
 
     if (failures == 0)
         std::printf("cast: all passed\n");

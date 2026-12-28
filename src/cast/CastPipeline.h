@@ -4,12 +4,14 @@
 
 #include <QByteArray>
 #include <QIODevice>
+#include <QList>
 #include <QMutex>
 #include <QWaitCondition>
 #include <atomic>
 #include <memory>
 #include <optional>
 #include <thread>
+#include <utility>
 
 // FFmpeg's side of casting: what's in a file (probe), its subtitles as WebVTT, and CastStream, the
 // repackaged or converted stream a TV fetches (CastFormats::Plan says which streams are copied and which converted).
@@ -22,6 +24,27 @@ struct Source {
     QByteArray referrer, userAgent; // what some hosts want with each request (line breaks already stripped)
     bool live = false; // live TV: no seeking, sent to the TV as live
 };
+
+// FFmpeg's options for opening a link: its host's headers, a reconnect after a drop, a timeout, and a new connection
+// for each HLS segment. With connections kept for the next segment, FFmpeg 9.1's HLS reader can reach a check
+// (hls.c, "Assertion v->input failed") that aborts the whole app, which it did once while casting; without them that
+// check is never reached. A file gets none.
+inline QList<std::pair<QByteArray, QByteArray>> openOptions(const QString &path, const Source &source)
+{
+    if (!path.startsWith(QLatin1String("http://")) && !path.startsWith(QLatin1String("https://")))
+        return {};
+    using Option = std::pair<QByteArray, QByteArray>;
+    QList<Option> options;
+    if (!source.referrer.isEmpty())
+        options.append(Option("referer", source.referrer));
+    if (!source.userAgent.isEmpty())
+        options.append(Option("user_agent", source.userAgent));
+    options.append(Option("reconnect", "1")); // a dropped connection mid-film picks up again
+    options.append(Option("reconnect_streamed", "1"));
+    options.append(Option("rw_timeout", "15000000")); // 15 s without data: give up rather than hang
+    options.append(Option("http_persistent", "0"));
+    return options;
+}
 
 // Cast work on threads of its own (a stream being made, a probe) is counted, so the app can wait for it at quit instead
 // of leaving it running while its statics are torn down (audit THR-9). waitForWorkers gives up after ms.
