@@ -117,12 +117,16 @@ class App:
         """Quit as Ctrl+Q does; with a TV playing the app asks first, and Quit is pressed (then confirmed() runs, while
         the app stops casting and goes). Seconds until it exited."""
         t0 = time.time()
-        self.h("quit")
+        self.answers = ["quit: " + self.h("quit")]  # what the hooks said, for a hang's report (verdict)
         end = t0 + EXIT_BOUND
         while time.time() < end and self.proc.poll() is None:
-            # Once the dialog is up and its button took the press: a click during its opening lands on the dimmed
-            # background instead (slow builds, TSan), and is tried again.
-            if confirm_cast and "pressed 1" in self.h("click=quitAndStop"):
+            # Until the click closes the dialog: one during its opening lands on the dimmed background (slow builds,
+            # TSan), and a press can be taken away before its release (seen once in thirteen), so the button saying
+            # "pressed" isn't enough. Each is tried again.
+            answer = self.h("click=quitAndStop") if confirm_cast else ""
+            if answer and answer not in self.answers[-1:]:
+                self.answers.append(answer)
+            if "dialog open after 0" in answer:
                 confirm_cast = False
                 if confirmed:
                     confirmed()
@@ -143,6 +147,7 @@ def verdict(name, app, took):
     problems = []
     if code is None:
         problems.append("still running %d s after quit" % EXIT_BOUND)
+        problems.append("the hooks said: " + " | ".join(getattr(app, "answers", [])[-4:]))
         # Where every thread is waiting, saved before it's killed: a hang that happens once in thirty runs comes with
         # its cause (macOS has `sample`; elsewhere there's no stack, only the log).
         stacks = os.path.join(os.path.dirname(app.log), "hang-stacks.txt")

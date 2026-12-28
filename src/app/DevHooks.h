@@ -188,9 +188,11 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
             return reply(false, QStringLiteral("click %1: no such item").arg(arg));
         // In a dialog still fading in, the press would land on the dimmed background and close it, as a user's
         // click outside does: say so, and let the caller try again once it's open.
+        QPointer<QObject> dialog; // its dialog, if any: whether it's still open after the click is in the answer
         for (QQuickItem *a = item; a; a = a->parentItem())
             if (a->inherits("QQuickPopupItem")) {
-                const QVariant opened = a->parent() ? a->parent()->property("opened") : QVariant();
+                dialog = a->parent();
+                const QVariant opened = dialog ? dialog->property("opened") : QVariant();
                 if (opened.isValid() && !opened.toBool())
                     return reply(false, QStringLiteral("click %1: its dialog is still opening; try again").arg(arg));
                 break;
@@ -203,7 +205,7 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
         }
         const bool hovered = item->property("hovered").toBool();
         QPointer<QQuickItem> target(item);
-        QTimer::singleShot(300, window, [root, window, target, at, hovered, arg, reply, mode] {
+        QTimer::singleShot(300, window, [root, window, target, dialog, at, hovered, arg, reply, mode] {
             QMouseEvent press(QEvent::MouseButtonPress, at, at, window->mapToGlobal(at), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
             QCoreApplication::sendEvent(window, &press);
             const bool pressed = target && target->property("pressed").toBool();
@@ -211,12 +213,16 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
             for (auto *p = qobject_cast<QQuickItem *>(press.exclusiveGrabber(press.points().first())); p; p = p->parentItem())
                 grabbed += QString::fromLatin1(p->metaObject()->className()).section(QLatin1Char('_'), 0, 0)
                            + (p->objectName().isEmpty() ? QString() : QLatin1Char('#') + p->objectName()) + QStringLiteral(" < ");
-            QTimer::singleShot(120, window, [root, window, at, hovered, pressed, grabbed, arg, reply, mode] {
+            QTimer::singleShot(120, window, [root, window, target, dialog, at, hovered, pressed, grabbed, arg, reply, mode] {
+                const bool stillPressed = target && target->property("pressed").toBool(); // false: something took the press away
                 QMouseEvent release(QEvent::MouseButtonRelease, at, at, window->mapToGlobal(at), Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
                 QCoreApplication::sendEvent(window, &release);
-                reply(true, QStringLiteral("click %1 (hovered %2, pressed %3) -> player: %4, room: %5; press went to: %6")
+                const QString after = !dialog ? QString()
+                                              : QStringLiteral("; still pressed at release %1, dialog open after %2")
+                                                    .arg(stillPressed).arg(dialog->property("opened").toBool());
+                reply(true, QStringLiteral("click %1 (hovered %2, pressed %3) -> player: %4, room: %5; press went to: %6%7")
                                 .arg(arg).arg(hovered).arg(pressed).arg(mode()).arg(root->property("roomOpen").toBool())
-                                .arg(grabbed.isEmpty() ? QStringLiteral("nothing") : grabbed));
+                                .arg(grabbed.isEmpty() ? QStringLiteral("nothing") : grabbed, after));
             });
         });
     } else if (name == QLatin1String("drag")) { // press in an item's middle, move 200 px left, release
