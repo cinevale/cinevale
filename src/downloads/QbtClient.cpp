@@ -16,7 +16,8 @@
 namespace {
 constexpr int Timeout = 10000;
 constexpr qint64 MaxList = 16 * 1024 * 1024;
-const QString Category = QStringLiteral("openrave");
+const QString Category = QStringLiteral("kinora");
+const QString OldCategory = QStringLiteral("openrave"); // the category of Kinora's torrents before its rename (adoptOld)
 } // namespace
 
 QbtClient::QbtClient(const QUrl &base, const QString &user, const QString &password, QObject *parent)
@@ -76,12 +77,50 @@ void QbtClient::login()
             m_stopStart = QVersionNumber::fromString(QString::fromLatin1(v->read(32))) >= QVersionNumber(2, 11);
         });
         QNetworkReply *category = post(QStringLiteral("api/v2/torrents/createCategory"), {{"category", Category}}); // 409 if there
-        connect(category, &QNetworkReply::finished, category, &QObject::deleteLater); // deleted at once, it was never sent (audit MEM-11)
+        connect(category, &QNetworkReply::finished, this, [this, category] {
+            category->deleteLater();
+            adoptOld(); // after: qBittorrent won't move torrents into a category that doesn't exist yet
+        });
         for (const auto &[magnet, file] : std::exchange(m_waiting, {}))
             addForm(magnet, file);
         for (const auto &[path, id, more] : std::exchange(m_actions, {}))
             action(path, id, more);
         poll();
+    });
+}
+
+// Torrents added before the rename are in the old category: moved into ours at each login, so they still show here
+// and VOA still finds its grabs. Only torrents in that category, which only this app used, are touched.
+void QbtClient::adoptOld()
+{
+    QUrl url = m_base.resolved(QUrl(QStringLiteral("api/v2/torrents/info")));
+    url.setQuery(QUrlQuery{{"category", OldCategory}});
+    QNetworkRequest request(url);
+    request.setTransferTimeout(Timeout);
+    QNetworkReply *reply = capped(m_net.get(request), MaxList);
+    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+        reply->deleteLater();
+        if (reply->error() != QNetworkReply::NoError || reply->bytesAvailable() > MaxList) {
+            DownloadLog::write(QStringLiteral("qBittorrent old category: %1").arg(reply->errorString()));
+            return; // tried again at the next login
+        }
+        QStringList ids;
+        for (const QJsonValue &v : QJsonDocument::fromJson(reply->readAll()).array()) {
+            const QString id = v.toObject().value("hash").toString();
+            if (DownloadsData::isTorrentId(id))
+                ids.append(id);
+        }
+        if (ids.isEmpty())
+            return;
+        QNetworkReply *moved = post(QStringLiteral("api/v2/torrents/setCategory"), {{"hashes", ids.join(u'|')}, {"category", Category}});
+        connect(moved, &QNetworkReply::finished, this, [this, moved, count = ids.size()] {
+            moved->deleteLater();
+            const int status = moved->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            DownloadLog::write(moved->error() == QNetworkReply::NoError
+                                   ? QStringLiteral("qBittorrent: %1 torrents moved from the old category").arg(count)
+                                   : QStringLiteral("qBittorrent old category: HTTP %1, %2").arg(status).arg(moved->errorString()));
+            poll();
+        });
     });
 }
 
@@ -155,7 +194,7 @@ QString QbtClient::addMagnet(const QString &magnet)
 QString QbtClient::addTorrentFile(const QByteArray &data)
 {
     if (data.isEmpty() || data.size() > DownloadsData::MaxTorrentFile || !data.startsWith('d')) // bencoded: a dictionary
-        return tr("That isn't a torrent file OpenRave can read.");
+        return tr("That isn't a torrent file Kinora can read.");
     return addForm({}, data);
 }
 

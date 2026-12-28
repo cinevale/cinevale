@@ -56,8 +56,8 @@ const lines = (conn, cb) => {
   })
 }
 // A keyed hash bound to a link, as index.js proves the room secret (AUTH_NS) or the invite code (KNOCK_NS) with it.
-const AUTH_NS = b4a.from('openrave/room-auth/v1')
-const KNOCK_NS = b4a.from('openrave/invite-knock/v1')
+const AUTH_NS = b4a.from('kinora/room-auth/v2')
+const KNOCK_NS = b4a.from('kinora/invite-knock/v2')
 const mac = (ns, conn, key) => {
   const out = b4a.alloc(32)
   sodium.crypto_generichash(out, b4a.concat([ns, conn.handshakeHash, b4a.from([conn.isInitiator ? 1 : 0])]), key)
@@ -324,7 +324,7 @@ async function hostControl () {
 // Room limits: in an 'all' room the secret alone doesn't let a key in, a member's share is capped, a kick takes the
 // member with everyone they brought, unproven links are capped, and the host can change or close the invite code.
 async function limits () {
-  const TICKET_NS = b4a.from('openrave/ticket/v1')
+  const TICKET_NS = b4a.from('kinora/ticket/v2')
   const h = sidecar('lh')
   const m = sidecar('lm')
   h.send({ type: 'create', name: 'Host', invite: 'all', media: 'host' })
@@ -632,8 +632,8 @@ async function election () {
 // and move back to the secret it had, not stay on a topic only the losing side knows. (About 2 minutes: a takeover on
 // one member's word only counts after HOSTLESS_ACCEPT without the host.)
 async function rollback () {
-  const ROOM_KEY_NS = b4a.from('openrave/room-key/v1')
-  const REKEY_NS = b4a.from('openrave/rekey/v1')
+  const ROOM_KEY_NS = b4a.from('kinora/room-key/v2')
+  const REKEY_NS = b4a.from('kinora/rekey/v2')
   const h = sidecar('rh')
   const m = sidecar('rm')
   const gone = sidecar('rx') // a member the takeover kicks; offline, so it never votes

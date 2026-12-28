@@ -7,72 +7,72 @@
 // CMakeLists.txt). An off feature's code isn't in the app at all: CMakeLists.txt leaves out its C++ and QML files, and
 // what's shared checks these (BuildFeatures in C++, the Features singleton in QML) where it reaches into one.
 namespace BuildFeatures {
-#ifdef OPENRAVE_ROOMS
+#ifdef KINORA_ROOMS
 constexpr bool Rooms = true;
 #else
 constexpr bool Rooms = false;
 #endif
-#ifdef OPENRAVE_WEB_VIDEO
+#ifdef KINORA_WEB_VIDEO
 constexpr bool WebVideo = true;
 #else
 constexpr bool WebVideo = false;
 #endif
-#ifdef OPENRAVE_CAST
+#ifdef KINORA_CAST
 constexpr bool Cast = true;
 #else
 constexpr bool Cast = false;
 #endif
-#ifdef OPENRAVE_LIBRARY
+#ifdef KINORA_LIBRARY
 constexpr bool Library = true;
 #else
 constexpr bool Library = false;
 #endif
-#ifdef OPENRAVE_MOVIES
+#ifdef KINORA_MOVIES
 constexpr bool Movies = true;
 #else
 constexpr bool Movies = false;
 #endif
-#ifdef OPENRAVE_IPTV
+#ifdef KINORA_IPTV
 constexpr bool Iptv = true;
 #else
 constexpr bool Iptv = false;
 #endif
-#ifdef OPENRAVE_AVAILABLE
+#ifdef KINORA_AVAILABLE
 constexpr bool Available = true;
 #else
 constexpr bool Available = false;
 #endif
-#ifdef OPENRAVE_REQUESTS
+#ifdef KINORA_REQUESTS
 constexpr bool Requests = true;
 #else
 constexpr bool Requests = false;
 #endif
-#ifdef OPENRAVE_DOWNLOADS
+#ifdef KINORA_DOWNLOADS
 constexpr bool Downloads = true;
 #else
 constexpr bool Downloads = false;
 #endif
-#ifdef OPENRAVE_VOA
+#ifdef KINORA_VOA
 constexpr bool Voa = true;
 #else
 constexpr bool Voa = false;
 #endif
-#ifdef OPENRAVE_USENET
+#ifdef KINORA_USENET
 constexpr bool Usenet = true;
 #else
 constexpr bool Usenet = false;
 #endif
-#ifdef OPENRAVE_TRAY
+#ifdef KINORA_TRAY
 constexpr bool Tray = true;
 #else
 constexpr bool Tray = false;
 #endif
-#ifdef OPENRAVE_EXTENSIONS
+#ifdef KINORA_EXTENSIONS
 constexpr bool Extensions = true;
 #else
 constexpr bool Extensions = false;
 #endif
-#ifdef OPENRAVE_HOOKS
+#ifdef KINORA_HOOKS
 constexpr bool Hooks = true;
 #else
 constexpr bool Hooks = false;

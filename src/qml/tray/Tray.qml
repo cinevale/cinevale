@@ -1,8 +1,8 @@
 import QtQuick
 import Qt.labs.platform as Platform
-import OpenRave
+import Kinora
 
-// The tray (menu bar) icon (build feature "tray"): OpenRave runs on with the window closed, and this is where it's
+// The tray (menu bar) icon (build feature "tray"): Kinora runs on with the window closed, and this is where it's
 // controlled from then. What runs in the background (downloads, VOA and Usenet, a TV, a room) shows a status line and
 // its action; the shortcuts open the window on a page; Quit ends the app. Main.qml loads this by name.
 Item {
@@ -73,7 +73,7 @@ Item {
             if (!tray.hintShown) {
                 tray.hintShown = true
                 tray.hintSeen()
-                icon.showMessage(qsTr("OpenRave is still running"),
+                icon.showMessage(qsTr("Kinora is still running"),
                                  qsTr("Downloads and the rest go on. Quit from this icon to stop them."))
             }
         }
@@ -106,7 +106,7 @@ Item {
         visible: true
         icon.source: Qt.resolvedUrl("../../assets/images/logo.svg")
         icon.mask: true // macOS draws it in the menu bar's own colour
-        tooltip: "OpenRave"
+        tooltip: "Kinora"
         // Windows and Linux: a click shows the window (macOS opens the menu on a click).
         onActivated: (reason) => { if (reason === Platform.SystemTrayIcon.Trigger && Qt.platform.os !== "osx") tray.app.showAgain() }
 
@@ -115,7 +115,7 @@ Item {
             Platform.MenuItem {
                 // visibility, not visible: after a start in the tray (main.cpp) visible's first change went unseen
                 readonly property bool shown: tray.app.visibility !== Window.Hidden
-                text: shown ? qsTr("Hide OpenRave") : qsTr("Open OpenRave")
+                text: shown ? qsTr("Hide Kinora") : qsTr("Open Kinora")
                 onTriggered: shown ? tray.app.close() : tray.app.showAgain()
             }
             Platform.MenuSeparator {}
@@ -147,7 +147,7 @@ Item {
             Platform.MenuItem { visible: Features.voa; text: qsTr("VOA"); onTriggered: tray.open("voa") }
             Platform.MenuItem { text: qsTr("Settings…"); onTriggered: { tray.app.showAgain(); tray.app.openSettings("tray") } }
             Platform.MenuSeparator {}
-            Platform.MenuItem { text: qsTr("Quit OpenRave"); onTriggered: Qt.quit() }
+            Platform.MenuItem { text: qsTr("Quit Kinora"); onTriggered: Qt.quit() }
         }
     }
 }

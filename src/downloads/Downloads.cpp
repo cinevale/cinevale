@@ -8,6 +8,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QSettings>
 #include <QStandardPaths>
 
@@ -18,7 +19,9 @@ Downloads::Downloads(QObject *parent)
     s.beginGroup(QStringLiteral("downloads"));
     m_client = s.value("client", "builtin").toString() == QLatin1String("qbittorrent") ? QStringLiteral("qbittorrent")
                                                                                       : QStringLiteral("builtin");
-    m_folder = s.value("folder", QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) + QStringLiteral("/OpenRave")).toString();
+    const QString downloads = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+    const QString oldDefault = downloads + QStringLiteral("/OpenRave"); // the default before the rename: kept where it's in use
+    m_folder = s.value("folder", QFileInfo(oldDefault).isDir() ? oldDefault : downloads + QStringLiteral("/Kinora")).toString();
     QVariantMap saved;
     for (const QString &key : s.childKeys())
         saved.insert(key, s.value(key));
@@ -90,7 +93,7 @@ QString Downloads::add(const QString &text)
     if (!path.endsWith(QLatin1String(".torrent"), Qt::CaseInsensitive) || !file.open(QIODevice::ReadOnly))
         return tr("That isn't a magnet link or a .torrent file.");
     if (file.size() > DownloadsData::MaxTorrentFile)
-        return tr("That isn't a torrent file OpenRave can read.");
+        return tr("That isn't a torrent file Kinora can read.");
     return m_backend->addTorrentFile(file.readAll());
 }
 

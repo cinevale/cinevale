@@ -7,6 +7,6 @@
 #   tests/room_quit.sh [build-dir]      (default build/asan)
 set -eu
 BUILD=${1:-build/asan}
-APP=$BUILD/openrave.app/Contents/MacOS/openrave
-[ -x "$APP" ] || APP=$BUILD/openrave
+APP=$BUILD/kinora.app/Contents/MacOS/kinora
+[ -x "$APP" ] || APP=$BUILD/kinora
 exec python3 "$(dirname "$0")/quit_midway.py" "$APP" --rooms

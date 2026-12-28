@@ -1,5 +1,5 @@
 name: Feature idea
-description: Something OpenRave could do, or do better.
+description: Something Kinora could do, or do better.
 labels: [enhancement]
 body:
   - type: textarea

@@ -1,6 +1,6 @@
-# OpenRave's features
+# Kinora's features
 
-Everything OpenRave does, part by part. The player is always in; the rest are [build features](build.md#build-features)
+Everything Kinora does, part by part. The player is always in; the rest are [build features](build.md#build-features)
 you choose when you build it, and a part you leave out isn't in the app at all.
 
 - [The player](#the-player-always-in), including playing on a TV (`cast`)
@@ -24,7 +24,7 @@ you choose when you build it, and a part you leave out isn't in the app at all.
   source's `.m3u8`): it plays just for you, also in a room. Links ending in `.m3u8`, `.m3u` or `.ts` play as live TV;
   others as an ordinary video. Anything that can't be played says why in a dialog.
 - **Record** what plays (the ⏺ button in the second row, or <kbd>R</kbd>), as VLC does: in the same quality, with no
-  re-encoding, as an `.mkv` in `~/.openrave/recordings`. Files, live TV, stream links and web videos all record,
+  re-encoding, as an `.mkv` in `~/.kinora/recordings`. Files, live TV, stream links and web videos all record,
   picture and sound in one file, from where it plays to where you stop. A stream is recorded out of what the player
   has already downloaded, so nothing is fetched twice. A recording that caught nothing isn't kept. A recording starts
   at the first keyframe after you press record (usually within a second or two), so its picture is whole from the
@@ -36,14 +36,14 @@ you choose when you build it, and a part you leave out isn't in the app at all.
 - **Play on a TV** (`cast`): the cast button in the control bar lists the TVs on your network: Cast devices
   (Chromecast, Google TV, Android TV, TVs with Cast built in) and DLNA smart TVs (most others), each marked which. Pick one and what plays goes to it, from where it was, and keeps going to
   it until you pick **This computer**, which carries on here from the TV's spot. Your screen shows what's playing and
-  where; the control bar, keys and volume work the TV. Files on this computer are served to the TV by OpenRave: sent as
+  where; the control bar, keys and volume work the TV. Files on this computer are served to the TV by Kinora: sent as
   they are when the TV plays them, repackaged (e.g. MKV) or converted (sound to AAC, video to H.264 at most 1080p)
-  when it doesn't, with the subtitles and audio track you picked. A TV that disappears hands back to OpenRave, paused;
+  when it doesn't, with the subtitles and audio track you picked. A TV that disappears hands back to Kinora, paused;
   quitting while casting asks first. IPTV channels, stream links and web videos cast too: a link the TV can fetch
   itself goes straight to it; one whose host wants headers, a web video (its picture and sound merged into one), or a
-  link the TV turns down goes through OpenRave, converted as needed. Your computer and the TV must be on the same
-  network; the first time, allow OpenRave to find devices on the local network and to accept incoming connections.
-  On a DLNA TV, streams always go through OpenRave, what it plays comes from what it says it supports, and subtitles
+  link the TV turns down goes through Kinora, converted as needed. Your computer and the TV must be on the same
+  network; the first time, allow Kinora to find devices on the local network and to accept incoming connections.
+  On a DLNA TV, streams always go through Kinora, what it plays comes from what it says it supports, and subtitles
   aren't sent yet (each maker does them its own way). In a room, casting keeps you in step: when the host casts, the
   room follows what's on the host's TV, and a member's TV follows the host (within about a second: TVs can't speed up
   to catch up). The room's people list marks who's watching on a TV, never which TV.
@@ -91,7 +91,7 @@ you choose when you build it, and a part you leave out isn't in the app at all.
 ## Live TV (`iptv`, a library section)
 
 - Free-to-air channels from around the world, listed by the community project [iptv-org](https://github.com/iptv-org/iptv).
-  The list is downloaded at most once a day and works offline after that; OpenRave never hosts or relays a stream.
+  The list is downloaded at most once a day and works offline after that; Kinora never hosts or relays a stream.
 - A TV-style screen: one country's channels (your region at first, a pill to change it) in rows by category, each a
   tile with the channel's logo on a colour picked to keep it legible. Move with the arrow keys or the mouse, Enter to
   watch. The header's search finds channels in every country, its category pill narrows the rows.
@@ -109,10 +109,11 @@ you choose when you build it, and a part you leave out isn't in the app at all.
 - A torrent client in the library (the ⇅ button behind the header's **<** arrow): paste a magnet link or pick a
   .torrent file, and it downloads with its progress, speed, time left, seeds and peers; pause, resume, show it in its
   folder, or remove it (keeping or deleting its files). Torrents carry on where they were after a restart.
-- **Built in** by default (libtorrent), saving to `Downloads/OpenRave` in your home folder, or a folder you pick in
-  **Settings → Downloads**. Or use **your own qBittorrent**: turn on its Web UI, then give its address, username and
-  password in Settings. OpenRave then lists and controls only the torrents in its `openrave` category, never your
-  others.
+- **Built in** by default (libtorrent), saving to `Downloads/Kinora` in your home folder (or `Downloads/OpenRave`
+  when that folder is already there, from before the rename), or a folder you pick in **Settings → Downloads**. Or
+  use **your own qBittorrent**: turn on its Web UI, then give its address, username and password in Settings. Kinora
+  then lists and controls only the torrents in its `kinora` category, never your others. Torrents in the `openrave`
+  category, which the app used before the rename, are moved into `kinora` each time it logs in.
 - **Seeding** stops at a ratio of 1.0 or after 7 days, whichever comes first, and the torrent shows as Done; change
   either, turn both off, or turn seeding off altogether (a torrent then stops as soon as it's downloaded).
 - **Settings → Downloads** has every option, also in `config.ini`'s `[downloads]` to edit by hand (read at start;
@@ -130,17 +131,17 @@ you choose when you build it, and a part you leave out isn't in the app at all.
   | Download in order, to play while downloading | `sequential` | off |
   | Write a log of the download client | `debugLog` | off |
 
-  With qBittorrent, speed, seeding and download order apply to OpenRave's torrents only (per torrent); the queue
+  With qBittorrent, speed, seeding and download order apply to Kinora's torrents only (per torrent); the queue
   and network are qBittorrent's own settings.
-- **Debug log** (for now an option for finding out what went wrong): `~/.openrave/downloads/client.log`, which
+- **Debug log** (for now an option for finding out what went wrong): `~/.kinora/downloads/client.log`, which
   becomes `client.log.1` at 10 MB. It has libtorrent's messages (errors, trackers, connections, the router, the DHT)
-  and what OpenRave asked of the client; never passwords, keys or session cookies.
+  and what Kinora asked of the client; never passwords, keys or session cookies.
 - **Closing the window keeps it running.** In builds with Downloads, the window's close button only hides the window:
   downloads, seeding and VOA carry on, and the video stops (and you leave a room; a TV you're casting to plays on).
-  Opening OpenRave again (its Dock icon on macOS, or starting it again) brings the window back: a second start only
+  Opening Kinora again (its Dock icon on macOS, or starting it again) brings the window back: a second start only
   shows the copy that's running, one per data folder. **Quit** with Ctrl+Q (Cmd+Q), the Dock's Quit, or **Quit
-  OpenRave** in Settings → Downloads. Builds with `tray` add an icon for all of this (below).
-- OpenRave comes with no torrents, search or indexers; you bring the links. What you download, and sharing it while
+  Kinora** in Settings → Downloads. Builds with `tray` add an icon for all of this (below).
+- Kinora comes with no torrents, search or indexers; you bring the links. What you download, and sharing it while
   seeding, is up to you and the law where you live. Torrenting shows your IP address to the other peers.
 
 ## VOA (`voa`, experimental)
@@ -150,9 +151,9 @@ film-strip button behind the header's **<** arrow). It's being built in stages; 
 
 - **Your own indexers.** In **Settings → VOA**, pick your indexer manager, [Prowlarr](https://prowlarr.com) or
   [Jackett](https://github.com/Jackett/Jackett), and give its address and API key (Prowlarr's Settings → General, or
-  the top of Jackett's page; an address with a base path, like `http://nas:9117/jackett/`, works). OpenRave reads its
+  the top of Jackett's page; an address with a base path, like `http://nas:9117/jackett/`, works). Kinora reads its
   indexers (with Jackett, the configured ones) and searches each through its Torznab (torrents) or Newznab (Usenet) feed, with what that indexer supports: a movie by its TMDB or IMDb ID where it can, else by name
-  and year. OpenRave comes with no indexers and suggests none.
+  and year. Kinora comes with no indexers and suggests none.
 - **Your list.** VOA's page has four tabs. **Movies** and **Series** show your titles as a poster grid, each with a
   thin bar and a line saying how much of it is here (its quality, "3/4 episodes", **Missing**, **Waiting** for its
   release or **Unmonitored**), sorted by title, year or when added, and filtered to the monitored, missing, downloaded
@@ -193,7 +194,7 @@ film-strip button behind the header's **<** arrow). It's being built in stages; 
   that's good enough (the cutoff), whether to upgrade, and how custom formats score with a minimum score; a custom
   format is a named set of conditions on a release (its name or group matching a pattern, its resolution, source,
   codec or HDR; each can be required or turned around). Any, HD and Ultra-HD come built in. Edit them in
-  **Settings → VOA** or in `~/.openrave/voa-profiles.json`. Each title has its profile, picked on its VOA page;
+  **Settings → VOA** or in `~/.kinora/voa-profiles.json`. Each title has its profile, picked on its VOA page;
   search results show each release's score and, when turned down, why.
 - **Monitored titles** (on when added; a switch on their page) are looked after by VOA itself: a title is searched as
   soon as it's added (a series season by season), and every 15 minutes the indexers' newest releases are read for
@@ -215,9 +216,9 @@ film-strip button behind the header's **<** arrow). It's being built in stages; 
   with the title and kept 12 hours. With no home date known, 90 days after the cinema date stands in; a film TMDB has
   no dates for isn't held back. A monitored movie that hasn't reached it shows **Waiting for its release**, and is
   grabbed by the 15-minute feed or the backlog once it has. A download with nobody to download from for 30 minutes is dropped, its release
-  never grabbed again, and the next best taken. All of this runs while OpenRave is open, from the moment it starts,
+  never grabbed again, and the next best taken. All of this runs while Kinora is open, from the moment it starts,
   whatever is on screen: you don't need to open VOA, and it carries on while a video plays (full screen or in the
-  small player). Closing the window doesn't stop it (see Downloads); it stops when OpenRave quits and picks up where it left off at the next start.
+  small player). Closing the window doesn't stop it (see Downloads); it stops when Kinora quits and picks up where it left off at the next start.
 - **Anime and daily shows.** Releases numbered straight through (`[Group] Show - 12`, batches `01 ~ 12`) are placed
   by TMDB's "Absolute" episode group or, without one, by counting aired episodes; releases named by air date
   (`Show.2026.12.26`) by TMDB's air dates. A series is taken for anime when TMDB has it as Animation from Japan; the
@@ -228,10 +229,10 @@ film-strip button behind the header's **<** arrow). It's being built in stages; 
 - **Local clients only.** VOA imports only from a download client on this computer: with qBittorrent on another one,
   Downloads still works, but imports fail ("qBittorrent is on another computer"), and the same for one in a container
   that saves under other paths ("The files aren't on this computer"). A download the client says is a whole disk or
-  your home folder isn't imported either. Prowlarr indexers set to "Redirect" work: OpenRave follows the redirect to the
+  your home folder isn't imported either. Prowlarr indexers set to "Redirect" work: Kinora follows the redirect to the
   indexer's .torrent itself.
 - What you search for and download is up to you and the law where you live. Prowlarr's and Jackett's links carry their API key, so
-  OpenRave never shows, logs or shares them; the key is kept in `config.ini`, like the TMDB key.
+  Kinora never shows, logs or shares them; the key is kept in `config.ini`, like the TMDB key.
 
 ## Usenet (`usenet`, with `voa`, experimental)
 
@@ -239,7 +240,7 @@ Off unless asked for: without it VOA searches only torrent indexers, and none of
 
 - Your Prowlarr's Usenet (Newznab) indexers are searched alongside its torrent ones, and their results show as NZB.
 - **Grab** fetches the .nzb through Prowlarr and hands it to your own **SABnzbd** (its API key) or **NZBGet** (its
-  login), set up in **Settings → VOA → Usenet client**. OpenRave has no Usenet client of its own: SABnzbd or NZBGet
+  login), set up in **Settings → VOA → Usenet client**. Kinora has no Usenet client of its own: SABnzbd or NZBGet
   downloads the articles from your Usenet provider, repairs and unpacks them.
 - VOA reads the client's history every 15 seconds: a finished job is imported like a torrent; a failed one shows why
   (in words, like "too much of it is missing from your news server"), is blocked and, for a monitored title, the next
@@ -250,25 +251,27 @@ Off unless asked for: without it VOA searches only torrent indexers, and none of
 
 ## Tray (`tray`, experimental)
 
-An icon in the tray (the menu bar on macOS), like a desktop app's, so OpenRave can run with its window closed and be
+An icon in the tray (the menu bar on macOS), like a desktop app's, so Kinora can run with its window closed and be
 looked after from there.
 
 - **Closing the window** hides it to the tray, in any build with `tray`: downloads, VOA and a TV playing from
-  OpenRave go on. A video stops, unless you're in a room: then you stay in the room and in step with it, sound and all,
+  Kinora go on. A video stops, unless you're in a room: then you stay in the room and in step with it, sound and all,
   or muted while the window is closed (Settings → Tray); the sound comes back with the window. The first time, a
-  notification says OpenRave is still running.
-- **The menu:** Open or Hide OpenRave; a line for each part running in the background, with its action: the downloads
+  notification says Kinora is still running.
+- **The menu:** Open or Hide Kinora; a line for each part running in the background, with its action: the downloads
   ("2 downloading · 3.1 MB/s · 1 seeding") with **Pause all downloads** or **Resume all downloads**, Usenet jobs
   downloading, VOA's last check or what it's importing, the TV that's playing with **Stop playing on the TV**, the
   room with **Leave the room**. Then shortcuts that open the window on **Downloads**, **Requests**, **VOA** and
-  **Settings**, and **Quit OpenRave**, which ends the app. Each shows only in builds with its part. No playback
+  **Settings**, and **Quit Kinora**, which ends the app. Each shows only in builds with its part. No playback
   controls. On Windows and Linux a click on the icon also opens the window.
 - **Notifications** when a download finishes or VOA adds a title to the library (Settings → Tray can turn them off).
 - **Start at login** (Settings → Tray), and, when it starts that way, stay in the tray without opening the window.
-  This writes the one file OpenRave keeps outside its home, where the system looks for login items: a LaunchAgent
-  (`~/Library/LaunchAgents/org.openchief.openrave.plist`) on macOS, `~/.config/autostart/openrave.desktop` on Linux,
-  the `Run` key on Windows. Turning it off removes it.
-- Starting OpenRave again, or its Dock icon, opens the running copy's window, as without the tray; Ctrl+Q (Cmd+Q)
+  This writes the one file Kinora keeps outside its home, where the system looks for login items: a LaunchAgent
+  (`~/Library/LaunchAgents/org.openchief.kinora.plist`) on macOS, `~/.config/autostart/kinora.desktop` on Linux,
+  the `Run` key on Windows. Turning it off removes it. An entry from before the rename (`org.openchief.openrave.plist`,
+  `openrave.desktop`, or `OpenRave` in the `Run` key) is replaced by Kinora's when it starts, and removed only once
+  Kinora's is written.
+- Starting Kinora again, or its Dock icon, opens the running copy's window, as without the tray; Ctrl+Q (Cmd+Q)
   quits too. GNOME shows tray icons only with the AppIndicator extension; a Flatpak build can't start at login this
   way.
 
@@ -285,6 +288,8 @@ looked after from there.
   and nobody can take over while the host is still there: not by claiming the role, not with an election on an old,
   smaller list of members, and not by dropping and rejoining to look as if the host were gone. A member who tries while
   it can see the host is removed. Members who reconnect get straight back in.
+- **Not with OpenRave.** The room protocol's names changed with the rename (each one's version went up), so Kinora
+  and builds from before it can't join each other's rooms or read each other's invite codes.
 - **Limits on who gets in.** The host can make a new invite code (the old one stops working) or close invitations. Where
   anyone can let people in, each person the host let in can bring in up to 8 more, and removing someone removes
   everyone they brought in.
@@ -305,30 +310,30 @@ looked after from there.
 
 Web videos are **left out of the build by default** (build with `FEATURES=web-video` to include them), and even when
 built in they're **off** until you turn them on; while they're off the app never contacts any video site. Turning them on in
-Settings lets OpenRave look up a pasted link (or a title's trailer, as listed by TMDB) and stream it into the player.
+Settings lets Kinora look up a pasted link (or a title's trailer, as listed by TMDB) and stream it into the player.
 The lookup runs in its own small process (`resolver/resolve.mjs`) and only ever handles a video's ID; rooms share that ID,
 never a link. That process stays up while you use web videos, so only the first lookup pays for starting it, and it
 closes itself after five idle minutes.
 
-**OpenRave is not affiliated with, endorsed by or connected to any video site.** It is a general-purpose player.
+**Kinora is not affiliated with, endorsed by or connected to any video site.** It is a general-purpose player.
 Whether you turn web videos on, and what you watch with them, is up to you; you are responsible for using them in line
 with the terms of the sites involved and the law where you live. Sites can change how they work at any time, so this
 part may stop working without notice. If a site asks for a sign-in or a bot check, the player says so and offers to
 open the video on the site instead.
 
 To stay a light, steady visitor, the app keeps each lookup for three hours and reuses one session, in
-`~/.openrave/video`.
+`~/.kinora/video`.
 
 ## Extensions (`extensions`)
 
-Built with the `extensions` feature, OpenRave loads extensions from `~/.openrave/extensions`. Each one is a folder
+Built with the `extensions` feature, Kinora loads extensions from `~/.kinora/extensions`. Each one is a folder
 with an `extension.json`; Settings lists them, each with its own switch, and a new one stays off until you turn it on.
 An extension can carry [mpv scripts](https://mpv.io/manual/master/#lua-scripting) (`.lua` or `.js`), which run inside
 the player (subtitles, audio and picture tweaks, skipping, stats); a **video source**, which plays links from the
 sites it names; and **UI** in QML: a control-bar button with its own popup, a panel in Settings, a library tab.
 
 ```
-~/.openrave/extensions/skip-intro/
+~/.kinora/extensions/skip-intro/
   extension.json   { "name": "Skip intro", "description": "Jumps past openings", "version": "1.0",
                      "mpv": ["skip-intro.lua"], "controlsPlayback": true }
   skip-intro.lua
@@ -343,7 +348,7 @@ sites it names; and **UI** in QML: a control-bar button with its own popup, a pa
   subdomains), that prints one JSON line: `{ "title", "video", "audio"?, "height"?, "qualities"? }` (https stream URLs,
   `audio` and `qualities` as in `resolver/resolve.mjs`) or `{ "error" }`. Paste a link in the player's link field and
   the first turned-on source for its host plays it. It plays only for you: rooms never share it. Its state dir,
-  `~/.openrave/extension-data/<folder>`, is its own to keep sessions or caches in. The `extensions` feature ships the
+  `~/.kinora/extension-data/<folder>`, is its own to keep sessions or caches in. The `extensions` feature ships the
   Bare runtime for this.
 
   ```
@@ -359,8 +364,8 @@ sites it names; and **UI** in QML: a control-bar button with its own popup, a pa
 
   The button sits in the player's control bar and opens `Panel.qml` above it; `Settings.qml` shows under the
   extension's switch; `section` adds a library tab (with the `library` feature). A root item that declares
-  `property var extension` gets `{ id, name, folder, dataDir }`; with `import OpenRave` it can use `Extensions.player`
-  (position, paused, seek...) and `Theme`. UI loads and unloads as you flip its switch, no restart needed.
+  `property var extension` gets `{ id, name, folder, dataDir }`; with `import Kinora` it can use `Extensions.player`
+  (position, paused, seek...) and `Theme` (an extension from before the rename has `import OpenRave`: change it to `import Kinora`). UI loads and unloads as you flip its switch, no restart needed.
 - Every file an extension names must be inside its own folder. Extensions run code in your player, and UI extensions run
   with the whole app's rights (files, network, your rooms): add only those you trust.
 - Lua scripts need mpv's LuaJIT, which a build signed with the hardened runtime (`CODESIGN_ID`, `HARDENED=1`) blocks on
@@ -368,7 +373,7 @@ sites it names; and **UI** in QML: a control-bar button with its own popup, a pa
 
 ## Hooks (`hooks`, experimental)
 
-For developers, not everyday use: tests and AI agents (through the `openrave:hooks` skill in `skills/hooks/`) control
+For developers, not everyday use: tests and AI agents (through the `kinora:hooks` skill in `skills/hooks/`) control
 the running app over a local socket. They open files and links, press keys, click, read the app's state and take
 screenshots, so a change can be checked the way a person would see it. The socket is on this computer only and needs
 a token, and hooks never change your settings; still, anything running as you can drive the app while it's on, so
@@ -376,10 +381,19 @@ build it only for testing. The commands are in [build.md](build.md#controlling-t
 
 ## Where data is stored
 
-Everything OpenRave saves lives in `~/.openrave` (override with `OPENRAVE_HOME`), readable only by you:
+Kinora was called OpenRave before, and kept its data in `~/.openrave`. At the first start after the rename, it moves
+that folder to `~/.kinora` in one rename: nothing is copied or deleted. It doesn't move it when `KINORA_HOME` is set
+or `~/.kinora` is already there. If OpenRave is still running (seen through its `instance.sock`, so only in builds
+with downloads or the tray), Kinora shows OpenRave's window and quits, as a second copy of Kinora would: quit
+OpenRave, then start Kinora again. If the rename fails, Kinora uses `~/.openrave` for that run, says why in its log,
+and tries again at the next start. The Flatpak has a new id, so its old data stays in
+`~/.var/app/io.github.openchief.OpenRave/.openrave`: move it to `~/.var/app/io.github.openchief.Kinora/.kinora`
+yourself.
+
+Everything Kinora saves lives in `~/.kinora` (override with `KINORA_HOME`), readable only by you:
 `config.ini` for settings (and which extensions are on), `library.db` for your favourites, linked files, and VOA's list and its grabs (only with
 `library`; an older `favorites.json` is read into it once; beside it, SQLite's `library.db-wal` and `-shm`; VOA keeps
-the newest 200 failed grabs and forgets a blocked release after a year), `instance.sock` while OpenRave runs (so a
+the newest 200 failed grabs and forgets a blocked release after a year), `instance.sock` while Kinora runs (so a
 second start shows the running one; in builds with downloads or the tray), `downloads/` for the built-in torrent client's state (each
 torrent's resume data, and the session; only with `downloads`; the files themselves go to the download folder; with
 the debug log on, `client.log` too), `voa-profiles.json` for VOA's quality profiles and custom formats (only with
@@ -405,7 +419,7 @@ own Prowlarr or Jackett, and the names it brings are made safe before they becom
 outside your library folders.
 
 Answers from the network (indexers, download and Usenet clients, TVs, iptv-org, TMDB) are cut off once they're bigger
-than OpenRave would ever read, as they arrive. Requests nobody clicked on (IPTV checks and logos) only go to public
-hosts, a redirect's target checked by the address it resolves to. While casting, OpenRave's file server answers only
+than Kinora would ever read, as they arrive. Requests nobody clicked on (IPTV checks and logos) only go to public
+hosts, a redirect's target checked by the address it resolves to. While casting, Kinora's file server answers only
 the TV, a few links at a time, and a TV keeps the address it was first heard from, so another machine can't answer in
 its name. In a room, a link that hasn't proved it knows the room must do so within two seconds.

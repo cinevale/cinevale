@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Controls.impl // IconImage
 import QtQuick.Layouts
-import OpenRave
+import Kinora
 
 // The cast button in the player's bar and its "Play on" list (build feature "cast"), and the session it
 // runs: once a TV is picked, what the player opens goes to it, until This computer is picked again. PlayerView loads

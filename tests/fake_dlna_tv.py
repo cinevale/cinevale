@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""A pretend DLNA TV (a UPnP MediaRenderer) on this computer, for trying OpenRave's casting to TVs that don't speak
+"""A pretend DLNA TV (a UPnP MediaRenderer) on this computer, for trying Kinora's casting to TVs that don't speak
 Cast (src/cast/DlnaClient.h) without a real one.
 
     python3 tests/fake_dlna_tv.py [--name "DLNA TV"] [--port N] [--mkv] [--show] [--no-ssdp]
 
 It serves a device description and the AVTransport, RenderingControl and ConnectionManager services over HTTP, answers
-SSDP searches for MediaRenderers (unless --no-ssdp: then give OpenRave its description link), and, like a TV, fetches
+SSDP searches for MediaRenderers (unless --no-ssdp: then give Kinora its description link), and, like a TV, fetches
 what it's told to play and looks at it with ffprobe, refusing what its protocol list doesn't name (MP4 with H.264 and
 AAC/MP3/AC-3; --mkv adds Matroska). --show plays it in mpv. Every action is printed. Standard library only; needs
 ffprobe (and mpv for --show). Ctrl+C to stop.
@@ -36,7 +36,7 @@ def description(name, udn):
                        % (t, n, n, n, n) for t, n in ((AVT, "AVTransport"), (RC, "RenderingControl"), (CM, "ConnectionManager")))
     return ('<?xml version="1.0"?><root xmlns="urn:schemas-upnp-org:device-1-0"><specVersion><major>1</major><minor>0</minor></specVersion>'
             "<device><deviceType>urn:schemas-upnp-org:device:MediaRenderer:1</deviceType><friendlyName>%s</friendlyName>"
-            "<manufacturer>OpenRave tests</manufacturer><modelName>Fake DLNA TV</modelName><UDN>%s</UDN><serviceList>%s</serviceList>"
+            "<manufacturer>Kinora tests</manufacturer><modelName>Fake DLNA TV</modelName><UDN>%s</UDN><serviceList>%s</serviceList>"
             "</device></root>" % (escape(name), udn, services)).encode()
 
 
@@ -228,7 +228,7 @@ def ssdp(tv, port):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--name", default="OpenRave DLNA TV")
+    ap.add_argument("--name", default="Kinora DLNA TV")
     ap.add_argument("--port", type=int, default=0)
     ap.add_argument("--mkv", action="store_true", help="also take Matroska")
     ap.add_argument("--show", action="store_true", help="play it in an mpv window")

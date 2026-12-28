@@ -1,6 +1,6 @@
 #include "PlayerControl.h"
 #include "VideoLink.h"
-#ifdef OPENRAVE_CAST
+#ifdef KINORA_CAST
 #include "CastSession.h"
 #endif
 
@@ -28,7 +28,7 @@ void PlayerControl::playerStateChanged()
 
 QObject *PlayerControl::cast() const
 {
-#ifdef OPENRAVE_CAST
+#ifdef KINORA_CAST
     return m_cast;
 #else
     return nullptr;
@@ -37,7 +37,7 @@ QObject *PlayerControl::cast() const
 
 void PlayerControl::setCast(QObject *cast)
 {
-#ifdef OPENRAVE_CAST
+#ifdef KINORA_CAST
     auto *session = qobject_cast<CastSession *>(cast);
     if (session == m_cast)
         return;
@@ -62,7 +62,7 @@ void PlayerControl::setCast(QObject *cast)
 
 bool PlayerControl::casting() const
 {
-#ifdef OPENRAVE_CAST
+#ifdef KINORA_CAST
     return m_cast && m_cast->casting();
 #else
     return false;
@@ -92,7 +92,7 @@ void PlayerControl::setWebVideo(bool on)
 void PlayerControl::play()
 {
     m_wantPlay = true;
-#ifdef OPENRAVE_CAST
+#ifdef KINORA_CAST
     if (casting())
         m_cast->play();
 #endif
@@ -102,7 +102,7 @@ void PlayerControl::play()
 void PlayerControl::pause()
 {
     m_wantPlay = false;
-#ifdef OPENRAVE_CAST
+#ifdef KINORA_CAST
     if (casting())
         m_cast->pause();
 #endif
@@ -111,7 +111,7 @@ void PlayerControl::pause()
 
 void PlayerControl::seek(double seconds)
 {
-#ifdef OPENRAVE_CAST
+#ifdef KINORA_CAST
     if (casting())
         m_cast->seek(seconds);
 #endif

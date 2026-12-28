@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pick OpenRave's build features from a checkbox menu. Run by `make build` when FEATURES isn't given.
+"""Pick Kinora's build features from a checkbox menu. Run by `make build` when FEATURES isn't given.
 
     python3 scripts/choose_features.py <output file> <feature>...
 
@@ -21,9 +21,9 @@ DESCRIPTIONS = {
     "downloads": "The library's download client: torrents, built in or through your qBittorrent",
     "voa": "VOA: find movies and series on your own indexers (Prowlarr) and download them into your library (needs movies, downloads, available)",
     "usenet": "Usenet for VOA: NZB releases from your Prowlarr, sent to your own SABnzbd or NZBGet on this computer (needs voa)",
-    "tray": "A tray (menu bar) icon: OpenRave runs on with the window closed, with status, shortcuts and Quit",
-    "extensions": "Add-ons from ~/.openrave/extensions (mpv scripts, video sources; adds the Bare runtime)",
-    "hooks": "Testing and automation: lets tests and agents control the app (a local socket; the openrave:hooks skill)",
+    "tray": "A tray (menu bar) icon: Kinora runs on with the window closed, with status, shortcuts and Quit",
+    "extensions": "Add-ons from ~/.kinora/extensions (mpv scripts, video sources; adds the Bare runtime)",
+    "hooks": "Testing and automation: lets tests and agents control the app (a local socket; the kinora:hooks skill)",
 }
 # Not for everyday builds: shown with a warning, and never ticked by "all".
 EXPERIMENTAL = {"hooks", "cast", "downloads", "voa", "usenet", "tray"}
@@ -87,7 +87,7 @@ def curses_menu(features):
                 if y < height - 1:
                     screen.addnstr(y, x, text, max(0, width - x - 1), attr)
 
-            put(1, 2, "OpenRave build", curses.A_BOLD | accent)
+            put(1, 2, "Kinora build", curses.A_BOLD | accent)
             put(2, 2, "Choose what goes into the app. Nothing chosen builds just the player.")
             for i, name in enumerate(features):
                 y = 4 + i * 2
@@ -123,7 +123,7 @@ def curses_menu(features):
 
 
 def prompt_menu(features):
-    print("OpenRave build: choose what goes into the app (nothing builds just the player).")
+    print("Kinora build: choose what goes into the app (nothing builds just the player).")
     for i, name in enumerate(features, 1):
         tag = " [EXPERIMENTAL]" if name in EXPERIMENTAL else ""
         print("  %d) %-10s %s%s" % (i, name, DESCRIPTIONS.get(name, ""), tag))

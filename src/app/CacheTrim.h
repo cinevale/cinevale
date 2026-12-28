@@ -41,7 +41,7 @@ inline int trim(const QString &dir, const QStringList &nameFilters, int maxDays,
     return removed;
 }
 
-// What OpenRave caches under its home (AppHome.h): TMDB answers and artwork, and the web-video lookups' results.
+// What Kinora caches under its home (AppHome.h): TMDB answers and artwork, and the web-video lookups' results.
 inline void run(const QString &home)
 {
     trim(home + QStringLiteral("/metadata"), {QStringLiteral("*")}, 60, qint64(1) << 30); // 1 GiB of TMDB data and art

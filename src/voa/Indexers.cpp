@@ -8,7 +8,7 @@
 #include "LibraryDb.h"
 #include "MediaLinks.h"
 #include "VoaImport.h"
-#ifdef OPENRAVE_USENET
+#ifdef KINORA_USENET
 #include "VoaUsenet.h"
 #endif
 #include "ReleaseParser.h"
@@ -126,7 +126,7 @@ Indexers::Indexers(QObject *parent)
     m_jackett = s.value("voa/manager").toString() == QLatin1String("jackett");
     m_moviesFolder = s.value("voa/moviesFolder").toString();
     m_seriesFolder = s.value("voa/seriesFolder").toString();
-#ifdef OPENRAVE_USENET
+#ifdef KINORA_USENET
     m_usenet.client = s.value("voa/usenetClient").toString();
     m_usenet.url = QUrl(s.value("voa/usenetUrl").toString());
     m_usenet.user = s.value("voa/usenetUser").toString();
@@ -159,7 +159,7 @@ Indexers::Indexers(QObject *parent)
     q.exec(QStringLiteral("ALTER TABLE voa_monitor ADD COLUMN episodes TEXT")); // and which of a series' episodes it wants
     q.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS voa_episode_monitor (id TEXT NOT NULL, season INTEGER NOT NULL,"
                           " episode INTEGER NOT NULL, monitored INTEGER NOT NULL, PRIMARY KEY (id, season, episode))")); // switches
-#ifdef OPENRAVE_REQUESTS
+#ifdef KINORA_REQUESTS
     q.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS voa_requests (kind TEXT NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL,"
                           " PRIMARY KEY (kind, id))")); // what was requested from the library (VoaRequests.cpp)
     m_requestsLater.setSingleShot(true);
@@ -300,7 +300,7 @@ QString Indexers::errorOf(QNetworkReply *reply) const
     QString text = reply->error() == QNetworkReply::OperationCanceledError ? tr("no answer in time, or an answer too big to take")
                    : status >= 400                                         ? tr("it answered HTTP %1").arg(status)
                                                                            : reply->errorString();
-#ifdef OPENRAVE_USENET
+#ifdef KINORA_USENET
     const QStringList secrets{m_key, m_usenet.secret};
 #else
     const QStringList secrets{m_key};
@@ -360,7 +360,7 @@ void Indexers::refresh()
             const QJsonObject o = v.toObject();
             const int id = o.value("id").toInt();
             const QString protocol = o.value("protocol").toString();
-#ifdef OPENRAVE_USENET
+#ifdef KINORA_USENET
             const bool usable = protocol == "torrent" || protocol == "usenet";
 #else
             const bool usable = protocol == "torrent"; // Usenet indexers only in builds with "usenet"
@@ -558,7 +558,7 @@ void Indexers::take(const Indexer &indexer, const QByteArray &xml)
     for (const TorznabData::Release &r : results.items) {
         TorznabData::Release release = r;
         release.nzb = release.nzb || indexer.protocol == QLatin1String("usenet");
-#ifndef OPENRAVE_USENET
+#ifndef KINORA_USENET
         if (release.nzb)
             continue;
 #endif
@@ -737,13 +737,13 @@ QString Indexers::grabRelease(const TorznabData::Release &r, const Wanted &w, co
                            {"protocol", r.nzb ? QStringLiteral("usenet") : QStringLiteral("torrent")}, // the tray counts Usenet jobs
                            {"quality", quality == QLatin1String("Unknown") ? QString() : quality}, // no "Unknown" in names
                            {"episodeNames", context.value("episodeNames").toMap()}, {"info", info}};
-#ifdef OPENRAVE_USENET
+#ifdef KINORA_USENET
     if (r.nzb) {
         if (m_usenet.client.isEmpty())
             return tr("This is a Usenet release: set up SABnzbd or NZBGet in Settings → VOA to download it.");
         const QUrl url = TorznabData::downloadUrl(m_base, r.link);
         if (!url.isValid())
-            return tr("This result has no link OpenRave can use.");
+            return tr("This result has no link Kinora can use.");
         QNetworkReply *reply = get(url, false);
         connect(reply, &QNetworkReply::finished, this, [this, reply, title = r.title, grab] {
             reply->deleteLater();
@@ -763,7 +763,7 @@ QString Indexers::grabRelease(const TorznabData::Release &r, const Wanted &w, co
     }
     const QUrl url = TorznabData::downloadUrl(m_base, r.link);
     if (!url.isValid())
-        return tr("This result has no link OpenRave can use.");
+        return tr("This result has no link Kinora can use.");
     fetchTorrent(url, r.title, grab, 0);
     return {};
 }
@@ -794,7 +794,7 @@ void Indexers::fetchTorrent(const QUrl &url, const QString &title, const QVarian
 
 void Indexers::sendToClient(const QString &title, const QString &magnet, const QByteArray &torrent, const QVariantMap &grab)
 {
-    auto *downloads = qmlEngine(this) ? qmlEngine(this)->singletonInstance<Downloads *>("OpenRave", "Downloads") : nullptr;
+    auto *downloads = qmlEngine(this) ? qmlEngine(this)->singletonInstance<Downloads *>("Kinora", "Downloads") : nullptr;
     if (!downloads) {
         emit grabbed(title, tr("The download client isn't there."));
         return;
@@ -853,12 +853,12 @@ QString Indexers::setFolder(const QString &kind, const QUrl &folder)
 // A setting that took effect but couldn't be written to config.ini (audit ERR-13).
 QString Indexers::savedNot() const
 {
-    return tr("Set, but config.ini couldn't be saved, so it's forgotten when OpenRave quits. Check that its folder can be written.");
+    return tr("Set, but config.ini couldn't be saved, so it's forgotten when Kinora quits. Check that its folder can be written.");
 }
 
 void Indexers::watchDownloads()
 {
-    auto *downloads = qmlEngine(this) ? qmlEngine(this)->singletonInstance<Downloads *>("OpenRave", "Downloads") : nullptr;
+    auto *downloads = qmlEngine(this) ? qmlEngine(this)->singletonInstance<Downloads *>("Kinora", "Downloads") : nullptr;
     if (m_watching || !downloads)
         return;
     m_watching = true;
@@ -875,14 +875,14 @@ void Indexers::checkDownloads()
     if (m_checkingDownloads)
         return;
     const QScopedValueRollback<bool> checking(m_checkingDownloads, true);
-#ifdef OPENRAVE_USENET
+#ifdef KINORA_USENET
     checkUsenet();
 #endif
-    auto *downloads = qmlEngine(this) ? qmlEngine(this)->singletonInstance<Downloads *>("OpenRave", "Downloads") : nullptr;
+    auto *downloads = qmlEngine(this) ? qmlEngine(this)->singletonInstance<Downloads *>("Kinora", "Downloads") : nullptr;
     if (!downloads)
         return;
     const QVariantList items = downloads->items();
-#ifdef OPENRAVE_REQUESTS
+#ifdef KINORA_REQUESTS
     m_progress.clear(); // for requests' status: how far each torrent is
     for (const QVariant &v : items)
         m_progress.insert(v.toMap().value("id").toString(), v.toMap().value("progress").toDouble());
@@ -932,10 +932,10 @@ void Indexers::import(qint64 grabId, const QVariantMap &grab, const QString &pat
                             movie ? tr("Downloaded. Set the Movies folder in Settings → VOA to import it.")
                                   : tr("Downloaded. Set the Series folder in Settings → VOA to import it."));
     if (!QFileInfo::exists(path))
-        return setGrabState(grabId, QStringLiteral("failed"), tr("The files aren't on this computer (%1). VOA imports only from a download client on this computer, saving where OpenRave can read.").arg(path));
+        return setGrabState(grabId, QStringLiteral("failed"), tr("The files aren't on this computer (%1). VOA imports only from a download client on this computer, saving where Kinora can read.").arg(path));
     // A torrent's path comes from the download client: from qBittorrent on another computer, or one that names a
     // whole disk or the home folder, it isn't a download VOA should walk and file (audit SEC-10).
-    auto *downloads = qmlEngine(this) ? qmlEngine(this)->singletonInstance<Downloads *>("OpenRave", "Downloads") : nullptr;
+    auto *downloads = qmlEngine(this) ? qmlEngine(this)->singletonInstance<Downloads *>("Kinora", "Downloads") : nullptr;
     if (grab.value("protocol") != QLatin1String("usenet") && downloads && downloads->client() == QLatin1String("qbittorrent")
         && !VoaImport::isLocal(QUrl(downloads->qbtUrl()), QHostInfo::localHostName()))
         return setGrabState(grabId, QStringLiteral("failed"), tr("qBittorrent is on another computer: VOA imports only from a download client on this computer."));
@@ -1001,7 +1001,7 @@ void Indexers::finishImport(qint64 grabId, const QVariantMap &grab, const QStrin
     QStringList linked, why;
     if (error.size())
         why << error;
-    auto *media = qmlEngine(this) ? qmlEngine(this)->singletonInstance<MediaLinks *>("OpenRave", "MediaLinks") : nullptr;
+    auto *media = qmlEngine(this) ? qmlEngine(this)->singletonInstance<MediaLinks *>("Kinora", "MediaLinks") : nullptr;
     for (const QVariant &v : links) {
         const QVariantMap l = v.toMap();
         const QString path = l.value("path").toString();
@@ -1074,7 +1074,7 @@ void Indexers::scanLater(const QString &kind)
 
 int Indexers::linkExisting(const QString &kind, const QString &id, const QVariantMap &info, const QVariantList &files)
 {
-    auto *media = qmlEngine(this) ? qmlEngine(this)->singletonInstance<MediaLinks *>("OpenRave", "MediaLinks") : nullptr;
+    auto *media = qmlEngine(this) ? qmlEngine(this)->singletonInstance<MediaLinks *>("Kinora", "MediaLinks") : nullptr;
     if (!media || !(kind == QLatin1String("movie") || kind == QLatin1String("tv")))
         return 0;
     int linked = 0;

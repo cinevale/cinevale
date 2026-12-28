@@ -1,65 +1,65 @@
 #pragma once
 
-// Hooks (build feature "hooks", -DOPENRAVE_HOOKS=ON; make test always has it, normal builds never): the app driven
+// Hooks (build feature "hooks", -DKINORA_HOOKS=ON; make test always has it, normal builds never): the app driven
 // without anyone at it, for tests and agents. Two ways in:
 //
-// The hooks socket, while the app runs: see listen() below and skills/hooks/SKILL.md. Commands as for OPENRAVE_STEPS
+// The hooks socket, while the app runs: see listen() below and skills/hooks/SKILL.md. Commands as for KINORA_STEPS
 // (state, key=, click=, ...), one per line, each answered with one line.
 //
 // Environment variables, read at start:
-// OPENRAVE_GRAB=<file.png>      save the window after 3 s (or OPENRAVE_GRAB_MS), then quit
-// OPENRAVE_OPEN=<video>         open it once the first frame is drawn (and play it, outside a room with no script)
-// OPENRAVE_CREATE=<codefile>    create a room (OPENRAVE_MEDIA=host|all|free, default host), write its code to
+// KINORA_GRAB=<file.png>      save the window after 3 s (or KINORA_GRAB_MS), then quit
+// KINORA_OPEN=<video>         open it once the first frame is drawn (and play it, outside a room with no script)
+// KINORA_CREATE=<codefile>    create a room (KINORA_MEDIA=host|all|free, default host), write its code to
 //                               the file, and allow every join request
-// OPENRAVE_JOIN=<codefile>      wait for the file, then join the room in it
-// OPENRAVE_SCRIPT=<steps>       e.g. "2:play,15:pause,20:seek=100,30:rate=1.5,32:aspect=4:3,45:quit": seconds after the first peer
+// KINORA_JOIN=<codefile>      wait for the file, then join the room in it
+// KINORA_SCRIPT=<steps>       e.g. "2:play,15:pause,20:seek=100,30:rate=1.5,32:aspect=4:3,45:quit": seconds after the first peer
 //                               connects (or after start, outside a room); steps go through PlayerControl like clicks
 //                               (also video=<link>, channel=<id>#<stream>, quality=, crop=, sync); prints "media" lines
-// OPENRAVE_OPEN_VIDEO=<link>    open a web video link in the room's player (MpvPlayer::loadVideo), like OPENRAVE_OPEN
-// OPENRAVE_OPEN_LINK=<link>     open a link the way the link field does (PlayerControl::openVideo)
-// OPENRAVE_SECTION=<name>       start on that nav section (discover, movies, series, iptv, favorites, available, requests,
+// KINORA_OPEN_VIDEO=<link>    open a web video link in the room's player (MpvPlayer::loadVideo), like KINORA_OPEN
+// KINORA_OPEN_LINK=<link>     open a link the way the link field does (PlayerControl::openVideo)
+// KINORA_SECTION=<name>       start on that nav section (discover, movies, series, iptv, favorites, available, requests,
 //                               downloads)
-// OPENRAVE_SETTINGS_TAB=<tab>   start with Settings open on that tab (playback, downloads, voa...), to look at it:
+// KINORA_SETTINGS_TAB=<tab>   start with Settings open on that tab (playback, downloads, voa...), to look at it:
 //                               it changes no setting, and hooks still can't click there
-// OPENRAVE_CATEGORY=<id>        and pick that category there (a TMDB genre id, or an iptv-org category like news)
-// OPENRAVE_TITLE=movie/<id>     open that title page in the library (tv/<id> for a series)
-// OPENRAVE_SCROLL=<s>[:<px>]    then scroll that title page down (400 px by default), that long after start
-// OPENRAVE_TRAILER=<video id>  open the trailer player on it (TrailerPlayer.qml), once the first frame is drawn
-// OPENRAVE_PLAY_CHANNEL=<id>    play that IPTV channel's default stream (in a room: for the room, like the IPTV page),
-//                               OPENRAVE_PLAY_CHANNEL_MS after start (default 1000)
-// OPENRAVE_WATCH_TRAILER=<s>    press the open title page's Watch trailer that many seconds after start
-// OPENRAVE_STEPS=<steps>        e.g. "8:key=Right,9:key=Enter,12:click=headerArrow,21:shot=/tmp/a.png": seconds after
+// KINORA_CATEGORY=<id>        and pick that category there (a TMDB genre id, or an iptv-org category like news)
+// KINORA_TITLE=movie/<id>     open that title page in the library (tv/<id> for a series)
+// KINORA_SCROLL=<s>[:<px>]    then scroll that title page down (400 px by default), that long after start
+// KINORA_TRAILER=<video id>  open the trailer player on it (TrailerPlayer.qml), once the first frame is drawn
+// KINORA_PLAY_CHANNEL=<id>    play that IPTV channel's default stream (in a room: for the room, like the IPTV page),
+//                               KINORA_PLAY_CHANNEL_MS after start (default 1000)
+// KINORA_WATCH_TRAILER=<s>    press the open title page's Watch trailer that many seconds after start
+// KINORA_STEPS=<steps>        e.g. "8:key=Right,9:key=Enter,12:click=headerArrow,21:shot=/tmp/a.png": seconds after
 //                               start, each a command as act() takes them; prints a "step ..." line for each, and one
 //                               each time the player opens something or fails
-// OPENRAVE_CAST_DEVICE=<TV>[;<TV>]  list TVs for casting without asking the network (tests: tests/cast_fake_tv.py):
+// KINORA_CAST_DEVICE=<TV>[;<TV>]  list TVs for casting without asking the network (tests: tests/cast_fake_tv.py):
 //                               <host>:<port>:<name> for a Cast device, a DLNA renderer's description link for one of those
-// OPENRAVE_TRACE=1              mute, and print "trace <epoch ms> <position> <paused>" every 250 ms to stderr
-// Also (BareRuntime.h, MpvPlayer.cpp): OPENRAVE_BARE, OPENRAVE_P2P_DIR and OPENRAVE_RESOLVER_DIR pick the Bare runtime and
+// KINORA_TRACE=1              mute, and print "trace <epoch ms> <position> <paused>" every 250 ms to stderr
+// Also (BareRuntime.h, MpvPlayer.cpp): KINORA_BARE, KINORA_P2P_DIR and KINORA_RESOLVER_DIR pick the Bare runtime and
 // code, and the resolver also takes the local test server's links.
 
 #include "AppHome.h"
 #include "Features.h"
 #include "MpvPlayer.h"
 #include "PlayerControl.h"
-#ifdef OPENRAVE_LIBRARY
+#ifdef KINORA_LIBRARY
 #include "Favorites.h"
 #endif
-#ifdef OPENRAVE_IPTV
+#ifdef KINORA_IPTV
 #include "IptvClient.h"
 #endif
-#ifdef OPENRAVE_AVAILABLE
+#ifdef KINORA_AVAILABLE
 #include "MediaLinks.h"
 #endif
-#ifdef OPENRAVE_CAST
+#ifdef KINORA_CAST
 #include "CastSession.h"
 #endif
-#ifdef OPENRAVE_DOWNLOADS
+#ifdef KINORA_DOWNLOADS
 #include "Downloads.h"
 #endif
-#ifdef OPENRAVE_VOA
+#ifdef KINORA_VOA
 #include "Indexers.h"
 #endif
-#ifdef OPENRAVE_ROOMS
+#ifdef KINORA_ROOMS
 #include "P2PBridge.h"
 #endif
 
@@ -87,7 +87,7 @@
 
 namespace DevHooks {
 
-// One command, from OPENRAVE_STEPS or the hooks socket: "name" or "name=argument". Answers exactly once, through
+// One command, from KINORA_STEPS or the hooks socket: "name" or "name=argument". Answers exactly once, through
 // reply(ok, text); a click answers when its release is done (about 0.4 s later).
 using Reply = std::function<void(bool ok, const QString &text)>;
 
@@ -171,13 +171,13 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
                                            {"liveBack", player->liveBack()}, {"liveAhead", player->liveAhead()},
                                            {"recording", player->recording()},
                                            {"error", player->error()}});
-#ifdef OPENRAVE_ROOMS
+#ifdef KINORA_ROOMS
         if (auto *p2p = root->findChild<P2PBridge *>())
             s.insert("room", QJsonObject{{"state", p2p->state()}, {"code", p2p->code()}, {"host", p2p->isHost()}, {"peers", p2p->peerCount()}, {"open", p2p->property("invitesOpen").toBool()},
                                          {"requests", QJsonArray::fromVariantList(p2p->requests())},
                                          {"me", p2p->myId()}, {"casting", QJsonArray::fromStringList(p2p->castingIds())}});
 #endif
-#ifdef OPENRAVE_IPTV
+#ifdef KINORA_IPTV
         if (QObject *iptv = root->findChild<QObject *>(QStringLiteral("iptvScreen")))
             s.insert("iptv", QJsonObject{{"country", IptvClient::instance()->country()}, {"showAll", iptv->property("showAll").toBool()}});
 #endif
@@ -272,7 +272,7 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
             return reply(false, QStringLiteral("title %1: give movie/<id> or tv/<id>").arg(arg));
         QMetaObject::invokeMethod(library, "openTitle", QVariant(arg.section('/', 0, 0)), QVariant(arg.section('/', 1).toInt()));
         reply(true, QStringLiteral("title %1").arg(arg));
-#ifdef OPENRAVE_IPTV
+#ifdef KINORA_IPTV
     } else if (name == QLatin1String("channel") && view) { // an IPTV channel's default stream, once the list is in
         IptvClient::instance()->load();
         auto *poll = new QTimer(root);
@@ -412,9 +412,9 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
             return reply(false, QStringLiteral("trailer: no title page open"));
         QMetaObject::invokeMethod(page, "watchTrailer");
         reply(true, QStringLiteral("trailer"));
-#ifdef OPENRAVE_LIBRARY
+#ifdef KINORA_LIBRARY
     } else if (name == QLatin1String("favorite")) { // star or unstar: movie/<id>, tv/<id>, channel/<id>; alone: what's showing
-        auto *favorites = qmlEngine(root) ? qmlEngine(root)->singletonInstance<Favorites *>("OpenRave", "Favorites") : nullptr;
+        auto *favorites = qmlEngine(root) ? qmlEngine(root)->singletonInstance<Favorites *>("Kinora", "Favorites") : nullptr;
         if (!favorites)
             return reply(false, QStringLiteral("favorite: not in this build"));
         QString kind = arg.section('/', 0, 0), id = arg.section('/', 1);
@@ -429,7 +429,7 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
         if (kind.isEmpty() || id.isEmpty())
             return reply(false, QStringLiteral("favorite: give movie/<id>, tv/<id> or channel/<id>, or open one"));
         QVariantMap info; // what the Favourites page shows of it, as the star buttons save it
-#ifdef OPENRAVE_IPTV
+#ifdef KINORA_IPTV
         if (kind == QLatin1String("channel"))
             info = IptvClient::instance()->channel(id);
         else
@@ -438,9 +438,9 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
             info = page->property("details").toMap();
         favorites->toggle(kind, id, info);
         reply(true, QStringLiteral("favorite %1/%2 %3").arg(kind, id, favorites->has(kind, id) ? QStringLiteral("added") : QStringLiteral("removed")));
-#ifdef OPENRAVE_AVAILABLE
+#ifdef KINORA_AVAILABLE
     } else if (name == QLatin1String("link") || name == QLatin1String("links")) {
-        auto *links = qmlEngine(root) ? qmlEngine(root)->singletonInstance<MediaLinks *>("OpenRave", "MediaLinks") : nullptr;
+        auto *links = qmlEngine(root) ? qmlEngine(root)->singletonInstance<MediaLinks *>("Kinora", "MediaLinks") : nullptr;
         if (!links)
             return reply(false, QStringLiteral("%1: not in this build").arg(name));
         if (name == QLatin1String("links")) // linked titles, newest first
@@ -465,17 +465,17 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
         const QString error = links->link(kind, id, QUrl::fromLocalFile(arg), info);
         reply(error.isEmpty(), error.isEmpty() ? QStringLiteral("link %1/%2").arg(kind).arg(id) : QStringLiteral("link: ") + error);
 #endif
-#ifdef OPENRAVE_VOA
+#ifdef KINORA_VOA
     } else if (name == QLatin1String("voa") || name == QLatin1String("releases") || name == QLatin1String("indexers")
                || name == QLatin1String("imports")) {
-        auto *voa = qmlEngine(root) ? qmlEngine(root)->singletonInstance<Indexers *>("OpenRave", "Indexers") : nullptr;
+        auto *voa = qmlEngine(root) ? qmlEngine(root)->singletonInstance<Indexers *>("Kinora", "Indexers") : nullptr;
         if (!voa)
             return reply(false, QStringLiteral("%1: not in this build").arg(name));
         if (name == QLatin1String("indexers")) // the manager's indexers as VOA sees them (setup is Settings', so not here)
             return reply(true, QString::fromUtf8(QJsonDocument(QJsonObject{
                 {"configured", voa->configured()}, {"manager", voa->manager()}, {"problem", voa->problem()},
                 {"list", QJsonArray::fromVariantList(voa->list())}, {"automation", voa->automation()},
-#ifdef OPENRAVE_USENET
+#ifdef KINORA_USENET
                 {"usenet", voa->usenetClient()}, {"usenetProblem", voa->usenetProblem()},
 #endif
                 {"titles", QJsonArray::fromVariantList(voa->titles())}}).toJson(QJsonDocument::Compact)));
@@ -504,7 +504,7 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
             return reply(true, voa->episodesOf(a[0]));
         else if (verb == QLatin1String("episodes") && a.size() == 2) // episodes:<tmdb id>|all|latest|future
             return voa->setEpisodes(a[0], a[1]), reply(true, QStringLiteral("voa episodes"));
-#ifdef OPENRAVE_REQUESTS
+#ifdef KINORA_REQUESTS
         else if (verb == QLatin1String("requests")) // what was requested, newest first, each with its state and progress
             return reply(true, QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(voa->requests())).toJson(QJsonDocument::Compact)));
         else if (verb == QLatin1String("request") && (a.size() == 4 || a.size() == 5)) // request:<kind>|<tmdb>|<title>|<year>[|all|latest|future]
@@ -560,9 +560,9 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
             return reply(false, QStringLiteral("voa: movie:<tmdb>|<imdb>|<title>|<year>, episode:<tmdb>|<tvdb>|<title>|<season>|<episode>, or grab:<key>"));
         reply(true, QStringLiteral("voa searching"));
 #endif
-#ifdef OPENRAVE_DOWNLOADS
+#ifdef KINORA_DOWNLOADS
     } else if (name == QLatin1String("torrents") || name == QLatin1String("torrent")) {
-        auto *downloads = qmlEngine(root) ? qmlEngine(root)->singletonInstance<Downloads *>("OpenRave", "Downloads") : nullptr;
+        auto *downloads = qmlEngine(root) ? qmlEngine(root)->singletonInstance<Downloads *>("Kinora", "Downloads") : nullptr;
         if (!downloads)
             return reply(false, QStringLiteral("%1: not in this build").arg(name));
         if (name == QLatin1String("torrents")) // the queue, newest first, with the client and its problem if any
@@ -587,12 +587,12 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
         reply(true, QStringLiteral("torrent %1 %2").arg(verb, id));
 #endif
     } else if (name == QLatin1String("favorites")) { // what's starred, newest first
-        auto *favorites = qmlEngine(root) ? qmlEngine(root)->singletonInstance<Favorites *>("OpenRave", "Favorites") : nullptr;
+        auto *favorites = qmlEngine(root) ? qmlEngine(root)->singletonInstance<Favorites *>("Kinora", "Favorites") : nullptr;
         if (!favorites)
             return reply(false, QStringLiteral("favorites: not in this build"));
         reply(true, QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(favorites->items())).toJson(QJsonDocument::Compact)));
 #endif
-#ifdef OPENRAVE_IPTV
+#ifdef KINORA_IPTV
     } else if (name == QLatin1String("channels")) { // IPTV channels anywhere whose name has this text (at most 50)
         IptvClient::instance()->load(); // once per run; an empty answer must mean none, not "not loaded yet"
         if (IptvClient::instance()->status() != QLatin1String("ready"))
@@ -609,7 +609,7 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
         iptv->setProperty("showAll", arg != QLatin1String("off"));
         reply(true, QStringLiteral("showall %1").arg(iptv->property("showAll").toBool()));
 #endif
-#ifdef OPENRAVE_ROOMS
+#ifdef KINORA_ROOMS
     } else if (name == QLatin1String("room") || name == QLatin1String("peers")) {
         auto *p2p = root->findChild<P2PBridge *>();
         if (!p2p)
@@ -634,9 +634,9 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
         else return reply(false, QStringLiteral("room=%1: create[:host|all|free], join:<code>, leave, chat:<text>, approve:<id>, deny:<id>, kick:<id>, host:<id>, end, newcode, close, sync, panel:on|off").arg(verb));
         reply(true, QStringLiteral("room %1 (state: %2)").arg(verb, p2p->state()));
 #endif
-#ifdef OPENRAVE_CAST
+#ifdef KINORA_CAST
     } else if (name == QLatin1String("cast")) { // cast: the TVs found so far (searching starts, and keeps on)
-        auto *cast = qmlEngine(root) ? qmlEngine(root)->singletonInstance<CastSession *>("OpenRave", "CastSession") : nullptr;
+        auto *cast = qmlEngine(root) ? qmlEngine(root)->singletonInstance<CastSession *>("Kinora", "CastSession") : nullptr;
         if (!cast)
             return reply(false, QStringLiteral("cast: not in this build"));
         cast->setSearching(true);
@@ -679,15 +679,15 @@ inline void act(QObject *root, const QString &what, const Reply &reply)
     }
 }
 
-// The hooks socket: a local socket (not the network) that only this user can open, named openrave-hooks-<pid>. Its full
+// The hooks socket: a local socket (not the network) that only this user can open, named kinora-hooks-<pid>. Its full
 // name and a random token are in <home>/hooks.json (only this user can read it) while the app runs. A client sends the
 // token as its first line, then one command per line (as act() takes them); each gets one line back, "ok ..." or
-// "error ...". skills/hooks/SKILL.md (the openrave:hooks skill) says how to be such a client.
+// "error ...". skills/hooks/SKILL.md (the kinora:hooks skill) says how to be such a client.
 inline void listen(QObject *root)
 {
     auto *server = new QLocalServer(root);
     server->setSocketOptions(QLocalServer::UserAccessOption);
-    const QString serverName = QStringLiteral("openrave-hooks-%1").arg(QCoreApplication::applicationPid());
+    const QString serverName = QStringLiteral("kinora-hooks-%1").arg(QCoreApplication::applicationPid());
     const QString file = AppHome::path() + QStringLiteral("/hooks.json");
     auto token = std::make_shared<QByteArray>();
 
@@ -777,7 +777,7 @@ inline void run(QQmlApplicationEngine &engine)
     auto *sync = root->findChild<PlayerControl *>();
     if (!player || !sync)
         return;
-#ifdef OPENRAVE_ROOMS
+#ifdef KINORA_ROOMS
     auto *p2p = root->findChild<P2PBridge *>();
     if (!p2p)
         return;
@@ -785,34 +785,34 @@ inline void run(QQmlApplicationEngine &engine)
     const auto env = [](const char *name) { return qEnvironmentVariable(name); };
     listen(root);
 
-    if (const QString grab = env("OPENRAVE_GRAB"); !grab.isEmpty()) {
-        const int after = env("OPENRAVE_GRAB_MS").toInt();
+    if (const QString grab = env("KINORA_GRAB"); !grab.isEmpty()) {
+        const int after = env("KINORA_GRAB_MS").toInt();
         QTimer::singleShot(after > 0 ? after : 3000, root, [root, grab] {
             auto *window = qobject_cast<QQuickWindow *>(root);
             QCoreApplication::exit(window && window->grabWindow().save(grab) ? 0 : 1);
         });
     }
 
-    const QString createFile = env("OPENRAVE_CREATE"), joinFile = env("OPENRAVE_JOIN"), script = env("OPENRAVE_SCRIPT");
+    const QString createFile = env("KINORA_CREATE"), joinFile = env("KINORA_JOIN"), script = env("KINORA_SCRIPT");
     const bool inRoom = !createFile.isEmpty() || !joinFile.isEmpty();
 
-    if (const QString section = env("OPENRAVE_SECTION"); !section.isEmpty())
+    if (const QString section = env("KINORA_SECTION"); !section.isEmpty())
         root->setProperty("section", section);
-    if (const QString tab = env("OPENRAVE_SETTINGS_TAB"); !tab.isEmpty()) {
+    if (const QString tab = env("KINORA_SETTINGS_TAB"); !tab.isEmpty()) {
         root->setProperty("showSettings", true);
         if (QObject *settings = root->findChild<QObject *>(QStringLiteral("settingsPage")))
             settings->setProperty("tab", tab);
     }
-    if (const QString category = env("OPENRAVE_CATEGORY"); !category.isEmpty()) // for the section above
+    if (const QString category = env("KINORA_CATEGORY"); !category.isEmpty()) // for the section above
         root->setProperty("categories", QVariantMap{{root->property("section").toString(), category}});
 
-    if (const QString title = env("OPENRAVE_TITLE"); !title.isEmpty()) {
+    if (const QString title = env("KINORA_TITLE"); !title.isEmpty()) {
         QObject *library = root->findChild<QObject *>(QStringLiteral("library"));
         if (library)
             QTimer::singleShot(500, library, [library, title] {
                 QMetaObject::invokeMethod(library, "openTitle", QVariant(title.section('/', 0, 0)), QVariant(title.section('/', 1).toInt()));
             });
-        const QString scroll = env("OPENRAVE_SCROLL");
+        const QString scroll = env("KINORA_SCROLL");
         const double px = scroll.section(':', 1, 1).toDouble();
         if (const double at = scroll.section(':', 0, 0).toDouble(); at > 0 && library)
             QTimer::singleShot(int(at * 1000), library, [library, px] {
@@ -821,10 +821,10 @@ inline void run(QQmlApplicationEngine &engine)
             });
     }
 
-#ifdef OPENRAVE_IPTV
-    if (const QString channel = env("OPENRAVE_PLAY_CHANNEL"); !channel.isEmpty()) {
-        // Once the channel list is in (and OPENRAVE_PLAY_CHANNEL_MS has passed): its default stream, as Enter would.
-        const int after = env("OPENRAVE_PLAY_CHANNEL_MS").isEmpty() ? 1000 : env("OPENRAVE_PLAY_CHANNEL_MS").toInt();
+#ifdef KINORA_IPTV
+    if (const QString channel = env("KINORA_PLAY_CHANNEL"); !channel.isEmpty()) {
+        // Once the channel list is in (and KINORA_PLAY_CHANNEL_MS has passed): its default stream, as Enter would.
+        const int after = env("KINORA_PLAY_CHANNEL_MS").isEmpty() ? 1000 : env("KINORA_PLAY_CHANNEL_MS").toInt();
         QTimer::singleShot(after, root, [root, channel] {
             IptvClient::instance()->load();
             auto *poll = new QTimer(root);
@@ -841,36 +841,36 @@ inline void run(QQmlApplicationEngine &engine)
     }
 #endif
 
-    if (const QString after = env("OPENRAVE_WATCH_TRAILER"); !after.isEmpty()) {
+    if (const QString after = env("KINORA_WATCH_TRAILER"); !after.isEmpty()) {
         QTimer::singleShot(after.toInt() * 1000, root, [root] {
             if (QObject *page = root->findChild<QObject *>(QStringLiteral("titlePage")))
                 QMetaObject::invokeMethod(page, "watchTrailer");
         });
     }
 
-    if (const QString id = env("OPENRAVE_TRAILER"); !id.isEmpty()) {
+    if (const QString id = env("KINORA_TRAILER"); !id.isEmpty()) {
         if (QObject *trailer = root->findChild<QObject *>(QStringLiteral("trailer")))
             QTimer::singleShot(500, trailer, [trailer, id] {
                 QMetaObject::invokeMethod(trailer, "play", QVariant(id), QVariant(QStringLiteral("Trailer")), QVariant());
             });
     }
 
-    if (const QString link = env("OPENRAVE_OPEN_VIDEO"); !link.isEmpty())
+    if (const QString link = env("KINORA_OPEN_VIDEO"); !link.isEmpty())
         QTimer::singleShot(500, player, [player, link] { player->loadVideo(link); });
 
-    if (const QString link = env("OPENRAVE_OPEN_LINK"); !link.isEmpty())
+    if (const QString link = env("KINORA_OPEN_LINK"); !link.isEmpty())
         QTimer::singleShot(500, sync, [sync, link] { sync->openVideo(link); });
 
-    if (const QString open = env("OPENRAVE_OPEN"); !open.isEmpty()) {
+    if (const QString open = env("KINORA_OPEN"); !open.isEmpty()) {
         // After the first frame: mpv's video output needs the player's renderer, made when it is first drawn.
         QTimer::singleShot(500, player, [player, open] { player->load(QUrl::fromLocalFile(open)); });
         if (!inRoom && script.isEmpty())
             QTimer::singleShot(1500, sync, [sync] { sync->play(); });
     }
 
-#ifdef OPENRAVE_ROOMS
+#ifdef KINORA_ROOMS
     if (!createFile.isEmpty()) {
-        const QString media = env("OPENRAVE_MEDIA");
+        const QString media = env("KINORA_MEDIA");
         QTimer::singleShot(500, p2p, [p2p, media] { p2p->create(true, media.isEmpty() ? QStringLiteral("host") : media); });
         QObject::connect(p2p, &P2PBridge::joinRequest, p2p, [p2p](const QString &id) { p2p->approve(id, true); });
         QObject::connect(p2p, &P2PBridge::stateChanged, p2p, [p2p, createFile] {
@@ -922,7 +922,7 @@ inline void run(QQmlApplicationEngine &engine)
                 std::fprintf(stderr, "media %lld %s %d\n", QDateTime::currentMSecsSinceEpoch(),
                              qPrintable(sync->player()->channelId()), sync->player()->channelStream());
         });
-#ifdef OPENRAVE_ROOMS
+#ifdef KINORA_ROOMS
         if (inRoom) { // from the first peer on, so the steps happen with someone watching
             auto *started = new QObject(p2p);
             QObject::connect(p2p, &P2PBridge::peersChanged, started, [p2p, started, start] {
@@ -938,7 +938,7 @@ inline void run(QQmlApplicationEngine &engine)
         }
     }
 
-    if (const QString steps = env("OPENRAVE_STEPS"); !steps.isEmpty()) {
+    if (const QString steps = env("KINORA_STEPS"); !steps.isEmpty()) {
         for (const QString &step : steps.split(QLatin1Char(','))) {
             const int at = int(step.section(QLatin1Char(':'), 0, 0).toDouble() * 1000);
             const QString what = step.section(QLatin1Char(':'), 1);
@@ -961,7 +961,7 @@ inline void run(QQmlApplicationEngine &engine)
         });
     }
 
-    if (env("OPENRAVE_TRACE") == QLatin1String("1")) {
+    if (env("KINORA_TRACE") == QLatin1String("1")) {
         player->setMuted(true);
         auto *trace = new QTimer(player);
         QObject::connect(trace, &QTimer::timeout, player, [player] {

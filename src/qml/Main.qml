@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Controls.impl // IconImage
 import QtQuick.Layouts
-import OpenRave
+import Kinora
 
 ApplicationWindow {
     id: window
@@ -13,7 +13,7 @@ ApplicationWindow {
     // Desktop: maximized. Android/iOS: fills the screen with status bar kept, like other apps.
     // True FullScreen (hides system bars) is for video playback only.
     visibility: Window.Maximized
-    title: "OpenRave"
+    title: "Kinora"
 
     readonly property real margin: 24
     readonly property real headerHeight: 72
@@ -124,7 +124,7 @@ ApplicationWindow {
     Timer { id: quitAfterStop; interval: 600; onTriggered: window.keepRunning ? Qt.quit() : window.close() }
 
     // Running with the window closed (builds with downloads or the tray): main.cpp asks confirmQuit when the app is
-    // asked to quit, and calls showAgain when OpenRave is started again.
+    // asked to quit, and calls showAgain when Kinora is started again.
     readonly property bool keepRunning: Features.downloads || Features.tray
     property bool quitting: false
     property int shownAs: Window.Maximized // as Main starts
@@ -189,7 +189,7 @@ ApplicationWindow {
             spacing: 20
             Label {
                 Layout.fillWidth: true
-                text: Features.cast ? qsTr("%1 is playing from OpenRave. Quitting stops it.").arg(CastSession.deviceName) : ""
+                text: Features.cast ? qsTr("%1 is playing from Kinora. Quitting stops it.").arg(CastSession.deviceName) : ""
                 textFormat: Text.PlainText // a TV's name, from the network
                 color: Theme.textSecondary
                 wrapMode: Text.Wrap
@@ -230,7 +230,7 @@ ApplicationWindow {
         lastPlayerMode = playerMode
     }
 
-    required property url configFile // <OpenRave home>/config.ini, set by main.cpp
+    required property url configFile // <Kinora home>/config.ini, set by main.cpp
 
     Settings {
         id: settings
@@ -349,7 +349,7 @@ ApplicationWindow {
 
                 SettingsPage {
                     id: settingsPage
-                    objectName: "settingsPage" // DevHooks: OPENRAVE_SETTINGS_TAB
+                    objectName: "settingsPage" // DevHooks: KINORA_SETTINGS_TAB
                     visible: window.showSettings
                     active: window.showSettings
                     anchors { fill: parent; topMargin: overlaySlot.height + 24; leftMargin: 2 * window.margin; rightMargin: 2 * window.margin }
@@ -397,7 +397,7 @@ ApplicationWindow {
 
                     PlayerView {
                         id: playerView
-                        objectName: "playerView" // DevHooks: OPENRAVE_PLAY_CHANNEL
+                        objectName: "playerView" // DevHooks: KINORA_PLAY_CHANNEL
                         anchors.fill: parent
                         mini: !playerFrame.full
                         shown: window.playerMode !== "hidden"
@@ -451,7 +451,7 @@ ApplicationWindow {
                     }
                     IconButton {
                         id: miniClose
-                        objectName: "miniClose" // DevHooks: OPENRAVE_STEPS click=miniClose
+                        objectName: "miniClose" // DevHooks: KINORA_STEPS click=miniClose
                         // Also while the pointer is on the button itself: the button takes the hover, and the player's
                         // own hover then reads "left", which would hide the button under the pointer (and flicker).
                         visible: window.playerMode === "mini" && (miniHover.hovered || hovered)
@@ -536,7 +536,7 @@ ApplicationWindow {
                 }
                 Label {
                     visible: header.width > 900
-                    text: "OpenRave"
+                    text: "Kinora"
                     color: Theme.textPrimary
                     font.weight: Font.DemiBold
                     font.pixelSize: 16
@@ -579,7 +579,7 @@ ApplicationWindow {
 
             IconButton {
                 id: roomButton
-                objectName: "roomButton" // DevHooks: OPENRAVE_STEPS click=roomButton
+                objectName: "roomButton" // DevHooks: KINORA_STEPS click=roomButton
                 // With the library, the door is in the header's drawer until you're in a room (or its panel is open).
                 visible: Features.rooms && (!Features.library || window.p2p?.state === "inRoom" || window.roomOpen)
                 large: true

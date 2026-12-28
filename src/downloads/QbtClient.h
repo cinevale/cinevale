@@ -11,7 +11,7 @@
 
 class QNetworkReply;
 
-// The user's own qBittorrent, over its Web API (v2), instead of the built-in client. Only torrents in its "openrave"
+// The user's own qBittorrent, over its Web API (v2), instead of the built-in client. Only torrents in its "kinora"
 // category are listed and touched, so the rest of the user's torrents stay theirs. Polled every 2 s.
 class QbtClient : public DownloadBackend
 {
@@ -34,6 +34,7 @@ private:
     QNetworkReply *post(const QString &path, const QList<std::pair<QString, QString>> &fields);
     void login();
     void poll();
+    void adoptOld();
     void readList(QNetworkReply *reply);
     void action(const QString &path, const QString &id, const QList<std::pair<QString, QString>> &more = {});
     QString addForm(const QString &magnet, const QByteArray &file);

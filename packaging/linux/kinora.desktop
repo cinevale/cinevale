@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=OpenRave
+Name=Kinora
 Comment=Watch videos, alone or together
-Exec=openrave %F
-Icon=openrave
+Exec=kinora %F
+Icon=kinora
 Categories=AudioVideo;Video;Player;
 MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;
 Terminal=false

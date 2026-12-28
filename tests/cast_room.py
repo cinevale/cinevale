@@ -76,7 +76,7 @@ def main():
         print("skipped: needs " + ", ".join(missing))
         sys.exit(77)
     app = sys.argv[1]
-    work = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(prefix="openrave-castroom-")
+    work = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(prefix="kinora-castroom-")
     os.makedirs(work, exist_ok=True)
     film = os.path.join(work, "film.mp4")
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25", "-f", "lavfi", "-i",
@@ -87,14 +87,14 @@ def main():
     code = os.path.join(work, "code")
     procs = []
     homes = {}
-    for side, room, port, name in (("host", "OPENRAVE_CREATE", port_host, "Host TV"), ("guest", "OPENRAVE_JOIN", port_guest, "Guest TV")):
+    for side, room, port, name in (("host", "KINORA_CREATE", port_host, "Host TV"), ("guest", "KINORA_JOIN", port_guest, "Guest TV")):
         home = os.path.join(work, side)
         os.makedirs(home, exist_ok=True)
         homes[side] = home
-        env = dict(os.environ, OPENRAVE_HOME=home, OPENRAVE_OPEN=film, OPENRAVE_CAST_DEVICE="127.0.0.1:%s:%s" % (port, name))
+        env = dict(os.environ, KINORA_HOME=home, KINORA_OPEN=film, KINORA_CAST_DEVICE="127.0.0.1:%s:%s" % (port, name))
         env[room] = code
         if side == "host":
-            env["OPENRAVE_MEDIA"] = "host"
+            env["KINORA_MEDIA"] = "host"
         procs.append(subprocess.Popen([app], env=env, stdout=open(os.path.join(work, side + ".log"), "w"), stderr=subprocess.STDOUT))
     try:
         if not all(wait(lambda h=h: os.path.exists(os.path.join(h, "hooks.json")), 30) for h in homes.values()):

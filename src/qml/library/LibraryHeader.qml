@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Controls.impl // IconImage
 import QtQuick.Layouts
-import OpenRave
+import Kinora
 
 // The window header's part for the library (build feature "library"): its sections' tabs, the category, search, and
 // behind the < arrow a drawer of Favourites, the other sections' icons, the player button and the room (Main.qml keeps
@@ -272,7 +272,7 @@ RowLayout {
 
     UnderlineField {
         id: searchField
-        objectName: "searchField" // DevHooks: OPENRAVE_STEPS click=searchField, type=...
+        objectName: "searchField" // DevHooks: KINORA_STEPS click=searchField, type=...
         visible: header.browsing && header.level < 3 && !header.open && !drawer.visible // back once the drawer has folded
         // Typing stays here; ↓ or Enter goes down to the page (e.g. the IPTV results, to move with the arrows).
         Keys.onDownPressed: header.library?.focusPage()

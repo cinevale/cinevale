@@ -15,9 +15,9 @@
 const sodium = require('sodium-universal')
 const b4a = require('b4a')
 
-const NS = b4a.from('openrave/room-state/v3') // v3: takeovers carry proof (v2: via, invite, kicks with invitees)
-const ROSTER_NS = b4a.from('openrave/roster/v1')
-const VOTE_NS = b4a.from('openrave/vote/v1')
+const NS = b4a.from('kinora/room-state/v4') // v4: renamed to Kinora, a protocol break. v3: takeovers carry proof (v2: via, invite, kicks with invitees)
+const ROSTER_NS = b4a.from('kinora/roster/v2')
+const VOTE_NS = b4a.from('kinora/vote/v2')
 const HEX64 = /^[0-9a-f]{64}$/
 const HEX128 = /^[0-9a-f]{128}$/
 const MAX_OPS = 256 // a whole chain stays well under one 256 KiB line

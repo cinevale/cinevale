@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import OpenRave
+import Kinora
 
 // Calendar: what airs or comes out in the next 30 days (Indexers.calendar), by day.
 Item {

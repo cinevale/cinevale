@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the Flatpak inside the openrave-flatpak container (`make flatpak`): the source is at /src (read-only),
+# Builds the Flatpak inside the kinora-flatpak container (`make flatpak`): the source is at /src (read-only),
 # the bundle goes to /out, and built modules are kept in /cache between runs. FEATURES as in make build; OWNER is
 # uid:gid to give the bundle to.
 set -e
@@ -10,12 +10,12 @@ cd /work
 case " $FEATURES " in *" rooms "*|*" extensions "*) npm ci --prefix p2p --no-audit --no-fund ;; esac
 case " $FEATURES " in *" web-video "*|*" extensions "*) npm ci --prefix resolver --no-audit --no-fund ;; esac
 flags=$(make -s feature-flags FEATURES="$FEATURES" | sed 's/ /, /g')
-sed "s|@FEATURES@|$flags|" packaging/linux/openrave.flatpak.yml > packaging/linux/build.flatpak.yml
+sed "s|@FEATURES@|$flags|" packaging/linux/kinora.flatpak.yml > packaging/linux/build.flatpak.yml
 flatpak-builder --disable-rofiles-fuse --state-dir=/cache --force-clean --repo=/cache/repo /cache/app \
     packaging/linux/build.flatpak.yml
 version=$(sed -n "s/^project.* VERSION \([0-9.]*\).*/\1/p" CMakeLists.txt)
-bundle=/out/openrave-$version-$(uname -m).flatpak
+bundle=/out/kinora-$version-$(uname -m).flatpak
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo /cache/repo "$bundle" \
-    io.github.openchief.OpenRave
+    io.github.openchief.Kinora
 [ -n "$OWNER" ] && chown "$OWNER" "$bundle"
 echo "Built $bundle"

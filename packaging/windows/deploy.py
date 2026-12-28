@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Puts what openrave.exe needs beside it, for the Windows cross build (packaging/windows/Dockerfile): Qt's plugins and
+"""Puts what kinora.exe needs beside it, for the Windows cross build (packaging/windows/Dockerfile): Qt's plugins and
 the QML modules the app imports, then every DLL any of them loads that the sysroot has (Qt, libmpv, FFmpeg, libc++...),
 found by reading their import tables. System DLLs (KERNEL32, USER32...) aren't in the sysroot, so they're left out.
 
-    python3 deploy.py <folder with openrave.exe> <sysroot>/clang64
+    python3 deploy.py <folder with kinora.exe> <sysroot>/clang64
 
 Needs llvm-objdump (llvm-mingw has it). Standard library only.
 """

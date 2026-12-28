@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import OpenRave
+import Kinora
 
 // Adding to VOA: a movie or series found on TMDB by name, or the ones already in the library folder (scan).
 ThemedDialog {

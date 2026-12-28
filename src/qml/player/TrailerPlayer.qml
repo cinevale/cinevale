@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import OpenRave
+import Kinora
 
 // A trailer over the whole window. It has no SyncController and never touches the room: what plays here is never
 // sent to anyone, and the room's player keeps its film. Its player is either borrowed, a title page's background

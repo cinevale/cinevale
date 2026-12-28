@@ -1,5 +1,5 @@
 import QtQuick
-import OpenRave
+import Kinora
 
 // Rooms (build feature "rooms"): the P2P bridge, the room's chat and its panel in the window's dock. Main.qml loads
 // this only in builds with rooms, so the others have none of it.

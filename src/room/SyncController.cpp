@@ -2,10 +2,10 @@
 #include "Features.h"
 #include "Drift.h"
 
-#ifdef OPENRAVE_AVAILABLE
+#ifdef KINORA_AVAILABLE
 #include "MediaLinks.h"
 #endif
-#ifdef OPENRAVE_CAST
+#ifdef KINORA_CAST
 #include "CastSession.h"
 #endif
 
@@ -250,7 +250,7 @@ void SyncController::broadcast(bool force)
         file.insert("channel", m_player->channelId());
         file.insert("stream", m_player->channelStream());
     }
-#ifdef OPENRAVE_AVAILABLE
+#ifdef KINORA_AVAILABLE
     // A file linked to a title: which title and episode, and the hash that proves the copy, never its
     // path. Members with the same file linked open theirs (followHostMedia).
     if (const QVariantMap link = MediaLinks::linkOf(m_player->filePath()); !link.isEmpty())
@@ -273,7 +273,7 @@ void SyncController::broadcast(bool force)
 
 double SyncController::playPosition() const
 {
-#ifdef OPENRAVE_CAST
+#ifdef KINORA_CAST
     if (casting())
         return m_cast->position();
 #endif
@@ -302,7 +302,7 @@ void SyncController::follow(bool force)
 {
     if (!m_player || !m_player->loaded() || m_remote.isEmpty() || (leading() && !force) || m_localPause)
         return;
-#ifdef OPENRAVE_CAST
+#ifdef KINORA_CAST
     // Our TV follows the host: play and pause as the room, and a seek when it drifts more than a second (TVs can't
     // play a little faster to catch up, and report where they are about once a second).
     if (casting()) {
@@ -357,7 +357,7 @@ void SyncController::reportReady()
     QString state = !m_player->loaded() ? QStringLiteral("none")
                     : m_player->buffering() ? QStringLiteral("buffering")
                                             : QStringLiteral("ready");
-#ifdef OPENRAVE_CAST
+#ifdef KINORA_CAST
     if (casting()) // the TV's: loading or buffering on it holds the room
         state = m_cast->state() == QLatin1String("loading") || m_cast->state() == QLatin1String("buffering") ? QStringLiteral("buffering")
                                                                                                         : QStringLiteral("ready");
@@ -455,7 +455,7 @@ void SyncController::followHostMedia()
             }
         }
     }
-#ifdef OPENRAVE_AVAILABLE
+#ifdef KINORA_AVAILABLE
     // A linked title: our own copy of it, if we've linked the very same file (title, episode, size and hash).
     if (const QJsonObject title = m_remote.value("file").toObject().value("title").toObject(); m_player && !title.isEmpty()) {
         const QString key = QString::fromUtf8(QJsonDocument(title).toJson(QJsonDocument::Compact));

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import OpenRave
+import Kinora
 
 // Settings → Tray (build feature "tray"): starting at login, in the tray or not, notifications, and a room's sound
 // with the window closed. SettingsPage loads this by name; the values live on Main.qml's window, saved in config.ini.
@@ -12,12 +12,12 @@ ColumnLayout {
 
     component Note: Label { Layout.fillWidth: true; color: Theme.textTertiary; font.pixelSize: Theme.fontSmall; wrapMode: Text.Wrap }
 
-    Note { text: qsTr("Closing the window keeps OpenRave running in the tray (the menu bar on macOS). Quit from the tray icon, or with Ctrl+Q.") }
+    Note { text: qsTr("Closing the window keeps Kinora running in the tray (the menu bar on macOS). Quit from the tray icon, or with Ctrl+Q.") }
     SettingSwitch {
         objectName: "trayLogin"
         Layout.fillWidth: true
         Layout.topMargin: 8
-        text: qsTr("Start OpenRave when you log in")
+        text: qsTr("Start Kinora when you log in")
         checked: Autostart.enabled
         onToggled: Autostart.enabled = checked
     }

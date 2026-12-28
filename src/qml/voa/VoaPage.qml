@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import OpenRave
+import Kinora
 
 // VOA's section (build feature "voa", Indexers.h): your movies and series as a poster grid, what's still wanted, and
 // what's coming; a title opens its own page (VoaDetail.qml) with its files, seasons, history and indexer search.

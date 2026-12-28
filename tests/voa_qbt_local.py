@@ -25,7 +25,7 @@ import urllib.parse
 
 APP = sys.argv[1]
 HASH = "ab" * 20
-WORK = tempfile.mkdtemp(prefix="openrave-qbt-")
+WORK = tempfile.mkdtemp(prefix="kinora-qbt-")
 CONTENT = {"path": ""}  # what the pretend client says the download is
 fails = 0
 
@@ -133,7 +133,7 @@ def run(label, qbt_url, content):
     db.commit()
     db.close()
     CONTENT["path"] = content
-    proc = subprocess.Popen([APP], env=dict(os.environ, OPENRAVE_HOME=home), stdout=open(os.path.join(home, "app.log"), "w"),
+    proc = subprocess.Popen([APP], env=dict(os.environ, KINORA_HOME=home), stdout=open(os.path.join(home, "app.log"), "w"),
                             stderr=subprocess.STDOUT)
     try:
         wait(lambda: os.path.exists(os.path.join(home, "hooks.json")), 30)

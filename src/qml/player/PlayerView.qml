@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import OpenRave
+import Kinora
 
 // A full player: the video edge to edge with its controls over it, hidden while it plays and the mouse rests.
 // Play, pause, seek and speed go through sync: a PlayerControl, or in builds with rooms a SyncController, which keeps
@@ -154,7 +154,7 @@ FocusScope {
     function tracksOf(type) { return player.tracks.filter((t) => t.type === type) }
 
     // Made once: the binding reads nothing that changes (the bridge comes later, below, so it can't make a second one).
-    readonly property PlayerControl sync: Qt.createComponent("OpenRave", Features.rooms ? "SyncController" : "PlayerControl")
+    readonly property PlayerControl sync: Qt.createComponent("Kinora", Features.rooms ? "SyncController" : "PlayerControl")
                                               .createObject(view, { player: player })
     onBridgeChanged: if (Features.rooms && sync) sync.bridge = bridge // the room comes after the player (Main.qml)
     Binding { target: view.sync; property: "webVideo"; value: view.webVideo }
@@ -270,7 +270,7 @@ FocusScope {
         view.wake()
     }
 
-    // Something is opening: the OpenRave mark, with light running through it, until its first frame.
+    // Something is opening: the Kinora mark, with light running through it, until its first frame.
     LoadingLogo {
         anchors.centerIn: parent
         size: view.mini ? 48 : 96
@@ -334,7 +334,7 @@ FocusScope {
                     onClicked: { errorDialog.close(); openDialog.open() }
                 }
                 FlatButton {
-                    objectName: "errorClose" // DevHooks: OPENRAVE_STEPS click=errorClose
+                    objectName: "errorClose" // DevHooks: KINORA_STEPS click=errorClose
                     accent: true
                     text: qsTr("Close")
                     onClicked: errorDialog.close()
@@ -568,7 +568,7 @@ FocusScope {
                     // Red at the live edge; grey with how far behind after a pause, and then a click jumps to live.
                     AbstractButton {
                         id: liveButton
-                        objectName: "liveButton" // DevHooks: OPENRAVE_STEPS click=liveButton
+                        objectName: "liveButton" // DevHooks: KINORA_STEPS click=liveButton
                         enabled: !view.atLive
                         hoverEnabled: true
                         padding: 6
@@ -700,7 +700,7 @@ FocusScope {
                 ToolButton {
                     focusPolicy: Qt.TabFocus // as BarButton: Space stays play/pause
                     id: streamButton
-                    objectName: "streamButton" // DevHooks: OPENRAVE_STEPS click=streamButton
+                    objectName: "streamButton" // DevHooks: KINORA_STEPS click=streamButton
                     // Check results move it (revision) only while the list is open: closed, the button needs just the
                     // count and the current stream's name, and rebuilding on every check anywhere would be waste.
                     readonly property var choices: Features.iptv && player.channelId !== "" && IptvClient.status === "ready"
@@ -741,7 +741,7 @@ FocusScope {
                 }
                 // Star the channel playing, for Favourites (as on its tile on the IPTV screen).
                 BarButton {
-                    objectName: "playerStar" // DevHooks: OPENRAVE_STEPS click=playerStar
+                    objectName: "playerStar" // DevHooks: KINORA_STEPS click=playerStar
                     readonly property bool starred: Features.iptv && Favorites.items.length >= 0 && Favorites.has("channel", player.channelId)
                     visible: Features.iptv && player.channelId !== ""
                     icon.source: starred ? "../../assets/icons/star-fill.svg" : "../../assets/icons/star.svg" // Phosphor "star"

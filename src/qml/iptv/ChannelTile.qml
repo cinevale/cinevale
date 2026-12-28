@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Controls.impl // IconImage
-import OpenRave
+import Kinora
 
 // One channel on the TV screen: its logo on a tile in the logo's own colour (IptvClient.logoColor: chosen so the logo
 // stays clearly visible). The focused tile grows a little, with a white outline and glow, and shows its name below.
@@ -101,7 +101,7 @@ Item {
     // Favourites: a star in the corner, while the tile is hovered or focused (F does the same); always there once starred.
     AbstractButton {
         id: star
-        objectName: "tileStar" // DevHooks: OPENRAVE_STEPS click=tileStar
+        objectName: "tileStar" // DevHooks: KINORA_STEPS click=tileStar
         anchors { top: card.top; right: card.right; margins: 8 }
         z: 2 // over the focused card, which rises (z 1) to grow over its neighbours
         width: 32

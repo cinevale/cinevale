@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """VOA end to end, on this computer only: a pretend Prowlarr (its indexer list and one Torznab feed) offers a movie and
-a season pack whose magnets name a libtorrent seeder here (then a pretend Jackett, whose /dl/ link redirects to a third); OpenRave searches, grabs, downloads with the built-in client
-(OPENRAVE_TORRENT_OFFLINE) and imports them into its Movies and Series folders. Checks the names, that they're
+a season pack whose magnets name a libtorrent seeder here (then a pretend Jackett, whose /dl/ link redirects to a third); Kinora searches, grabs, downloads with the built-in client
+(KINORA_TORRENT_OFFLINE) and imports them into its Movies and Series folders. Checks the names, that they're
 hardlinks of the downloads, that subtitles come along and samples don't, that the season pack is split, that they're
 linked to their titles, that a scan finds a folder already there, and that the list of imports outlives a restart.
 
@@ -113,7 +113,7 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     app = sys.argv[1]
-    work = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(prefix="openrave-voa-")
+    work = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(prefix="kinora-voa-")
     seed, home, dl, movies, series = (os.path.join(work, x) for x in ("seed", "home", "dl", "lib/Movies", "lib/Series"))
     os.makedirs(home, exist_ok=True)
 
@@ -147,7 +147,7 @@ def main():
     open(os.path.join(home, "config.ini"), "w").write(
         "[voa]\nprowlarrUrl=http://127.0.0.1:%d/\nprowlarrKey=%s\nmoviesFolder=%s\nseriesFolder=%s\n\n[downloads]\nfolder=%s\n"
         % (server.server_port, KEY, movies, series, dl))
-    env = dict(os.environ, OPENRAVE_HOME=home, OPENRAVE_TORRENT_OFFLINE=str(app_port))
+    env = dict(os.environ, KINORA_HOME=home, KINORA_TORRENT_OFFLINE=str(app_port))
     log = open(os.path.join(work, "app.log"), "a")
 
     def start():

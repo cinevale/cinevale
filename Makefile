@@ -1,4 +1,4 @@
-# OpenRave builds.
+# Kinora builds.
 #
 #   make build    a fully packaged app for this machine, optimised for its CPU (in dist/). One command does it all:
 #                 asks which optional parts to include (or FEATURES="rooms web-video library ..." skips the menu),
@@ -24,7 +24,7 @@
 # bash, for `set -o pipefail` in recipes (macOS ships GNU Make 3.81, which has no .SHELLFLAGS).
 SHELL := bash
 
-APP     := openrave
+APP     := kinora
 VERSION := $(shell sed -n "s/^project.* VERSION \([0-9.]*\).*/\1/p" CMakeLists.txt)
 ARCH    := $(shell uname -m)
 DIST    := dist
@@ -54,15 +54,15 @@ NOTARY_PROFILE ?=
 #   downloads  the library's download client: torrents, built in or through qBittorrent (need library)
 #   voa        find movies and series on your own indexers (Prowlarr) and download them (need movies, downloads, available)
 #   usenet     VOA's Usenet releases, sent to your own SABnzbd or NZBGet on this computer (needs voa)
-#   tray       A tray (menu bar) icon: OpenRave runs on with the window closed, with status, shortcuts and Quit
-#   extensions mpv scripts and video sources from ~/.openrave/extensions, each turned on in Settings (ships Bare)
+#   tray       A tray (menu bar) icon: Kinora runs on with the window closed, with status, shortcuts and Quit
+#   extensions mpv scripts and video sources from ~/.kinora/extensions, each turned on in Settings (ships Bare)
 # rooms (p2p/) and web-video (resolver/) run on the Bare runtime; with neither, the app has no Bare inside.
 # make build asks with a checkbox menu (scripts/choose_features.py) when FEATURES isn't given and it runs in a
 # terminal; otherwise it builds with none. make test defaults to all of them.
 KNOWN_FEATURES := rooms web-video cast library movies iptv available requests downloads voa usenet tray extensions hooks
 $(if $(filter-out $(KNOWN_FEATURES),$(FEATURES)),$(error unknown FEATURES: $(filter-out $(KNOWN_FEATURES),$(FEATURES)) (known: $(KNOWN_FEATURES))))
-# -DOPENRAVE_<NAME>=ON|OFF for every known feature, ON for those in $(1); web-video -> OPENRAVE_WEB_VIDEO
-feature_flags = $(foreach f,$(KNOWN_FEATURES),-DOPENRAVE_$(shell echo $(f) | tr a-z- A-Z_)=$(if $(filter $(f),$(1)),ON,OFF))
+# -DKINORA_<NAME>=ON|OFF for every known feature, ON for those in $(1); web-video -> KINORA_WEB_VIDEO
+feature_flags = $(foreach f,$(KNOWN_FEATURES),-DKINORA_$(shell echo $(f) | tr a-z- A-Z_)=$(if $(filter $(f),$(1)),ON,OFF))
 # What these features need, checked (and, if you say yes, installed) before building: $(call setup,<features>)
 setup = command -v python3 >/dev/null || { echo "make: python3 is needed to check what the build needs: install it (macOS: xcode-select --install; Linux: your package manager's python3)"; exit 1; }; python3 scripts/setup.py $(1)
 TEST_FEATURES := $(if $(filter undefined,$(origin FEATURES)),$(KNOWN_FEATURES),$(FEATURES))
@@ -88,7 +88,7 @@ ifeq ($(origin FEATURES),undefined)
 else
 	@test -n "$(OS)" || { echo "make build: don't know how to package for $(UNAME)"; exit 1; }
 	@$(call setup,$(FEATURES))
-	$(CMAKE) -S . -B $(BUILD) -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENRAVE_NATIVE=$(NATIVE) $(call feature_flags,$(FEATURES))
+	$(CMAKE) -S . -B $(BUILD) -G Ninja -DCMAKE_BUILD_TYPE=Release -DKINORA_NATIVE=$(NATIVE) $(call feature_flags,$(FEATURES))
 	$(CMAKE) --build $(BUILD)
 	rm -rf $(DIST)/$(OS)
 	$(CMAKE) --install $(BUILD) --prefix $(DIST)/$(OS)
@@ -110,7 +110,7 @@ package-darwin:
 	scripts/sign-macos-bundle.sh $(DIST)/darwin/$(APP).app "$(CODESIGN_ID)"
 	@# The disk image holds the app and an Applications shortcut to drag it onto.
 	rm -rf $(DIST)/dmg && mkdir -p $(DIST)/dmg && cp -R $(DIST)/darwin/$(APP).app $(DIST)/dmg/ && ln -s /Applications $(DIST)/dmg/Applications
-	hdiutil create -volname OpenRave -srcfolder $(DIST)/dmg -ov -format UDZO $(PACKAGE).dmg
+	hdiutil create -volname Kinora -srcfolder $(DIST)/dmg -ov -format UDZO $(PACKAGE).dmg
 	rm -rf $(DIST)/dmg
 	$(if $(NOTARY_PROFILE),xcrun notarytool submit $(PACKAGE).dmg --keychain-profile "$(NOTARY_PROFILE)" --wait \
 		&& xcrun stapler staple $(PACKAGE).dmg)
@@ -140,10 +140,10 @@ flatpak:
 ifeq ($(origin FEATURES),undefined)
 	+@$(call ask_features,flatpak)
 else
-	docker build -f packaging/linux/flatpak.Dockerfile -t openrave-flatpak packaging/linux
+	docker build -f packaging/linux/flatpak.Dockerfile -t kinora-flatpak packaging/linux
 	mkdir -p $(DIST)
-	docker run --rm --privileged -v "$(CURDIR)":/src:ro -v "$(abspath $(DIST))":/out -v openrave-flatpak-cache:/cache \
-		-e FEATURES="$(FEATURES)" -e OWNER="$$(id -u):$$(id -g)" openrave-flatpak sh /src/packaging/linux/flatpak-build.sh
+	docker run --rm --privileged -v "$(CURDIR)":/src:ro -v "$(abspath $(DIST))":/out -v kinora-flatpak-cache:/cache \
+		-e FEATURES="$(FEATURES)" -e OWNER="$$(id -u):$$(id -g)" kinora-flatpak sh /src/packaging/linux/flatpak-build.sh
 endif
 
 # Windows x86_64, cross-built in a container (packaging/windows/Dockerfile): needs only Docker, leaves a zip in dist/.
@@ -160,7 +160,7 @@ endif
 feature-flags:
 	@echo $(call feature_flags,$(FEATURES))
 
-# Dev build for trying features by hand. OPENRAVE_HOME=/some/dir make test keeps your real ~/.openrave out of it.
+# Dev build for trying features by hand. KINORA_HOME=/some/dir make test keeps your real ~/.kinora out of it.
 TEST_BUILD := build/test
 test:
 	@$(call setup,$(TEST_FEATURES) hooks)

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import OpenRave
+import Kinora
 
 // Wanted: what monitored titles still miss, then what's below its profile's cutoff (VoaPage.wantedList, Indexers.wanted).
 Item {

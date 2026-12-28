@@ -1,4 +1,4 @@
-# OpenRave for Linux, built in a container: `make linux FEATURES="..."` (docs/build.md). Leaves an AppImage,
+# Kinora for Linux, built in a container: `make linux FEATURES="..."` (docs/build.md). Leaves an AppImage,
 # one file that runs without installing anything, in dist/. Built for the machine's own architecture (x86_64 or
 # aarch64); the AppImage needs glibc 2.41 or newer (Debian 13, Ubuntu 25.04, Fedora 42 and later).
 FROM debian:trixie AS build
@@ -27,10 +27,10 @@ RUN case " $FEATURES " in *" rooms "*|*" extensions "*) npm ci --prefix p2p --no
 # NATIVE=OFF: tuned for no particular CPU, so it runs on other machines.
 RUN make build FEATURES="$FEATURES" NATIVE=OFF DIST=/out
 RUN mkdir -p AppDir/usr && cp -a /out/linux/. AppDir/usr/ \
-    && rsvg-convert -w 256 -h 256 src/assets/app-icon/app-icon.svg -o openrave.png \
-    && QML_SOURCES_PATHS=/src/src/qml linuxdeploy --appdir AppDir -e AppDir/usr/bin/openrave \
-        -d packaging/linux/openrave.desktop -i openrave.png --plugin qt --output appimage \
-    && mkdir -p /dist && mv OpenRave*.AppImage /dist/
+    && rsvg-convert -w 256 -h 256 src/assets/app-icon/app-icon.svg -o kinora.png \
+    && QML_SOURCES_PATHS=/src/src/qml linuxdeploy --appdir AppDir -e AppDir/usr/bin/kinora \
+        -d packaging/linux/kinora.desktop -i kinora.png --plugin qt --output appimage \
+    && mkdir -p /dist && mv Kinora*.AppImage /dist/
 
 FROM scratch
 COPY --from=build /dist/ /

@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Window
-import OpenRave
+import Kinora
 
 // One of VOA's titles: its backdrop and poster, how VOA handles it (monitored, profile, when to grab, which episodes),
 // its files, a series' seasons and episodes, a search of the indexers by hand, and its history.

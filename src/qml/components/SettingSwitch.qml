@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import OpenRave
+import Kinora
 
 // An on/off setting: its label on the left, a mint switch on the right. Applies at once (no Save).
 Switch {

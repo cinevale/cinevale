@@ -1,6 +1,6 @@
 import QtQuick
 
-// The OpenRave mark as a loading indicator (the players, while something opens): the logo dimmed, with a band of light
+// The Kinora mark as a loading indicator (the players, while something opens): the logo dimmed, with a band of light
 // sweeping through it, again and again. Runs only while visible.
 Item {
     id: loader

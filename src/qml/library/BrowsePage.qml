@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import OpenRave
+import Kinora
 
 // Discover, Movies and Series: a hero of the list's top titles, then rows of cards, scrolling under the header.
 // A list, so a row (its TMDB request and its cards' pictures) is made only as it comes near the screen.

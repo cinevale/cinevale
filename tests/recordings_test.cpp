@@ -27,7 +27,7 @@ int main()
 {
     QTemporaryDir home;
     expect(home.isValid(), "temp home");
-    qputenv("OPENRAVE_HOME", home.path().toUtf8()); // AppHome reads it
+    qputenv("KINORA_HOME", home.path().toUtf8()); // AppHome reads it
     const QString dir = home.filePath("recordings");
     QDir().mkpath(dir);
     write(dir + "/a.mkv", "video");

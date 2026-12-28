@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Controls.impl // IconImage
 import QtQuick.Layouts
-import OpenRave
+import Kinora
 
 // What the player shows while the video is on a TV (build feature "cast"): the title, where it plays and how, and a
 // note when it's being converted. The control bar stays up over it as the TV's remote. PlayerView loads this by name.

@@ -1,27 +1,27 @@
 #include "AppHome.h"
 #include "CacheTrim.h"
 #include "Features.h"
-#ifdef OPENRAVE_LIBRARY
+#ifdef KINORA_LIBRARY
 #include "ArtworkProvider.h"
 #endif
-#ifdef OPENRAVE_HOOKS
+#ifdef KINORA_HOOKS
 #include "DevHooks.h"
 #endif
-#ifdef OPENRAVE_VOA
+#ifdef KINORA_VOA
 #include "Indexers.h"
 #endif
 
-#if defined(OPENRAVE_DOWNLOADS) || defined(OPENRAVE_TRAY)
 #include <QCryptographicHash>
-#include <QLocalServer>
 #include <QLocalSocket>
+#if defined(KINORA_DOWNLOADS) || defined(KINORA_TRAY)
+#include <QLocalServer>
 #endif
 #include <QDirIterator>
 #include <QFile>
 #include <QThreadPool>
 #include <QFontDatabase>
 #include <QGuiApplication>
-#ifdef OPENRAVE_TRAY
+#ifdef KINORA_TRAY
 #include <QApplication>
 #include <QSettings>
 #endif
@@ -34,7 +34,7 @@
 #include <windows.h>
 #endif
 
-#if defined(OPENRAVE_DOWNLOADS) || defined(OPENRAVE_TRAY)
+#if defined(KINORA_DOWNLOADS) || defined(KINORA_TRAY)
 // A real quit (Ctrl+Q, the tray's or the Dock's Quit, logging out), not the window's button, which only hides it:
 // Main.qml may ask first (a TV playing from us), even with the window hidden, which gets no close event then.
 struct QuitWatch : QObject {
@@ -53,6 +53,23 @@ struct QuitWatch : QObject {
 };
 #endif
 
+// Whether OpenRave, the app before its rename, runs on this old folder: its single-instance socket answers (named as
+// below, from the folder). Builds of it with neither downloads nor tray had no socket, so they can't be seen.
+static bool oldAppRunning(const QString &folder)
+{
+    QStringList names{QStringLiteral("openrave-") + QString::fromLatin1(QCryptographicHash::hash(folder.toUtf8(), QCryptographicHash::Sha256).toHex().left(16))};
+#ifdef Q_OS_UNIX
+    names.prepend(folder + QStringLiteral("/instance.sock"));
+#endif
+    for (const QString &name : names) {
+        QLocalSocket socket;
+        socket.connectToServer(name);
+        if (socket.waitForConnected(500))
+            return true;
+    }
+    return false;
+}
+
 int main(int argc, char *argv[])
 {
     // libmpv renders through OpenGL (MpvPlayer), so the scene graph must use it too, not Metal/D3D/Vulkan.
@@ -63,13 +80,13 @@ int main(int argc, char *argv[])
     format.setProfile(QSurfaceFormat::CoreProfile);
     QSurfaceFormat::setDefaultFormat(format);
 #endif
-#ifdef OPENRAVE_TRAY
+#ifdef KINORA_TRAY
     QApplication app(argc, argv); // the tray's menu on Linux is a Qt Widgets one
 #else
     QGuiApplication app(argc, argv);
 #endif
     std::setlocale(LC_NUMERIC, "C"); // libmpv refuses to start otherwise (it parses numbers itself)
-    app.setApplicationName("OpenRave");
+    app.setApplicationName("Kinora");
     app.setWindowIcon(QIcon(QStringLiteral(":/src/assets/app-icon/app-icon.svg"))); // title bars and taskbars; macOS uses the bundle's .icns
 
     // The bundled UI font (Theme.fontFamily); without it Qt falls back to the system font.
@@ -78,19 +95,27 @@ int main(int argc, char *argv[])
             qWarning("could not load font %s", qPrintable(it.filePath()));
     }
 
-    // Everything we save lives in ~/.openrave (or $OPENRAVE_HOME): settings, favourites, caches.
+    // Everything we save lives in ~/.kinora (or $KINORA_HOME): settings, favourites, caches.
+    bool oldRunning = false;
+    if (const QString why = AppHome::moveOld(QDir::homePath(), [&oldRunning] {
+            return oldRunning = oldAppRunning(QDir::homePath() + QStringLiteral("/.openrave"));
+        });
+        !why.isEmpty())
+        qWarning("%s", qPrintable(why));
+    if (oldRunning)
+        return 0; // as for a second copy of this app: connecting showed that one's window, and two on one folder would clash
     if (!AppHome::ensure())
         qWarning("could not create %s; settings won't be saved", qPrintable(AppHome::path()));
     QThreadPool trims; // its own, never the global pool (AGENTS.md section 7); waited for when main returns
     trims.start([home = AppHome::path()] { CacheTrim::run(home); }); // old cache files go
 
-#if defined(OPENRAVE_DOWNLOADS) || defined(OPENRAVE_TRAY)
-    // Closing the window leaves downloads and VOA running, so starting OpenRave again shows that copy's window
+#if defined(KINORA_DOWNLOADS) || defined(KINORA_TRAY)
+    // Closing the window leaves downloads and VOA running, so starting Kinora again shows that copy's window
     // instead of running a second one on the same torrents and library. One per data folder.
-    QString onlyCopy = QStringLiteral("openrave-") + QString::fromLatin1(QCryptographicHash::hash(AppHome::path().toUtf8(), QCryptographicHash::Sha256).toHex().left(16));
+    QString onlyCopy = QStringLiteral("kinora-") + QString::fromLatin1(QCryptographicHash::hash(AppHome::path().toUtf8(), QCryptographicHash::Sha256).toHex().left(16));
 #ifdef Q_OS_UNIX
     // In the owner-only home, not the shared temp folder, where another user could take the name first and keep
-    // OpenRave from starting (audit SEC-9). A socket's path has a length limit: a home too deep for it keeps the name.
+    // Kinora from starting (audit SEC-9). A socket's path has a length limit: a home too deep for it keeps the name.
     if (const QString inHome = AppHome::path() + QStringLiteral("/instance.sock"); QFile::encodeName(inHome).size() < 100)
         onlyCopy = inHome;
 #endif
@@ -110,11 +135,11 @@ int main(int argc, char *argv[])
 #endif
 
     QQmlApplicationEngine engine;
-#ifdef OPENRAVE_LIBRARY
+#ifdef KINORA_LIBRARY
     engine.addImageProvider(QStringLiteral("art"), new ArtworkProvider); // TMDB artwork and IPTV logos, cached on disk; the engine owns it
 #endif
     QVariantMap initial{{QStringLiteral("configFile"), QUrl::fromLocalFile(AppHome::configFile())}};
-#ifdef OPENRAVE_TRAY
+#ifdef KINORA_TRAY
     // Started at login (Autostart.h) with Settings → Tray's "stay in the tray": no window until it's asked for.
     if (app.arguments().contains(QStringLiteral("--login"))
         && QSettings(AppHome::configFile(), QSettings::IniFormat).value(QStringLiteral("trayStartHidden")).toBool())
@@ -123,26 +148,30 @@ int main(int argc, char *argv[])
     engine.setInitialProperties(initial);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
                      &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
-    engine.loadFromModule("OpenRave", "Main");
-#ifdef OPENRAVE_VOA
+    engine.loadFromModule("Kinora", "Main");
+#ifdef KINORA_VOA
     // Made now, not when its page first opens: VOA's RSS checks and imports run from the start, whatever is on screen.
-    engine.singletonInstance<Indexers *>("OpenRave", "Indexers");
+    engine.singletonInstance<Indexers *>("Kinora", "Indexers");
+#endif
+#ifdef KINORA_TRAY
+    // Made now, not when Settings first opens: a login item from before the rename is carried over at start (Autostart.h).
+    engine.singletonInstance<QObject *>("Kinora", "Autostart");
 #endif
 
     // No working OpenGL (some VMs and remote desktops; Windows falls back to Qt's software OpenGL when it ships
     // opengl32sw.dll): the window can't draw anything, so say why instead of showing a blank window or nothing.
     if (auto *window = engine.rootObjects().isEmpty() ? nullptr : qobject_cast<QQuickWindow *>(engine.rootObjects().first())) {
         QObject::connect(window, &QQuickWindow::sceneGraphError, &app, [](QQuickWindow::SceneGraphError, const QString &why) {
-            const QString text = QStringLiteral("OpenRave needs OpenGL to show its window and video, and it couldn't start:\n\n") + why;
+            const QString text = QStringLiteral("Kinora needs OpenGL to show its window and video, and it couldn't start:\n\n") + why;
             qCritical("%s", qPrintable(text));
 #ifdef Q_OS_WIN
-            MessageBoxW(nullptr, reinterpret_cast<const wchar_t *>(text.utf16()), L"OpenRave", MB_ICONERROR);
+            MessageBoxW(nullptr, reinterpret_cast<const wchar_t *>(text.utf16()), L"Kinora", MB_ICONERROR);
 #endif
             QCoreApplication::exit(1);
         });
     }
 
-#if defined(OPENRAVE_DOWNLOADS) || defined(OPENRAVE_TRAY)
+#if defined(KINORA_DOWNLOADS) || defined(KINORA_TRAY)
     if (QObject *root = engine.rootObjects().value(0)) {
         quitWatch.root = root;
         QObject::connect(&showServer, &QLocalServer::newConnection, root, [&showServer, root] {
@@ -153,7 +182,7 @@ int main(int argc, char *argv[])
     }
 #endif
 
-#ifdef OPENRAVE_HOOKS
+#ifdef KINORA_HOOKS
     DevHooks::run(engine); // opt-in builds only: screenshots and scripted watch parties (DevHooks.h)
 #endif
 

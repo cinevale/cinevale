@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import OpenRave
+import Kinora
 
 // Settings → Extensions (build feature "extensions", Extensions.h): what's in the folder, each with its own switch; new
 // ones start off. SettingsPage loads this by name, so shared QML never names the Extensions singleton (audit QML-4).

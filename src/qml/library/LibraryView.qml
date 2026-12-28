@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import OpenRave
+import Kinora
 
 // The library (build feature "library"): its sections' pages, search results, and title pages on top.
 // Each section is a build feature of its own; one that's off has no file here to load (MoviesPages.qml, IptvPages.qml,
@@ -8,7 +8,7 @@ import OpenRave
 // Pages scroll under the window's header; it stays see-through while a page's hero is at the top.
 Item {
     id: library
-    objectName: "library" // DevHooks: OPENRAVE_TITLE
+    objectName: "library" // DevHooks: KINORA_TITLE
     required property var app // the window (Main.qml)
     property string section: app.section // discover | movies | series | iptv | available | requests | favorites
     property string searchText: app.search // the header's search: what it searches follows the section (reset)

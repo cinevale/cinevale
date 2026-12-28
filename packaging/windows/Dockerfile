@@ -1,5 +1,5 @@
-# OpenRave for Windows (x86_64), cross-built in a Linux container: `make windows FEATURES="..."`
-# (docs/build.md). Leaves a zip in dist/: a folder with openrave.exe and everything it needs, for Windows 10 and 11.
+# Kinora for Windows (x86_64), cross-built in a Linux container: `make windows FEATURES="..."`
+# (docs/build.md). Leaves a zip in dist/: a folder with kinora.exe and everything it needs, for Windows 10 and 11.
 # The compiler is llvm-mingw; the Windows libraries (Qt, libmpv, FFmpeg) are MSYS2's clang64 builds, which match it;
 # Qt's build tools (moc, rcc, qmlcachegen) run here, from a Linux Qt of the same version.
 FROM debian:trixie AS deps
@@ -40,7 +40,7 @@ RUN flags=$(make -s feature-flags FEATURES="$FEATURES") \
     && cmake --install build --prefix /out \
     && python3 packaging/windows/deploy.py /out/bin /sysroot/clang64 \
     && v=$(sed -n "s/^project.* VERSION \([0-9.]*\).*/\1/p" CMakeLists.txt) \
-    && mv /out/bin /out/OpenRave && mkdir /dist && cd /out && bsdtar -a -cf /dist/openrave-$v-windows-x86_64.zip OpenRave
+    && mv /out/bin /out/Kinora && mkdir /dist && cd /out && bsdtar -a -cf /dist/kinora-$v-windows-x86_64.zip Kinora
 
 FROM scratch
 COPY --from=build /dist/ /

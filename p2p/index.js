@@ -1,4 +1,4 @@
-// OpenRave P2P sidecar. Talks to the Qt app with JSON lines on stdin/stdout.
+// Kinora P2P sidecar. Talks to the Qt app with JSON lines on stdin/stdout.
 //
 // app -> core: {type:'identity', seed}               master seed (64 hex) from node_priv_key.json; must come first
 //              {type:'create', name, invite, media}  host a new room; invite 'all'|'host', media 'host'|'all'|'free'
@@ -83,10 +83,10 @@ const READY = ['none', 'ready', 'buffering']
 const MAX_UNPROVEN = 32 // links that haven't proved anything yet; more are refused, so they can't pile up
 const MAX_UNPROVEN_PER_HOST = 4 // of those, from one address
 const MAX_PEERS = 128 // the swarm's limit: members, join requests and unproven links all fit (hyperswarm's is 64)
-const KNOCK_NS = b4a.from('openrave/invite-knock/v1')
-const TICKET_NS = b4a.from('openrave/ticket/v1')
-const AUTH_NS = b4a.from('openrave/room-auth/v1')
-const ROOM_KEY_NS = b4a.from('openrave/room-key/v1')
+const KNOCK_NS = b4a.from('kinora/invite-knock/v2')
+const TICKET_NS = b4a.from('kinora/ticket/v2')
+const AUTH_NS = b4a.from('kinora/room-auth/v2')
+const ROOM_KEY_NS = b4a.from('kinora/room-key/v2')
 const HEX64 = /^[0-9a-f]{64}$/
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/
 const CHANNEL_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/ // an iptv-org channel ID, e.g. CGTN.cn
@@ -103,7 +103,7 @@ function cleanTitle (t) {
 const channelOk = (channel, stream) => typeof channel === 'string' && CHANNEL_ID.test(channel) &&
   Number.isSafeInteger(stream) && stream >= 0 && stream <= MAX_STREAM
 const HEX128 = /^[0-9a-f]{128}$/
-const REKEY_NS = b4a.from('openrave/rekey/v1')
+const REKEY_NS = b4a.from('kinora/rekey/v2')
 
 let swarm = null // one per room, made once we know the invite code (our room key comes from it)
 let keyPair = null

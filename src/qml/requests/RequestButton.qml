@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import OpenRave
+import Kinora
 
 // The round Request button (build feature "requests", with "voa"), on title pages, the Discover hero and poster cards.
 // Not requested yet: a press requests it, a series after asking which episodes. Requested: it shows where the request

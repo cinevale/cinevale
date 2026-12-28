@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import OpenRave
+import Kinora
 
 // The download client's page (build feature "downloads", Downloads.h): add a magnet link or a .torrent file, and the
 // queue with each torrent's progress, speed and seeding. LibraryView loads this by name.

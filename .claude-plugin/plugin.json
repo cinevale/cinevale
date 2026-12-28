@@ -1,13 +1,13 @@
 {
-  "name": "openrave",
+  "name": "kinora",
   "version": "0.0.1",
-  "description": "Skills for working with OpenRave, the watch-together video player: hooks controls a running app (a build with FEATURES=hooks).",
+  "description": "Skills for working with Kinora, the watch-together video player: hooks controls a running app (a build with FEATURES=hooks).",
   "author": {
-    "name": "OpenRave"
+    "name": "Kinora"
   },
   "license": "GPL-3.0-only",
   "keywords": [
-    "openrave",
+    "kinora",
     "video player",
     "mpv",
     "qt",

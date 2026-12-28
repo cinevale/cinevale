@@ -1,13 +1,13 @@
-# OpenRave's Flatpak, built by `make flatpak` (packaging/linux/flatpak-build.sh), which fills in @FEATURES@.
+# Kinora's Flatpak, built by `make flatpak` (packaging/linux/flatpak-build.sh), which fills in @FEATURES@.
 # Qt comes from KDE's runtime; libmpv and what it needs beyond the runtime (libass, libplacebo) are built here, and
 # libtorrent (the download client, with Boost's headers it builds on).
-id: io.github.openchief.OpenRave
+id: io.github.openchief.Kinora
 runtime: org.kde.Platform
 runtime-version: '6.11' # 6.12 on Flathub has no Qt in it yet (Dec 2026)
 sdk: org.kde.Sdk
-command: openrave
-rename-desktop-file: openrave.desktop
-rename-icon: openrave
+command: kinora
+rename-desktop-file: kinora.desktop
+rename-icon: kinora
 finish-args:
   - --share=ipc
   - --share=network # rooms, TMDB, web videos, and finding TVs on the home network
@@ -16,7 +16,7 @@ finish-args:
   - --socket=pulseaudio
   - --device=dri
   - --filesystem=home # a player opens, links and records files anywhere in your home folder
-  - --persist=.openrave # its own ~/.openrave, kept in the sandbox's home
+  - --persist=.kinora # its own ~/.kinora, kept in the sandbox's home
 cleanup:
   - /include
   - /lib/pkgconfig
@@ -65,12 +65,12 @@ modules:
         url: https://github.com/arvidn/libtorrent/releases/download/v2.0.11/libtorrent-rasterbar-2.0.11.tar.gz
         sha256: f0db58580f4f29ade6cc40fa4ba80e2c9a70c90265cd77332d3cdec37ecf1e6d
 
-  - name: openrave
+  - name: kinora
     buildsystem: cmake-ninja
-    config-opts: [-DCMAKE_BUILD_TYPE=Release, -DOPENRAVE_BUNDLE_QT=OFF, @FEATURES@]
+    config-opts: [-DCMAKE_BUILD_TYPE=Release, -DKINORA_BUNDLE_QT=OFF, @FEATURES@]
     post-install:
-      - install -Dm644 packaging/linux/openrave.desktop /app/share/applications/openrave.desktop
-      - install -Dm644 src/assets/app-icon/app-icon.svg /app/share/icons/hicolor/scalable/apps/openrave.svg
+      - install -Dm644 packaging/linux/kinora.desktop /app/share/applications/kinora.desktop
+      - install -Dm644 src/assets/app-icon/app-icon.svg /app/share/icons/hicolor/scalable/apps/kinora.svg
     sources:
       - type: dir
         path: ../..

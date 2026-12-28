@@ -1,6 +1,6 @@
 #pragma once
 
-// Starting OpenRave when the user logs in (build feature "tray", Settings → Tray). The one thing OpenRave writes
+// Starting Kinora when the user logs in (build feature "tray", Settings → Tray). The one thing Kinora writes
 // outside its home, because each system looks for login items in its own place: a LaunchAgent on macOS, an autostart
 // .desktop file on Linux, the Run key on Windows. The entry starts it with --login, so it can stay in the tray.
 
@@ -16,7 +16,7 @@
 
 namespace AutostartEntry {
 
-inline const QString kLabel = QStringLiteral("org.openchief.openrave");
+inline const QString kLabel = QStringLiteral("org.openchief.kinora");
 
 // A LaunchAgent that runs the program once at login.
 inline QString plist(const QString &program)
@@ -40,7 +40,7 @@ inline QString desktop(const QString &program)
         quoted += c;
     }
     quoted.replace(u'%', QStringLiteral("%%")); // % starts a field code there
-    return QStringLiteral("[Desktop Entry]\nType=Application\nName=OpenRave\nExec=\"%1\" --login\nX-GNOME-Autostart-enabled=true\n").arg(quoted);
+    return QStringLiteral("[Desktop Entry]\nType=Application\nName=Kinora\nExec=\"%1\" --login\nX-GNOME-Autostart-enabled=true\n").arg(quoted);
 }
 
 // What to start: this program, or the AppImage it runs from (its own path is a temporary mount).
@@ -60,42 +60,18 @@ class Autostart : public QObject
     Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY changed)
 
 public:
-    using QObject::QObject;
+    explicit Autostart(QObject *parent = nullptr) : QObject(parent) { carryOver(); }
 
-    bool enabled() const
-    {
-#ifdef Q_OS_WIN
-        return QSettings(runKey(), QSettings::NativeFormat).contains(QStringLiteral("OpenRave"));
-#else
-        return QFileInfo::exists(file());
-#endif
-    }
+    bool enabled() const { return exists(false); }
 
     void setEnabled(bool on)
     {
         if (on == enabled())
             return;
-#ifdef Q_OS_WIN
-        QSettings key(runKey(), QSettings::NativeFormat);
         if (on)
-            key.setValue(QStringLiteral("OpenRave"), QStringLiteral("\"%1\" --login").arg(QDir::toNativeSeparators(AutostartEntry::program())));
+            write();
         else
-            key.remove(QStringLiteral("OpenRave"));
-#else
-        if (!on) {
-            QFile::remove(file());
-        } else {
-            QDir().mkpath(QFileInfo(file()).path());
-            QSaveFile out(file());
-#ifdef Q_OS_MACOS
-            const QString text = AutostartEntry::plist(AutostartEntry::program());
-#else
-            const QString text = AutostartEntry::desktop(AutostartEntry::program());
-#endif
-            if (!out.open(QIODevice::WriteOnly) || out.write(text.toUtf8()) < 0 || !out.commit())
-                qWarning("could not write %s: %s", qPrintable(file()), qPrintable(out.errorString()));
-        }
-#endif
+            remove(false);
         emit changed();
     }
 
@@ -103,16 +79,67 @@ signals:
     void changed();
 
 private:
+    // Start at login turned on before the rename: that entry, under the old name, starts the old program and isn't
+    // seen here. Ours is written in its place, and the old one (which only the old app wrote) removed once it is. Not
+    // by a copy with its own KINORA_HOME (a second copy, or a test): that one isn't the app the user starts at login.
+    void carryOver()
+    {
+        if (qEnvironmentVariableIsEmpty("KINORA_HOME") && exists(true) && (exists(false) || write()))
+            remove(true);
+    }
+
 #ifdef Q_OS_WIN
     static QString runKey() { return QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"); }
+    static QString value(bool old) { return old ? QStringLiteral("OpenRave") : QStringLiteral("Kinora"); }
+    bool exists(bool old) const { return QSettings(runKey(), QSettings::NativeFormat).contains(value(old)); }
+
+    bool write()
+    {
+        QSettings key(runKey(), QSettings::NativeFormat);
+        key.setValue(value(false), QStringLiteral("\"%1\" --login").arg(QDir::toNativeSeparators(AutostartEntry::program())));
+        key.sync();
+        return key.status() == QSettings::NoError;
+    }
+
+    void remove(bool old)
+    {
+        QSettings key(runKey(), QSettings::NativeFormat);
+        key.remove(value(old));
+    }
 #else
-    static QString file()
+    static QString file(bool old)
     {
 #ifdef Q_OS_MACOS
-        return QDir::homePath() + QStringLiteral("/Library/LaunchAgents/") + AutostartEntry::kLabel + QStringLiteral(".plist");
+        const QString label = old ? QStringLiteral("org.openchief.openrave") : AutostartEntry::kLabel;
+        return QDir::homePath() + QStringLiteral("/Library/LaunchAgents/") + label + QStringLiteral(".plist");
 #else
-        return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/autostart/openrave.desktop");
+        return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+            + (old ? QStringLiteral("/autostart/openrave.desktop") : QStringLiteral("/autostart/kinora.desktop"));
 #endif
+    }
+
+    bool exists(bool old) const { return QFileInfo::exists(file(old)); }
+
+    bool write()
+    {
+        QDir().mkpath(QFileInfo(file(false)).path());
+        QSaveFile out(file(false));
+#ifdef Q_OS_MACOS
+        const QString text = AutostartEntry::plist(AutostartEntry::program());
+#else
+        const QString text = AutostartEntry::desktop(AutostartEntry::program());
+#endif
+        if (!out.open(QIODevice::WriteOnly) || out.write(text.toUtf8()) < 0 || !out.commit()) {
+            qWarning("could not write %s: %s", qPrintable(file(false)), qPrintable(out.errorString()));
+            return false;
+        }
+        return true;
+    }
+
+    void remove(bool old)
+    {
+        if (QFile f(file(old)); !f.remove() && f.exists())
+            qWarning("could not remove %s: %s", qPrintable(file(old)), qPrintable(f.errorString()));
     }
 #endif
 };

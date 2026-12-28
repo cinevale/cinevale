@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Window
-import OpenRave
+import Kinora
 
 // The pause screen (build feature "library"): once the full player has been paused a while with nobody touching
 // anything (PlayerView.pauseShown), the picture fades dark on the left and what's playing shows there, laid out like

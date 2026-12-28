@@ -2,7 +2,7 @@
 
 #include "AppHome.h"
 #include "Features.h"
-#ifdef OPENRAVE_IPTV
+#ifdef KINORA_IPTV
 #include "IptvClient.h"
 #endif
 #include "PublicHost.h"
@@ -70,7 +70,7 @@ private:
     std::atomic<bool> m_finished = false;
 };
 
-#ifdef OPENRAVE_IPTV
+#ifdef KINORA_IPTV
 // An IPTV logo's tile colour (IptvCatalog::tileColor), kept by IptvClient. Worked out once per logo, off the main
 // thread, and saved beside it, so scrolling back over tiles doesn't analyse the same picture again.
 void reportColor(const QString &channelId, const QString &file, const QImage &image)
@@ -140,7 +140,7 @@ QQuickImageResponse *ArtworkProvider::requestImageResponse(const QString &id, co
 {
     auto *response = new ArtResponse;
 
-#ifdef OPENRAVE_IPTV
+#ifdef KINORA_IPTV
     // IPTV channel logos (IptvClient): iptv/<channel id>, from whatever host iptv-org lists, saved by the channel id.
     static const QRegularExpression iptv(QStringLiteral("^iptv/([A-Za-z0-9][A-Za-z0-9_.-]{0,99})$"));
     if (const auto m = iptv.match(id); m.hasMatch()) {
@@ -151,7 +151,7 @@ QQuickImageResponse *ArtworkProvider::requestImageResponse(const QString &id, co
     }
 #endif
 
-#ifdef OPENRAVE_MOVIES
+#ifdef KINORA_MOVIES
     // The id becomes a file name: TMDB paths only (letters and digits), known kinds and sizes, never "..". A
     // round<r>/ in front: cropped to the requested size, corners rounded by r pixels (RoundImage.qml).
     static const QRegularExpression valid(QStringLiteral("^(?:round([0-9]{1,3})/)?(title|person|still)/(w[0-9]{2,4}|h[0-9]{2,4}|original)/([A-Za-z0-9]+\\.(jpg|png|svg))$"));
@@ -189,7 +189,7 @@ ArtworkProvider::~ArtworkProvider()
     m_pool.waitForDone(); // nothing left that could reach m_net once it's gone
 }
 
-#ifdef OPENRAVE_IPTV
+#ifdef KINORA_IPTV
 // Main thread. A logo already on disk is served from there, catalogue or not. Otherwise its address comes from the
 // catalogue, which may still be loading (Favourites opened first): then this waits for it instead of finishing empty.
 void ArtworkProvider::fetchLogo(QQuickImageResponse *response, const QString &channel, const QSize &requestedSize)
@@ -238,7 +238,7 @@ void ArtworkProvider::fetch(QQuickImageResponse *r, const QString &dir, const QS
         if (cached.open(QIODevice::ReadOnly)) {
             const QImage image = decode(cached.readAll(), requestedSize, quiet, radius);
             if (!image.isNull()) {
-#ifdef OPENRAVE_IPTV
+#ifdef KINORA_IPTV
                 if (quiet)
                     reportColor(name, file, image);
 #endif
@@ -331,7 +331,7 @@ void ArtworkProvider::finishWaiting(const QUrl &url, const QByteArray &bytes, co
                 QSaveFile out(file);
                 if (out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size())
                     out.commit();
-#ifdef OPENRAVE_IPTV
+#ifdef KINORA_IPTV
                 if (quiet)
                     reportColor(name, file, image);
 #endif

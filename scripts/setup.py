@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Get this machine ready to build OpenRave with the given features. Run by `make build` and `make test`.
+"""Get this machine ready to build Kinora with the given features. Run by `make build` and `make test`.
 
     python3 scripts/setup.py [feature ...]
 
@@ -134,7 +134,7 @@ def check_qt():
         if not found or found[0] != 6:
             continue
         if found[:2] < QT_MIN:
-            return False, "Qt %d.%d.%d found (%s), but OpenRave needs 6.8 or newer" % (found + (tool,))
+            return False, "Qt %d.%d.%d found (%s), but Kinora needs 6.8 or newer" % (found + (tool,))
         qml = run([tool, flag, "QT_INSTALL_QML"])
         lacking = [m for m in QML_MODULES if qml and not os.path.isdir(os.path.join(qml, m))]
         if lacking:
@@ -269,7 +269,7 @@ def main(features):
                 print()
                 continue
             print("Not installed.")
-        print("\nStill needed before OpenRave can build:")
+        print("\nStill needed before Kinora can build:")
         for need in unfixable:
             print("  - %s: %s" % (LABELS[need], advice(need, os_name, manager, results[need][1])))
         if command:

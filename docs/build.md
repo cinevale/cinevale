@@ -1,6 +1,6 @@
-# Building OpenRave
+# Building Kinora
 
-OpenRave is published as source only: there are no prebuilt downloads, so this is how you get it. Build it on the
+Kinora is published as source only: there are no prebuilt downloads, so this is how you get it. Build it on the
 machine you'll use it on, with the parts you want: the player is always in, and rooms, the media library, web videos
 and extensions are [build features](#build-features) you choose.
 
@@ -56,36 +56,36 @@ make build
 [Build features](#build-features)):
 
 ```sh
-cmake -S . -B build -G Ninja -DOPENRAVE_ROOMS=ON -DOPENRAVE_LIBRARY=ON   # add -DCMAKE_PREFIX_PATH=... if Qt isn't found
+cmake -S . -B build -G Ninja -DKINORA_ROOMS=ON -DKINORA_LIBRARY=ON   # add -DCMAKE_PREFIX_PATH=... if Qt isn't found
 cmake --build build
 ```
 
 That build is optimised (Release unless you pass `-DCMAKE_BUILD_TYPE`) and runs `p2p/` and `resolver/` only from inside
 the app, so install it (`cmake --install build --prefix <folder>`) before using rooms or web videos. To run it straight
-from the build folder instead, add `-DOPENRAVE_RUN_FROM_SOURCE=ON` (on by default in Debug builds, such as `make test`'s).
+from the build folder instead, add `-DKINORA_RUN_FROM_SOURCE=ON` (on by default in Debug builds, such as `make test`'s).
 
 ### Build features
 
-Some parts of OpenRave are optional and **left out unless you name them**, code and all: CMake compiles a feature's
+Some parts of Kinora are optional and **left out unless you name them**, code and all: CMake compiles a feature's
 C++, QML and icons only when it's on (the lists in `CMakeLists.txt`), and what's shared reaches a feature's parts only
 through `BuildFeatures` in C++ or the `Features` singleton in QML, loading its QML files by name.
 
 | Feature | CMake option | What it adds |
 |---|---|---|
-| `rooms` | `-DOPENRAVE_ROOMS=ON` | Watching together, peer to peer: rooms, invites, chat, synced playback |
-| `web-video` | `-DOPENRAVE_WEB_VIDEO=ON` | Video links and trailers (still off in Settings until you turn them on) |
-| `cast` | `-DOPENRAVE_CAST=ON` | **Experimental.** Play on a TV over your home network: Cast devices and DLNA renderers. Converted video uses the first H.264 encoder FFmpeg has: VideoToolbox, NVENC, Quick Sync, VA-API, AMF, Media Foundation, then libx264 or OpenH264; Fedora's default `ffmpeg-free` has none of the software ones, so take FFmpeg from RPM Fusion there to convert video. A firewall must let the TVs' answers and their requests for the file in (Windows asks the first time). Links FFmpeg's libswresample and libswscale too (on Debian/Ubuntu `libswresample-dev libswscale-dev`). In progress |
-| `library` | `-DOPENRAVE_LIBRARY=ON` | The library screen: its header (tabs, search, Favourites) for the sections below. Without it the app opens to the player. Keeps favourites in `library.db` through Qt SQL and its SQLite driver (on Debian and Ubuntu the package `libqt6sql6-sqlite`) |
-| `movies` | `-DOPENRAVE_MOVIES=ON` | The library's movies and series from TMDB: Discover, Movies, Series, title pages and trailers (needs `library`). Without it the app never contacts TMDB |
-| `iptv` | `-DOPENRAVE_IPTV=ON` | The library's live TV section: free channels from [iptv-org](https://github.com/iptv-org/iptv), on a TV-style screen (needs `library`; no TMDB key, Node.js or Bare) |
-| `available` | `-DOPENRAVE_AVAILABLE=ON` | The library's Available section: recordings, and (with `movies`) movies and series linked to files, which rooms match by hash (needs `library`) |
-| `requests` | `-DOPENRAVE_REQUESTS=ON` | **Experimental.** Request movies and series from their pages: VOA finds and downloads them, or waits for their release; the library's Requests page lists them (needs `voa`) |
-| `downloads` | `-DOPENRAVE_DOWNLOADS=ON` | **Experimental.** The library's download client: torrents, built in or through your qBittorrent (needs `library`). Needs libtorrent-rasterbar 2.0 or newer (Homebrew `libtorrent-rasterbar`, Debian/Ubuntu `libtorrent-rasterbar-dev`, Fedora `rb_libtorrent-devel`, Arch `libtorrent-rasterbar`) |
-| `voa` | `-DOPENRAVE_VOA=ON` | **Experimental.** VOA: search your own Prowlarr's or Jackett's indexers for movies and series, download them and import them into your library (needs `movies`, `downloads` and `available`; no extra libraries) |
-| `usenet` | `-DOPENRAVE_USENET=ON` | **Experimental.** VOA's Usenet half: your Prowlarr's Usenet indexers, and NZB releases sent to your own SABnzbd or NZBGet on this computer (needs `voa`; no extra libraries). Without it VOA uses torrents only |
-| `tray` | `-DOPENRAVE_TRAY=ON` | **Experimental.** A tray (menu bar) icon: closing the window keeps OpenRave running, with what runs in the background, shortcuts and Quit there; start at login. Links Qt Widgets (in Qt's base package) and uses the `Qt.labs.platform` QML module (Debian/Ubuntu `qml6-module-qt-labs-platform`). GNOME shows tray icons only with the AppIndicator extension |
-| `extensions` | `-DOPENRAVE_EXTENSIONS=ON` | Extensions from `~/.openrave/extensions`, each turned on in Settings: mpv scripts, video sources, UI ([README](../README.md#extensions)) |
-| `hooks` | `-DOPENRAVE_HOOKS=ON` | **Experimental**, things can break. Testing and automation: tests and agents control the running app over a local socket ([below](#controlling-the-app-hooks)). Never in a build for everyday use. `make test` always has it |
+| `rooms` | `-DKINORA_ROOMS=ON` | Watching together, peer to peer: rooms, invites, chat, synced playback |
+| `web-video` | `-DKINORA_WEB_VIDEO=ON` | Video links and trailers (still off in Settings until you turn them on) |
+| `cast` | `-DKINORA_CAST=ON` | **Experimental.** Play on a TV over your home network: Cast devices and DLNA renderers. Converted video uses the first H.264 encoder FFmpeg has: VideoToolbox, NVENC, Quick Sync, VA-API, AMF, Media Foundation, then libx264 or OpenH264; Fedora's default `ffmpeg-free` has none of the software ones, so take FFmpeg from RPM Fusion there to convert video. A firewall must let the TVs' answers and their requests for the file in (Windows asks the first time). Links FFmpeg's libswresample and libswscale too (on Debian/Ubuntu `libswresample-dev libswscale-dev`). In progress |
+| `library` | `-DKINORA_LIBRARY=ON` | The library screen: its header (tabs, search, Favourites) for the sections below. Without it the app opens to the player. Keeps favourites in `library.db` through Qt SQL and its SQLite driver (on Debian and Ubuntu the package `libqt6sql6-sqlite`) |
+| `movies` | `-DKINORA_MOVIES=ON` | The library's movies and series from TMDB: Discover, Movies, Series, title pages and trailers (needs `library`). Without it the app never contacts TMDB |
+| `iptv` | `-DKINORA_IPTV=ON` | The library's live TV section: free channels from [iptv-org](https://github.com/iptv-org/iptv), on a TV-style screen (needs `library`; no TMDB key, Node.js or Bare) |
+| `available` | `-DKINORA_AVAILABLE=ON` | The library's Available section: recordings, and (with `movies`) movies and series linked to files, which rooms match by hash (needs `library`) |
+| `requests` | `-DKINORA_REQUESTS=ON` | **Experimental.** Request movies and series from their pages: VOA finds and downloads them, or waits for their release; the library's Requests page lists them (needs `voa`) |
+| `downloads` | `-DKINORA_DOWNLOADS=ON` | **Experimental.** The library's download client: torrents, built in or through your qBittorrent (needs `library`). Needs libtorrent-rasterbar 2.0 or newer (Homebrew `libtorrent-rasterbar`, Debian/Ubuntu `libtorrent-rasterbar-dev`, Fedora `rb_libtorrent-devel`, Arch `libtorrent-rasterbar`) |
+| `voa` | `-DKINORA_VOA=ON` | **Experimental.** VOA: search your own Prowlarr's or Jackett's indexers for movies and series, download them and import them into your library (needs `movies`, `downloads` and `available`; no extra libraries) |
+| `usenet` | `-DKINORA_USENET=ON` | **Experimental.** VOA's Usenet half: your Prowlarr's Usenet indexers, and NZB releases sent to your own SABnzbd or NZBGet on this computer (needs `voa`; no extra libraries). Without it VOA uses torrents only |
+| `tray` | `-DKINORA_TRAY=ON` | **Experimental.** A tray (menu bar) icon: closing the window keeps Kinora running, with what runs in the background, shortcuts and Quit there; start at login. Links Qt Widgets (in Qt's base package) and uses the `Qt.labs.platform` QML module (Debian/Ubuntu `qml6-module-qt-labs-platform`). GNOME shows tray icons only with the AppIndicator extension |
+| `extensions` | `-DKINORA_EXTENSIONS=ON` | Extensions from `~/.kinora/extensions`, each turned on in Settings: mpv scripts, video sources, UI ([README](../README.md#extensions)) |
+| `hooks` | `-DKINORA_HOOKS=ON` | **Experimental**, things can break. Testing and automation: tests and agents control the running app over a local socket ([below](#controlling-the-app-hooks)). Never in a build for everyday use. `make test` always has it |
 
 `rooms`, `web-video` and `extensions` run on the Bare runtime. Rooms and web videos each have their own package
 (`p2p/` and `resolver/`, each with its own `npm ci`); extensions take the runtime from whichever of the two is
@@ -94,7 +94,7 @@ no Bare inside and you can skip `npm ci`.
 
 A plain `make build` asks: a checkbox menu opens in the terminal (↑/↓ to move, Space to select, `a` all, `n` none,
 Enter to build, `q` to cancel), and the build goes on with what you picked. Picking a library section picks the library
-too (with plain CMake, a section without `-DOPENRAVE_LIBRARY=ON` stops the configure). To skip the menu (scripts, CI), list features in `FEATURES` yourself; an unknown name stops the build, and with no
+too (with plain CMake, a section without `-DKINORA_LIBRARY=ON` stops the configure). To skip the menu (scripts, CI), list features in `FEATURES` yourself; an unknown name stops the build, and with no
 terminal the build includes none. `make test` includes all of them unless you name some:
 
 ```sh
@@ -106,14 +106,14 @@ make test FEATURES="library movies"             # dev build with only movies and
 ```
 
 Then run it (the path differs by system, see below). Settings, your identity and the library cache live in
-`~/.openrave`; to keep a second copy apart, start it with `OPENRAVE_HOME=/some/other/folder`.
+`~/.kinora`; to keep a second copy apart, start it with `KINORA_HOME=/some/other/folder`.
 
 To try a room on one machine, start two copies with separate folders, create a room in one, join with its code in the
 other and click **Allow**:
 
 ```sh
-OPENRAVE_HOME=/tmp/a <path to openrave>
-OPENRAVE_HOME=/tmp/b <path to openrave>
+KINORA_HOME=/tmp/a <path to kinora>
+KINORA_HOME=/tmp/b <path to kinora>
 ```
 
 ### Other ways to build
@@ -140,14 +140,14 @@ cd resolver && npm test                 # web-video stream pick, offline
 sh tests/watch_party.sh [host|free|video|request|channel|linked] build/test   # two app copies in one room (needs `make test`)
 python3 tests/fake_cast_tv.py [--show] [--mkv]   # a pretend Cast TV on this computer, for casting without a TV (needs openssl, ffprobe; mpv for --show)
 python3 tests/fake_dlna_tv.py [--show] [--mkv]   # a pretend DLNA TV (needs ffprobe; mpv for --show)
-python3 tests/cast_fake_tv.py build/test/openrave.app/Contents/MacOS/openrave   # casting end to end against both (make test runs it)
-python3 tests/cast_room.py build/test/openrave.app/Contents/MacOS/openrave   # casting in a room: two copies, two pretend TVs, over the DHT
-python3 tests/voa_auto_local.py build/test/openrave.app/Contents/MacOS/openrave   # VOA's automation: grab on add, RSS upgrades, the cutoff, dead downloads (make test runs it)
-python3 tests/voa_usenet_local.py build/test/openrave.app/Contents/MacOS/openrave # VOA's Usenet (usenet): a pretend SABnzbd and NZBGet (make test runs it)
-python3 tests/voa_local.py build/test/openrave.app/Contents/MacOS/openrave   # VOA search, grab and import, with a pretend Prowlarr and Jackett (make test runs it)
-python3 tests/voa_qbt_local.py build/test/openrave.app/Contents/MacOS/openrave   # VOA imports only from a qBittorrent on this computer (make test runs it)
-python3 tests/tray_local.py build/test/openrave.app/Contents/MacOS/openrave   # the tray: its menu, closing to it, a start at login, a room kept (make test runs it)
-python3 tests/downloads_local.py build/test/openrave.app/Contents/MacOS/openrave   # the torrent client, seeded on this computer only (make test runs it; needs libtorrent's Python bindings)
+python3 tests/cast_fake_tv.py build/test/kinora.app/Contents/MacOS/kinora   # casting end to end against both (make test runs it)
+python3 tests/cast_room.py build/test/kinora.app/Contents/MacOS/kinora   # casting in a room: two copies, two pretend TVs, over the DHT
+python3 tests/voa_auto_local.py build/test/kinora.app/Contents/MacOS/kinora   # VOA's automation: grab on add, RSS upgrades, the cutoff, dead downloads (make test runs it)
+python3 tests/voa_usenet_local.py build/test/kinora.app/Contents/MacOS/kinora # VOA's Usenet (usenet): a pretend SABnzbd and NZBGet (make test runs it)
+python3 tests/voa_local.py build/test/kinora.app/Contents/MacOS/kinora   # VOA search, grab and import, with a pretend Prowlarr and Jackett (make test runs it)
+python3 tests/voa_qbt_local.py build/test/kinora.app/Contents/MacOS/kinora   # VOA imports only from a qBittorrent on this computer (make test runs it)
+python3 tests/tray_local.py build/test/kinora.app/Contents/MacOS/kinora   # the tray: its menu, closing to it, a start at login, a room kept (make test runs it)
+python3 tests/downloads_local.py build/test/kinora.app/Contents/MacOS/kinora   # the torrent client, seeded on this computer only (make test runs it; needs libtorrent's Python bindings)
 ```
 
 The torrent and VOA end-to-end tests need libtorrent's Python bindings (`python3 -c "import libtorrent"`); without
@@ -173,19 +173,19 @@ builds them all, so it takes a few minutes; later runs only rebuild what changed
 
 A build with the `hooks` feature (every `make test` build) can be driven by tests and agents while it runs. It
 listens on a local socket that only your user can open, and writes the socket's name and a random token to
-`~/.openrave/hooks.json` (or `$OPENRAVE_HOME/hooks.json`), readable only by you, removed when the app quits. A client
+`~/.kinora/hooks.json` (or `$KINORA_HOME/hooks.json`), readable only by you, removed when the app quits. A client
 sends the token as its first line, then one command per line, and gets one answer per command (`ok ...` or
 `error ...`). For example, with `nc` and `jq`:
 
 ```sh
-build/test/openrave.app/Contents/MacOS/openrave &          # or build/test/openrave on Linux and Windows
-H=~/.openrave/hooks.json
+build/test/kinora.app/Contents/MacOS/kinora &          # or build/test/kinora on Linux and Windows
+H=~/.kinora/hooks.json
 { printf '%s\nstate\nsection=iptv\n' "$(jq -r .token $H)"; sleep 1; } | nc -U "$(jq -r .socket $H)"   # nc stops when its input ends: give the answers a moment
 ```
 
-Agents use the `openrave:hooks` skill (`skills/hooks/SKILL.md`), which describes the protocol, every command and how
+Agents use the `kinora:hooks` skill (`skills/hooks/SKILL.md`), which describes the protocol, every command and how
 to work with them. This repository is a Claude Code plugin that provides it:
-`/plugin install openrave --marketplace openchief/openrave`.
+`/plugin install kinora --marketplace openchief/kinora`.
 
 Commands (`name` or `name=value`), everything the app does except Settings:
 
@@ -199,15 +199,15 @@ Commands (`name` or `name=value`), everything the app does except Settings:
 | VOA | `indexers` (the indexer manager, `prowlarr` or `jackett`, its indexers as VOA sees them, and VOA's list of titles), `imports` (what was grabbed and how its import went), `voa=scan:movie\|tv` (the library folder, as the page's scan reads it), `voa=add:<kind>\|<tmdb>\|<title>\|<year>`, `voa=monitor:<kind>\|<tmdb>\|on\|off`, `voa=missing:<kind>\|<tmdb>` (search for what it wants now), `voa=anime:<tmdb>[\|on\|off]` (read or set a series' type), `voa=names:<kind>\|<tmdb>\|<name>;<name>` (other names), `voa=rss` (the 15-minute check, now), `voa=backlog` (one backlog step: the title searched longest ago), `voa=request:<kind>\|<tmdb>\|<title>\|<year>[\|all\|latest\|future]`, `voa=unrequest:<kind>\|<tmdb>`, `voa=requests` (requests, with their state; with `requests`), `voa=episodes:<tmdb>[\|all\|latest\|future]` (which of a series' episodes VOA wants), `voa=availability:<tmdb>[\|announced\|cinemas\|released]` (a movie's minimum availability); with `usenet`, `indexers` also shows `usenet` (the client) and `usenetProblem`, `releases` (the last search: pending, failures, results best first), `voa=movie:<tmdb>\|<imdb>\|<title>\|<year>[\|<alias>;…]`, `voa=episode:<tmdb>\|<tvdb>\|<title>\|<season>\|<episode or -1>[\|<alias>;…]`, `voa=grab:<key>`; click `voaTab:movie\|tv`, `voaAddField`, `voaFound:<tmdb id>`, `voaTitle:<tmdb id>`, `voaRemove:<tmdb id>`, `voaSearchMovie`, `voaSeason:<n>`, `voaSearchSeason`, `voaSearchEpisode:<n>`, `grab:<key>`, `showAllReleases`. Prowlarr's and the Usenet client's addresses and keys are Settings', so not hooks' |
 | Cast | `cast` (the TVs found), `cast=to:<id>`, `cast=file:<path>` (with `\|start=<s>`, `\|audio=<stream>`, `\|subs=<file>` or `\|subs=#<stream>`), `cast=play`, `cast=pause`, `cast=seek:<s>`, `cast=volume:<0-100>`, `cast=stop`, `cast=state`; `click=castButton`, `castTo:<TV name>`, `castHere`, `castStop` |
 | Rooms | `room=create[:host\|all\|free]`, `room=join:<code>`, `room=leave`, `room=chat:<text>`, `room=approve:<id>`, `room=deny:<id>`, `room=kick:<id>`, `room=host:<id>`, `room=end`, `room=newcode`, `room=close`, `room=sync`, `room=panel:on\|off` |
-| App | `close` (as the window's close button: it may ask first, e.g. while casting; with downloads or the tray it hides the window), `quit` (as Ctrl+Q); with `tray`, `tray` (its menu as a JSON list: `-` a separator, `(…)` a status line) and `tray=<item>` (press one by its text, e.g. `tray=Downloads`, `tray=Quit OpenRave`) |
+| App | `close` (as the window's close button: it may ask first, e.g. while casting; with downloads or the tray it hides the window), `quit` (as Ctrl+Q); with `tray`, `tray` (its menu as a JSON list: `-` a separator, `(…)` a status line) and `tray=<item>` (press one by its text, e.g. `tray=Downloads`, `tray=Quit Kinora`) |
 
 Settings stay the user's. While they're open, every command except the reading ones is refused, and **Allow hooks**
 there (on by default) closes the socket and removes `hooks.json` the moment it's turned off. The same commands work at
-set times from start through `OPENRAVE_STEPS`, `OPENRAVE_SETTINGS_TAB=<tab>` starts with Settings open on a tab (to look at it, not change it), and `src/app/DevHooks.h` lists the other `OPENRAVE_*` variables (rooms,
+set times from start through `KINORA_STEPS`, `KINORA_SETTINGS_TAB=<tab>` starts with Settings open on a tab (to look at it, not change it), and `src/app/DevHooks.h` lists the other `KINORA_*` variables (rooms,
 scripted playback, screenshots). A command for a part the build doesn't have (`room=` without rooms, `channel=`
 without IPTV, `title=` without movies) answers `error <name>: not in this build`. The download client's options can be set for a test in the scratch home's `config.ini` (`[downloads]`, as listed in
-features.md). `OPENRAVE_VOA_STALL_SECONDS=<s>` shortens how long VOA waits on a download nobody seeds (30 minutes) for tests.
-`OPENRAVE_TORRENT_OFFLINE=<port>` keeps the built-in
+features.md). `KINORA_VOA_STALL_SECONDS=<s>` shortens how long VOA waits on a download nobody seeds (30 minutes) for tests.
+`KINORA_TORRENT_OFFLINE=<port>` keeps the built-in
 torrent client off the DHT, trackers and the router, listening on that port of 127.0.0.1 only (tests). Builds without `hooks` have none of
 this.
 
@@ -223,7 +223,7 @@ without installing anything.
 
 ```sh
 make linux FEATURES="rooms web-video library movies iptv"
-chmod +x dist/OpenRave-*.AppImage && dist/OpenRave-*.AppImage
+chmod +x dist/Kinora-*.AppImage && dist/Kinora-*.AppImage
 ```
 
 It's built for the machine's own architecture (x86_64 or aarch64); on an Apple Silicon Mac, `ARCH=amd64` builds for
@@ -233,18 +233,18 @@ downloads about 1 GB; later ones reuse it. The container files are in `packaging
 
 **Flatpak** leaves a `.flatpak` bundle in `dist/`, small because Qt comes from KDE's Flatpak runtime, which Flatpak
 fetches from Flathub when you install it. It runs sandboxed, with your home folder, the network and sound, and keeps
-its own `~/.openrave` (in `~/.var/app/io.github.openchief.OpenRave/`).
+its own `~/.kinora` (in `~/.var/app/io.github.openchief.Kinora/`).
 
 ```sh
 make flatpak FEATURES="rooms web-video library movies iptv"
-flatpak install --user dist/openrave-*.flatpak && flatpak run io.github.openchief.OpenRave
+flatpak install --user dist/kinora-*.flatpak && flatpak run io.github.openchief.Kinora
 ```
 
 Flatpak builds in a sandbox of its own, so this container runs with `--privileged`. It builds libmpv and what it needs
-beyond the runtime (libass, libplacebo) the first time, and keeps them in the Docker volume `openrave-flatpak-cache`
-(`docker volume rm openrave-flatpak-cache` frees the space). The manifest is `packaging/linux/openrave.flatpak.yml`.
+beyond the runtime (libass, libplacebo) the first time, and keeps them in the Docker volume `kinora-flatpak-cache`
+(`docker volume rm kinora-flatpak-cache` frees the space). The manifest is `packaging/linux/kinora.flatpak.yml`.
 
-**Windows** leaves a zip in `dist/`: unzip it anywhere and run `OpenRave\openrave.exe` (Windows 10 or 11, x86_64).
+**Windows** leaves a zip in `dist/`: unzip it anywhere and run `Kinora\kinora.exe` (Windows 10 or 11, x86_64).
 
 ```sh
 make windows FEATURES="rooms web-video library movies iptv"
@@ -285,10 +285,10 @@ sudo pacman -S base-devel patchelf cmake ninja nodejs npm mpv qt6-base qt6-decla
 Then follow the [steps](#steps) and run:
 
 ```sh
-./build/openrave
+./build/kinora
 ```
 
-OpenRave draws with OpenGL, so it needs working OpenGL drivers (Mesa is fine). `make build` makes a `.tar.gz` in
+Kinora draws with OpenGL, so it needs working OpenGL drivers (Mesa is fine). `make build` makes a `.tar.gz` in
 `dist/`.
 
 ## macOS
@@ -303,24 +303,24 @@ brew install qt mpv cmake ninja node libtorrent-rasterbar   # libtorrent only fo
 Then follow the [steps](#steps) and run:
 
 ```sh
-./build/openrave.app/Contents/MacOS/openrave
+./build/kinora.app/Contents/MacOS/kinora
 ```
 
-Running it from a terminal like this shows its log; you can also open `build/openrave.app` from Finder.
+Running it from a terminal like this shows its log; you can also open `build/kinora.app` from Finder.
 
 `make build` makes a `.dmg` in `dist/` with everything inside, ad-hoc signed. That's fine on the Mac that built it;
 another Mac's Gatekeeper warns about it. If you have an Apple Developer ID, you can sign and notarise your own build:
 
 ```sh
-make build CODESIGN_ID='Developer ID Application: Your Name (TEAMID)' NOTARY_PROFILE=openrave
-# NOTARY_PROFILE is set up once with: xcrun notarytool store-credentials openrave
+make build CODESIGN_ID='Developer ID Application: Your Name (TEAMID)' NOTARY_PROFILE=kinora
+# NOTARY_PROFILE is set up once with: xcrun notarytool store-credentials kinora
 ```
 
 That signs everything inside, the P2P core's binaries included, with the hardened runtime and only the JIT permission
 the two JavaScript engines need (`scripts/macos.entitlements`). The hardened runtime stops LuaJIT, so in such a
 build extensions' Lua scripts don't run (their JavaScript ones do), and native add-ons inside an extension's folder
 aren't signed. To try a hardened app without an ID:
-`HARDENED=1 scripts/sign-macos-bundle.sh dist/darwin/openrave.app -`.
+`HARDENED=1 scripts/sign-macos-bundle.sh dist/darwin/kinora.app -`.
 
 ## Windows
 
@@ -348,13 +348,13 @@ npm ci --prefix resolver
 cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=C:\Qt\6.8.3\msvc2022_64 ^
       -DMPV_INCLUDE_DIR=C:\mpv-dev\include -DMPV_LIBRARY=C:\mpv-dev\mpv.lib ^
       -DCMAKE_LIBRARY_PATH=C:\ffmpeg\lib -DCMAKE_INCLUDE_PATH=C:\ffmpeg\include ^
-      -DOPENRAVE_ROOMS=ON -DOPENRAVE_WEB_VIDEO=ON -DOPENRAVE_LIBRARY=ON
+      -DKINORA_ROOMS=ON -DKINORA_WEB_VIDEO=ON -DKINORA_LIBRARY=ON
 cmake --build build
 ```
 
-Copy `libmpv-2.dll` and the FFmpeg build's `bin\*.dll` next to `build\openrave.exe`, then make Qt's own files available once with
-`C:\Qt\6.8.3\msvc2022_64\bin\windeployqt.exe --qmldir src\qml build\openrave.exe`, and run `build\openrave.exe`.
+Copy `libmpv-2.dll` and the FFmpeg build's `bin\*.dll` next to `build\kinora.exe`, then make Qt's own files available once with
+`C:\Qt\6.8.3\msvc2022_64\bin\windeployqt.exe --qmldir src\qml build\kinora.exe`, and run `build\kinora.exe`.
 
 `make build` (which makes a `.zip` in `dist\`) needs `make` and a Unix-style shell, so run it from Git Bash or MSYS2
-started inside that developer prompt. OpenRave needs OpenGL; on a machine without a working OpenGL driver it says so
+started inside that developer prompt. Kinora needs OpenGL; on a machine without a working OpenGL driver it says so
 and exits.

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Casting end to end against the pretend TV (tests/fake_cast_tv.py): OpenRave finds it, connects, and plays files on
+"""Casting end to end against the pretend TV (tests/fake_cast_tv.py): Kinora finds it, connects, and plays files on
 it sent as they are, repackaged and converted, with subtitles and a chosen audio track, and follows play, pause,
-seek, volume and stop; then links, IPTV channels and web videos, straight to the TV or through OpenRave; then the same
-on a pretend DLNA TV (tests/fake_dlna_tv.py). Checks both what OpenRave says (its hooks) and what the TVs, and the
+seek, volume and stop; then links, IPTV channels and web videos, straight to the TV or through Kinora; then the same
+on a pretend DLNA TV (tests/fake_dlna_tv.py). Checks both what Kinora says (its hooks) and what the TVs, and the
 test's own stream server, received.
 
     python3 tests/cast_fake_tv.py <the app> [work dir]
@@ -147,7 +147,7 @@ def main():
         print("skipped: needs " + ", ".join(missing))
         sys.exit(77)
     app = sys.argv[1]
-    work = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(prefix="openrave-cast-")
+    work = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(prefix="kinora-cast-")
     os.makedirs(work, exist_ok=True)
     files = media(tempfile.mkdtemp(dir=work, prefix="media-"))
     home = tempfile.mkdtemp(dir=work, prefix="home-")
@@ -185,8 +185,8 @@ def main():
     resolver = os.path.join(HERE, "fake_resolve.mjs")
     web_video = os.path.exists(os.path.join(HERE, "..", "resolver", "node_modules", "bare-env", "index.js"))
     app_log = open(os.path.join(work, "app.log"), "w")
-    proc = subprocess.Popen([app], env=dict(os.environ, OPENRAVE_HOME=home, OPENRAVE_CAST_DEVICE="127.0.0.1:%s:Cast Test TV;%s" % (port, description),
-                                            OPENRAVE_RESOLVER=resolver, FAKE_STREAMS=base),
+    proc = subprocess.Popen([app], env=dict(os.environ, KINORA_HOME=home, KINORA_CAST_DEVICE="127.0.0.1:%s:Cast Test TV;%s" % (port, description),
+                                            KINORA_RESOLVER=resolver, FAKE_STREAMS=base),
                             stdout=app_log, stderr=subprocess.STDOUT)
     try:
         if not wait(lambda: os.path.exists(os.path.join(home, "hooks.json")), 30):
@@ -321,41 +321,41 @@ def main():
             time.sleep(0.5)
             return st, tv_says(since)
 
-        # A plain HLS link: the TV fetches it straight from its host; OpenRave isn't in the way.
+        # A plain HLS link: the TV fetches it straight from its host; Kinora isn't in the way.
         st, seen = opened("open=" + base + "/plain/film.m3u8", "/plain/film.m3u8")
         check(bool(st), "an HLS link plays on the TV")
-        # From its own load on: the TV may still be refusing the step before's file, which OpenRave stopped serving.
+        # From its own load on: the TV may still be refusing the step before's file, which Kinora stopped serving.
         hls = seen[seen.find("loading " + base + "/plain/film.m3u8"):] if ("loading " + base + "/plain/film.m3u8") in seen else ""
         check(bool(hls) and "hls" in hls and "REFUSED" not in hls, "the TV fetched the link itself, as HLS")
 
-        # A channel whose host wants headers: through OpenRave, which sends them; the TV fetches only from OpenRave.
+        # A channel whose host wants headers: through Kinora, which sends them; the TV fetches only from Kinora.
         del requests[:]
         st, seen = opened("channel=Locked.zz", "stream.mp4")
         check(bool(st), "a channel that needs headers plays on the TV")
         check("loading http://127.0.0.1:" in seen and "/stream.mp4" in seen and "REFUSED" not in seen and "video h264, audio aac" in seen,
-              "it went through OpenRave, copied into one MP4 stream")
+              "it went through Kinora, copied into one MP4 stream")
         locked = [r for r in requests if r[0].startswith("/locked/")]
         check(bool(locked) and all(r[1] == REFERRER and r[2] == AGENT for r in locked),
-              "OpenRave asked the host with its referrer and user agent (%d requests)" % len(locked))
+              "Kinora asked the host with its referrer and user agent (%d requests)" % len(locked))
 
-        # A plain link the TV refuses (MKV with AC-3 sound): sent straight, refused, then through OpenRave, converted.
+        # A plain link the TV refuses (MKV with AC-3 sound): sent straight, refused, then through Kinora, converted.
         st, seen = opened("open=" + base + "/ac3.mkv", "/stream.mp4")
         check(bool(st) and "sound" in st.get("note", ""), "a link the TV refused plays after all, its sound converted")
         check("REFUSED" in seen and seen.rindex("REFUSED") < seen.rindex("/stream.mp4") and "video h264, audio aac" in seen,
-              "first straight (refused), then through OpenRave as MP4 with AAC")
+              "first straight (refused), then through Kinora as MP4 with AAC")
         since = mark()
         h("cast=seek:6")
         st = wait(lambda: state().get("state") == "playing" and 6 <= state().get("position", 0) < 9 and state(), 20) or {}
         check(bool(st), "seeking it starts the relay again from there (%.1f)" % st.get("position", -1))
 
-        # A web video: its picture and sound links merged into one stream by OpenRave.
+        # A web video: its picture and sound links merged into one stream by Kinora.
         if web_video:
             st, seen = opened("open=dQw4w9WgXcQ", "/stream.mp4")
             check(bool(st), "a web video plays on the TV")
             check("video h264, audio aac" in seen and "REFUSED" not in seen,
                   "its separate picture and sound arrive as one MP4 stream")
             check(any(r[0].startswith("/sound") for r in requests) and any(r[0].startswith("/v720") for r in requests),
-                  "OpenRave fetched both the picture and the sound")
+                  "Kinora fetched both the picture and the sound")
         else:
             print("skip  web videos (the resolver's packages aren't installed)")
         cast_button()
@@ -382,7 +382,7 @@ def main():
             check(bool(wait(lambda: state().get("state") == "ready", 15)), "it answers (ready)")
 
             def dlna_play(command):
-                """Load something and wait until the TV has taken it (its log) and plays it (OpenRave says)."""
+                """Load something and wait until the TV has taken it (its log) and plays it (Kinora says)."""
                 since = dlna_mark()
                 h(command)
                 st = wait(lambda: ("<- Play" in dlna_says(since) or "REFUSED" in dlna_says(since))
@@ -394,7 +394,7 @@ def main():
             check("title 'direct'" in seen, "it got the title in its metadata")
             h("cast=pause")
             check(bool(wait(lambda: state().get("state") == "paused", 5)), "pause (DLNA)")
-            h("cast=seek:7")  # OpenRave shows it at once; the TV's log a moment later
+            h("cast=seek:7")  # Kinora shows it at once; the TV's log a moment later
             check(bool(wait(lambda: abs(state().get("position", 0) - 7) < 1.5 and "Target': '0:00:07'" in dlna_says(0), 5)), "seek (DLNA)")
             h("cast=play")
             check(bool(wait(lambda: state().get("state") == "playing", 5)), "play again (DLNA)")
@@ -410,7 +410,7 @@ def main():
             wait(lambda: state().get("state") == "playing" and "/stream.mp4" in dlna_says(since), 30)
             seen = dlna_says(since)
             check("/stream.mp4" in seen and "REFUSED" not in seen and "video h264, audio aac" in seen,
-                  "an HLS link goes through OpenRave, as one MP4 stream")
+                  "an HLS link goes through Kinora, as one MP4 stream")
             since = dlna_mark()
             h("cast=stop")
             check(bool(wait(lambda: state().get("state") == "" and "<- Stop" in dlna_says(since), 5)), "stop tells it to stop")

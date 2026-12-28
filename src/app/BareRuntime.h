@@ -23,17 +23,17 @@ inline QString appDir()
 // A package's folder ("p2p" or "resolver"): inside the app, else the source tree (dev builds).
 inline QString scriptsDir(const QString &name)
 {
-#ifdef OPENRAVE_HOOKS
-    // Hooks build only (build feature "hooks"): OPENRAVE_P2P_DIR, OPENRAVE_RESOLVER_DIR. Normal builds
+#ifdef KINORA_HOOKS
+    // Hooks build only (build feature "hooks"): KINORA_P2P_DIR, KINORA_RESOLVER_DIR. Normal builds
     // never take the code they run from the environment, debug or not.
-    if (const QString env = qEnvironmentVariable(qPrintable(QStringLiteral("OPENRAVE_%1_DIR").arg(name.toUpper())));
+    if (const QString env = qEnvironmentVariable(qPrintable(QStringLiteral("KINORA_%1_DIR").arg(name.toUpper())));
         !env.isEmpty())
         return env;
 #endif
     const QString bundled = appDir() + QLatin1Char('/') + name;
-#ifdef OPENRAVE_SOURCE_DIR
+#ifdef KINORA_SOURCE_DIR
     if (!QFileInfo::exists(bundled))
-        return QStringLiteral(OPENRAVE_SOURCE_DIR "/") + name; // OPENRAVE_RUN_FROM_SOURCE builds: from the source tree
+        return QStringLiteral(KINORA_SOURCE_DIR "/") + name; // KINORA_RUN_FROM_SOURCE builds: from the source tree
 #endif
     return bundled; // other builds never run code from outside the app
 }
@@ -42,14 +42,14 @@ inline QString scriptsDir(const QString &name)
 // node_modules/.bin/bare is a Node wrapper, not this). dir: the package or extension folder being run.
 inline QString binary(const QString &dir)
 {
-#ifdef OPENRAVE_HOOKS
-    if (const QString env = qEnvironmentVariable("OPENRAVE_BARE"); !env.isEmpty())
+#ifdef KINORA_HOOKS
+    if (const QString env = qEnvironmentVariable("KINORA_BARE"); !env.isEmpty())
         return env;
 #endif
     QStringList places{appDir() + QStringLiteral("/bare"), dir + QStringLiteral("/node_modules")};
-#ifdef OPENRAVE_SOURCE_DIR
-    // OPENRAVE_RUN_FROM_SOURCE builds: an extension's folder has no runtime of its own; use the one in the source tree.
-    places << QStringLiteral(OPENRAVE_SOURCE_DIR "/p2p/node_modules") << QStringLiteral(OPENRAVE_SOURCE_DIR "/resolver/node_modules");
+#ifdef KINORA_SOURCE_DIR
+    // KINORA_RUN_FROM_SOURCE builds: an extension's folder has no runtime of its own; use the one in the source tree.
+    places << QStringLiteral(KINORA_SOURCE_DIR "/p2p/node_modules") << QStringLiteral(KINORA_SOURCE_DIR "/resolver/node_modules");
 #endif
     for (const QString &where : places) {
         const QDir modules(where);
