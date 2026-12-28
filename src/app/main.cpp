@@ -10,6 +10,11 @@
 #ifdef CINEVALE_VOA
 #include "Indexers.h"
 #endif
+#ifdef CINEVALE_DOWNLOADS
+#include "TorrentEngine.h"
+#include <cstdio>
+#include <cstdlib>
+#endif
 
 #include <QCryptographicHash>
 #include <QLocalSocket>
@@ -72,6 +77,21 @@ static bool oldAppRunning(const QString &folder)
 
 int main(int argc, char *argv[])
 {
+#ifdef CINEVALE_DOWNLOADS
+    // Declared first, so it goes last, after the engine and the torrent client: if libtorrent's own shutdown outlasted
+    // its 5 s (TorrentEngine::stillClosing), the process ends here with main's code, everything saved, instead of
+    // running the exit's cleanup with libtorrent's threads still going.
+    struct EndIfStillClosing {
+        int code = 0;
+        ~EndIfStillClosing()
+        {
+            if (TorrentEngine::stillClosing() > 0) {
+                std::fflush(nullptr);
+                std::_Exit(code);
+            }
+        }
+    } endIfStillClosing;
+#endif
     // libmpv renders through OpenGL (MpvPlayer), so the scene graph must use it too, not Metal/D3D/Vulkan.
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
 #ifdef Q_OS_MACOS
@@ -190,5 +210,9 @@ int main(int argc, char *argv[])
     DevHooks::run(engine); // opt-in builds only: screenshots and scripted watch parties (DevHooks.h)
 #endif
 
-    return app.exec();
+    const int code = app.exec();
+#ifdef CINEVALE_DOWNLOADS
+    endIfStillClosing.code = code;
+#endif
+    return code;
 }

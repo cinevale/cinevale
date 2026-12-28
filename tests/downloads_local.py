@@ -395,6 +395,38 @@ def sharing(app, work, seed, info_hash, source, peer):
                 p.kill()
 
 
+def slow_goodbye(app, work):
+    """libtorrent's own shutdown (trackers, the DHT, the router) once took 30 s and more, and quitting waited for all
+    of it. Made to take 30 s here (CINEVALE_TORRENT_SLOW_QUIT), the app must still be gone within its 5 s bound."""
+    home = os.path.join(work, "slow-quit")
+    os.makedirs(home)
+    open(os.path.join(home, "config.ini"), "w").write("[downloads]\nfolder=%s/Media\n" % home)
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    log = os.path.join(home, "app.log")
+    env = dict(os.environ, CINEVALE_HOME=home, CINEVALE_TORRENT_OFFLINE=str(port), CINEVALE_TORRENT_SLOW_QUIT="30")
+    p = subprocess.Popen([app], env=env, stdout=open(log, "w"), stderr=subprocess.STDOUT)
+    try:
+        if not wait(lambda: os.path.exists(os.path.join(home, "hooks.json")), 30):
+            check(False, "slow goodbye: the app started")
+            return
+        h = Hooks(home)
+        h("torrents")  # the client is up
+        t0 = time.time()
+        h("quit")
+        try:
+            p.wait(timeout=25)
+        except subprocess.TimeoutExpired:
+            pass
+        took = time.time() - t0
+        check(p.poll() == 0 and took < 12, "quitting doesn't wait out a slow libtorrent shutdown (%.1f s, code %s)" % (took, p.poll()))
+        check("still saying goodbye" in open(log).read(), "and says it stopped waiting")
+    finally:
+        if p.poll() is None:
+            p.kill()
+
+
 def make_torrent(path):
     fs = lt.file_storage()
     lt.add_files(fs, path)
@@ -515,6 +547,7 @@ def main():
         qbittorrent(start, quit, home, app_port)
         # Its v1 hash (info_hash() would give the best one: for these hybrid torrents, the v2 hash cut short).
         sharing(app, work, handles["Share Film.mkv"], str(infos["Share Film.mkv"].info_hashes().v1), files["Share Film.mkv"], peer)
+        slow_goodbye(app, work)
     except SystemExit:
         pass
     finally:

@@ -24,6 +24,9 @@ class TorrentEngine : public DownloadBackend
     Q_OBJECT
 
 public:
+    // libtorrent shutdowns still running once their 5 s at quit ran out: main then ends the process itself, so none of
+    // libtorrent's threads runs on into the app's exit (AGENTS.md section 7).
+    static int stillClosing();
     TorrentEngine(const QString &folder, const DownloadsData::Options &options, QObject *parent = nullptr);
     ~TorrentEngine() override; // saves what changed, waiting a few seconds at most
 

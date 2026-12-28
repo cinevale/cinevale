@@ -10,6 +10,12 @@
 #include <QFile>
 #include <QSaveFile>
 
+#include <atomic>
+#include <chrono>
+#include <future>
+#include <memory>
+#include <thread>
+
 #include <libtorrent/alert_types.hpp>
 #include <libtorrent/ip_filter.hpp>
 #include <libtorrent/load_torrent.hpp>
@@ -37,6 +43,8 @@ void queueWrite(QThreadPool &pool, F &&task)
     Tsan::handOff(&writesQueue);
     pool.start(run);
 }
+std::atomic<int> closingSessions{0}; // libtorrent shutdowns handed to a thread and not over yet (~TorrentEngine)
+
 QString hex(const lt::sha1_hash &hash)
 {
     return QString::fromLatin1(QByteArray(reinterpret_cast<const char *>(hash.data()), int(hash.size())).toHex());
@@ -177,7 +185,32 @@ TorrentEngine::~TorrentEngine()
     }
     m_writes.waitForDone(); // the resume files, all on disk before we go
     writeFile(stateDir() + QStringLiteral("/session.dat"), lt::write_session_params_buf(m_session->session_state()));
+
+    // Everything is saved. What's left is libtorrent's own goodbye (trackers, the DHT, the router's port mapping),
+    // which can take 30 s and more when a quit catches it mid-start: it goes to a thread of its own, waited for 5 s at
+    // most, so quitting never hangs on it. The thread holds only libtorrent's proxy (its destructor does the waiting).
+    // The session goes first: of it and its proxy, whichever is destroyed last waits for libtorrent's threads, and that
+    // must be the proxy, on the thread below.
+    lt::session_proxy proxy = m_session->abort();
+    m_session.reset(); // doesn't block now: the proxy has what's left
+    auto finished = std::make_shared<std::promise<void>>();
+    std::future<void> done = finished->get_future();
+    ++closingSessions;
+    std::thread([proxy = std::move(proxy), finished]() mutable {
+        { lt::session_proxy last = std::move(proxy); } // returns once libtorrent's threads have ended
+#ifdef CINEVALE_HOOKS
+        // Tests: a goodbye that takes this long (after libtorrent's threads are joined, so none is left unjoined).
+        if (const int stall = qEnvironmentVariableIntValue("CINEVALE_TORRENT_SLOW_QUIT"); stall > 0)
+            std::this_thread::sleep_for(std::chrono::seconds(stall));
+#endif
+        --closingSessions;
+        finished->set_value();
+    }).detach(); // lifetime-ok: owns only libtorrent's proxy and its own promise; waited for just below, 5 s at most
+    if (done.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+        qWarning("downloads: libtorrent is still saying goodbye to the network; quitting without waiting longer");
 }
+
+int TorrentEngine::stillClosing() { return closingSessions.load(); }
 
 QString TorrentEngine::addMagnet(const QString &magnet)
 {

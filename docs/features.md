@@ -110,7 +110,8 @@ you choose when you build it, and a part you leave out isn't in the app at all.
 
 - A torrent client in the library (the ⇅ button behind the header's **<** arrow): paste a magnet link or pick a
   .torrent file, and it downloads with its progress, speed, time left, seeds and peers; pause, resume, show it in its
-  folder, or remove it (keeping or deleting its files). Torrents carry on where they were after a restart.
+  folder, or remove it (keeping or deleting its files). Torrents carry on where they were after a restart. Quitting saves every torrent first, then gives
+  libtorrent's goodbye to trackers, the DHT and the router at most 5 seconds, so it never hangs on a slow network.
 - **Built in** by default (libtorrent), saving to `Downloads/Cinevale` in your home folder (or `Downloads/OpenRave`
   when that folder is already there, from before the rename), or a folder you pick in **Settings → Downloads**. Or
   use **your own qBittorrent**: turn on its Web UI, then give its address, username and password in Settings. Cinevale

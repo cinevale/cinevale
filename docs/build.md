@@ -211,8 +211,9 @@ scripted playback, screenshots). A command for a part the build doesn't have (`r
 without IPTV, `title=` without movies) answers `error <name>: not in this build`. The download client's options can be set for a test in the scratch home's `config.ini` (`[downloads]`, as listed in
 features.md). `CINEVALE_VOA_STALL_SECONDS=<s>` shortens how long VOA waits on a download nobody seeds (30 minutes) for tests.
 `CINEVALE_TORRENT_OFFLINE=<port>` keeps the built-in
-torrent client off the DHT, trackers and the router, listening on that port of 127.0.0.1 only (tests). Builds without `hooks` have none of
-this.
+torrent client off the DHT, trackers and the router, listening on that port of 127.0.0.1 only (tests).
+`CINEVALE_TORRENT_SLOW_QUIT=<s>` makes the torrent client's shutdown thread take that long, to check that quitting doesn't
+wait more than its 5 s for it and still ends cleanly (tests). Builds without `hooks` have none of this.
 
 ## With Docker
 
