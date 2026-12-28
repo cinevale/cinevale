@@ -5,6 +5,7 @@
 // where asked, every track's timestamps from zero, copying the packets as they are (no re-encoding). The file is
 // replaced whole (QSaveFile) or left as it was.
 #include <QString>
+#include <cstdint>
 
 namespace RecordingTrim {
 constexpr double NoPicture = -1; // has video but no keyframe (where asked): nothing in it can be shown
@@ -16,4 +17,9 @@ void waitUntilWritten(const QString &file);
 // end of mpv's cache, and starts at a keyframe it doesn't say). The length in seconds once cut, 0 if it couldn't be read or rewritten, or NoPicture. Slow for a long
 // recording (reads and writes it whole): call it off the UI thread.
 double toFirstKeyframe(const QString &file, double from = 0, double to = 1e18, double endsAt = -1);
+#ifdef CINEVALE_MEDIA_BOX
+// In the sandbox's box: the same, reading the recording through one handle the app passed and writing the cut copy
+// through another; *rewritten says whether there is a copy (the app replaces the recording with it only then).
+double toFirstKeyframe(intptr_t in, intptr_t out, double from, double to, double endsAt, bool *rewritten);
+#endif
 }

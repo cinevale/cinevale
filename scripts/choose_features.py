@@ -23,10 +23,11 @@ DESCRIPTIONS = {
     "usenet": "Usenet for VOA: NZB releases from your Prowlarr, sent to your own SABnzbd or NZBGet on this computer (needs voa)",
     "tray": "A tray (menu bar) icon: Cinevale runs on with the window closed, with status, shortcuts and Quit",
     "extensions": "Add-ons from ~/.cinevale/extensions (mpv scripts, video sources; adds the Bare runtime)",
+    "sandbox": "Decode media in a locked-down helper with no network and no access to your files (Linux: libseccomp)",
     "hooks": "Testing and automation: lets tests and agents control the app (a local socket; the cinevale:hooks skill)",
 }
 # Not for everyday builds: shown with a warning, and never ticked by "all".
-EXPERIMENTAL = {"hooks", "cast", "downloads", "voa", "usenet", "tray"}
+EXPERIMENTAL = {"hooks", "cast", "downloads", "voa", "usenet", "tray", "sandbox"}
 WARNINGS = {
     "hooks": "EXPERIMENTAL: hooks can break things, and anything running as you can drive the app. Only for testing.",
     "cast": "EXPERIMENTAL: cast is new; it was tested against pretend TVs, barely on real ones.",
@@ -34,6 +35,7 @@ WARNINGS = {
     "voa": "EXPERIMENTAL: VOA is new; it was tested with pretend indexers and real ones, downloading open films.",
     "usenet": "EXPERIMENTAL: Usenet was tested against pretend clients and a real SABnzbd and NZBGet, with no real Usenet provider.",
     "tray": "EXPERIMENTAL: the tray is new; it was tested on macOS only.",
+    "sandbox": "EXPERIMENTAL: the sandbox is being built; so far it covers cast conversion and recording trims, not yet the player itself. Not yet checked on Windows.",
 }
 
 

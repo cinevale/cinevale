@@ -1,4 +1,7 @@
 #include "CastPipeline.h"
+#ifdef CINEVALE_MEDIA_BOX
+#include "HandleAvio.h"
+#endif
 
 #include <QDeadlineTimer>
 #include <QMetaObject>
@@ -29,6 +32,10 @@ constexpr int AudioRate = 48000, AudioBitrate = 192000;
 const char *const VideoEncoders[] = {"h264_videotoolbox", "h264_nvenc", "h264_qsv", "h264_vaapi", "h264_amf", "h264_mf",
                                      "libx264", "libopenh264"};
 
+std::atomic<bool> softwareOnly{false}; // CastPipeline::setSoftwareOnly: Strict mode in the box
+
+bool isSoftware(const char *encoder) { return qstrcmp(encoder, "libx264") == 0 || qstrcmp(encoder, "libopenh264") == 0; }
+
 QString err(int code)
 {
     char text[AV_ERROR_MAX_STRING_SIZE] = {};
@@ -40,7 +47,16 @@ struct Input {
     AVFormatContext *ctx = nullptr;
     int64_t last = INT64_MIN; // the newest timestamp read (AV_TIME_BASE), to read two inputs side by side
     bool done = false;
+#ifdef CINEVALE_MEDIA_BOX
+    AVIOContext *handleIo = nullptr; // in the box: the handle the app passed (HandleAvio), freed after the context
+    ~Input()
+    {
+        avformat_close_input(&ctx);
+        HandleAvio::close(handleIo);
+    }
+#else
     ~Input() { avformat_close_input(&ctx); }
+#endif
     bool open(const QString &path, const CastPipeline::Source &source = {}, std::atomic<bool> *stop = nullptr)
     {
         ctx = avformat_alloc_context();
@@ -55,7 +71,17 @@ struct Input {
                 return false; // ~Input frees ctx
             }
         }
+#ifdef CINEVALE_MEDIA_BOX
+        // In the box only a handle the app passed opens (HandleAvio), never a name.
+        if (!HandleAvio::attach(ctx, path.toUtf8().constData())) {
+            av_dict_free(&opts);
+            return false;
+        }
+        handleIo = ctx->pb;
+        const int r = avformat_open_input(&ctx, "", nullptr, &opts);
+#else
         const int r = avformat_open_input(&ctx, path.toUtf8().constData(), nullptr, &opts);
+#endif
         av_dict_free(&opts);
         if (r < 0)
             return false; // ctx is freed on failure
@@ -150,10 +176,12 @@ std::optional<CastFormats::Probe> CastPipeline::probe(const Source &source)
     return p;
 }
 
+void CastPipeline::setSoftwareOnly(bool on) { softwareOnly = on; }
+
 QString CastPipeline::videoEncoder()
 {
     for (const char *name : VideoEncoders)
-        if (avcodec_find_encoder_by_name(name))
+        if ((!softwareOnly || isSoftware(name)) && avcodec_find_encoder_by_name(name))
             return QString::fromLatin1(name);
     return {};
 }
@@ -296,6 +324,19 @@ qint64 CastStream::readData(char *data, qint64 max)
     return n;
 }
 
+QString CastStream::convert(const CastPipeline::Source &source, const CastFormats::Plan &plan, double start, int maxHeight,
+                            std::function<bool(const uint8_t *, int)> sink)
+{
+    auto s = std::make_shared<State>();
+    s->source = source;
+    s->plan = plan;
+    s->start = source.live ? 0 : start;
+    s->maxHeight = maxHeight;
+    s->sink = std::move(sink);
+    run(s);
+    return s->error;
+}
+
 void CastStream::State::notify()
 {
     QMutexLocker lock(&mutex);
@@ -305,6 +346,8 @@ void CastStream::State::notify()
 
 bool CastStream::State::push(const uint8_t *data, int size)
 {
+    if (sink) // convert(): straight on, at the pace the sink takes it
+        return !stop && sink(data, size);
     {
         QMutexLocker lock(&mutex);
         while (buffer.size() >= BufferMax && !stop)
@@ -438,6 +481,8 @@ void CastStream::run(const std::shared_ptr<State> &s)
                 const auto [w, h] = CastFormats::convertedSize(vt.dec->width, vt.dec->height, s->maxHeight);
                 const AVRational fps = is->avg_frame_rate.num > 0 ? is->avg_frame_rate : AVRational{30, 1};
                 for (const char *name : VideoEncoders) {
+                    if (softwareOnly && !isSoftware(name)) // Strict mode: no GPU in the box (decision 8)
+                        continue;
                     const AVCodec *ec = avcodec_find_encoder_by_name(name);
                     if (!ec)
                         continue;
@@ -486,7 +531,8 @@ void CastStream::run(const std::shared_ptr<State> &s)
                     av_buffer_unref(&frames);
                 }
                 if (!vt.enc)
-                    return fail(CastStream::tr("There's no H.264 encoder to convert the video with."));
+                    return fail(softwareOnly ? CastStream::tr("Strict mode needs a software encoder to convert this for the TV.")
+                                             : CastStream::tr("There's no H.264 encoder to convert the video with."));
                 // Scaled on the CPU into what the encoder takes: NV12 to upload for VA-API, 4:2:0 planes for the rest.
                 const AVPixelFormat scaled = vt.hwFrames ? AV_PIX_FMT_NV12 : AV_PIX_FMT_YUV420P;
                 vt.sws = sws_getContext(vt.dec->width, vt.dec->height, vt.dec->pix_fmt, w, h, scaled, SWS_BILINEAR, nullptr, nullptr, nullptr);

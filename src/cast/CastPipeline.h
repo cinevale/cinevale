@@ -8,6 +8,7 @@
 #include <QMutex>
 #include <QWaitCondition>
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <thread>
@@ -63,6 +64,8 @@ QByteArray webvtt(const QString &input, int stream, double offset = 0);
 
 // The H.264 encoder converted video uses: the system's hardware one where there is one, else a software one.
 QString videoEncoder();
+// Software encoders only (Strict mode in the sandbox: no GPU there, handover design decision 8).
+void setSoftwareOnly(bool on);
 
 } // namespace CastPipeline
 
@@ -77,6 +80,11 @@ public:
     CastStream(const CastPipeline::Source &source, const CastFormats::Plan &plan, double start, int maxHeight = 1080,
                QObject *parent = nullptr);
     ~CastStream() override;
+
+    // The same stream made on this thread, handed to sink as it's made (the sandbox's box sends it on to the app; a
+    // false from sink stops it). The error, "" when it finished.
+    static QString convert(const CastPipeline::Source &source, const CastFormats::Plan &plan, double start, int maxHeight,
+                           std::function<bool(const uint8_t *, int)> sink);
 
     bool isSequential() const override { return true; }
     qint64 bytesAvailable() const override;
@@ -103,6 +111,7 @@ private:
         QString error;
         std::atomic<bool> stop{false};
         CastStream *owner = nullptr; // told there's more to read; null once the stream is gone (under mutex)
+        std::function<bool(const uint8_t *, int)> sink; // convert(): where the stream goes instead of the buffer
         bool push(const uint8_t *data, int size); // waits while the buffer is full; false once stopped
         void notify();
     };

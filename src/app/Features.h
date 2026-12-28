@@ -72,6 +72,11 @@ constexpr bool Extensions = true;
 #else
 constexpr bool Extensions = false;
 #endif
+#ifdef CINEVALE_SANDBOX
+constexpr bool Sandbox = true;
+#else
+constexpr bool Sandbox = false;
+#endif
 #ifdef CINEVALE_HOOKS
 constexpr bool Hooks = true;
 #else
@@ -98,6 +103,7 @@ class Features : public QObject
     Q_PROPERTY(bool usenet READ usenet CONSTANT) // VOA's Usenet releases, sent to the user's SABnzbd or NZBGet
     Q_PROPERTY(bool tray READ tray CONSTANT) // a tray (menu bar) icon: the app runs on with the window closed, controlled from there
     Q_PROPERTY(bool extensions READ extensions CONSTANT)
+    Q_PROPERTY(bool sandbox READ sandbox CONSTANT)
     Q_PROPERTY(bool hooks READ hooks CONSTANT) // Settings shows the "Allow hooks" switch
 
 public:
@@ -115,5 +121,6 @@ public:
     bool usenet() const { return voa() && BuildFeatures::Usenet; }
     bool tray() const { return BuildFeatures::Tray; }
     bool extensions() const { return BuildFeatures::Extensions; }
+    bool sandbox() const { return BuildFeatures::Sandbox; }
     bool hooks() const { return BuildFeatures::Hooks; }
 };
