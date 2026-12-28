@@ -42,6 +42,21 @@ QString hex(const lt::sha1_hash &hash)
     return QString::fromLatin1(QByteArray(reinterpret_cast<const char *>(hash.data()), int(hash.size())).toHex());
 }
 
+// A new torrent's ID: its v1 info hash if it has one, else its v2 hash cut to 20 bytes, as qBittorrent's "hash" is. It
+// keeps that ID for good (m_idOf): what libtorrent knows changes once a magnet's torrent has its metadata (a hybrid one
+// gains its v2 hash, or its real v1), and an ID worked out again then would be one we don't know: the torrent would
+// look stuck, and its resume data be saved under another name.
+QString idOf(const lt::info_hash_t &hashes)
+{
+    return hashes.has_v1() ? hex(hashes.v1) : hex(hashes.get_best());
+}
+
+// The hashes as handed to libtorrent, which its add_torrent_alert gives back the same: to find the ID we gave it.
+QString keyOf(const lt::info_hash_t &hashes)
+{
+    return hex(hashes.v1) + QLatin1Char(':') + hex(hashes.get_best());
+}
+
 QByteArray readSmall(const QString &path, qint64 max)
 {
     QFile file(path);
@@ -120,7 +135,7 @@ TorrentEngine::TorrentEngine(const QString &folder, const DownloadsData::Options
     applyLocalLimits();
 
     // Torrents from last time, as they were, newest first.
-    std::vector<lt::add_torrent_params> resumed;
+    std::vector<std::pair<QString, lt::add_torrent_params>> resumed; // with the ID each was added under
     const QStringList saved = QDir(stateDir()).entryList({QStringLiteral("*.resume")}, QDir::Files);
     for (const QString &name : saved) {
         const QByteArray data = readSmall(stateDir() + QLatin1Char('/') + name, DownloadsData::MaxTorrentFile * 2);
@@ -130,11 +145,14 @@ TorrentEngine::TorrentEngine(const QString &folder, const DownloadsData::Options
             qWarning("downloads: can't read %s, skipped", qPrintable(name));
             continue;
         }
-        resumed.push_back(std::move(atp));
+        const QString id = name.chopped(7); // its file is named for the ID it was added under ("<id>.resume")
+        resumed.push_back({DownloadsData::isTorrentId(id) ? id : idOf(atp.info_hashes), std::move(atp)});
     }
-    std::sort(resumed.begin(), resumed.end(), [](const auto &a, const auto &b) { return a.added_time > b.added_time; });
-    for (lt::add_torrent_params &atp : resumed) {
-        m_order.append(hex(atp.info_hashes.get_best()));
+    std::sort(resumed.begin(), resumed.end(), [](const auto &a, const auto &b) { return a.second.added_time > b.second.added_time; });
+    for (auto &[id, atp] : resumed) {
+        m_order.append(id);
+        m_adding.insert(keyOf(atp.info_hashes), id);
+        ++m_pendingAdds;
         m_session->async_add_torrent(std::move(atp));
     }
 
@@ -146,6 +164,12 @@ TorrentEngine::~TorrentEngine()
 {
     blockSignals(true); // our owner may be half gone
     m_poll.stop();
+    // A torrent added just now (a quit within the second) has no handle yet: wait for libtorrent's word on it, which
+    // saves it as for any add, or it would be gone at the next start.
+    for (QDeadlineTimer deadline(5000); m_pendingAdds > 0 && !deadline.hasExpired();) {
+        m_session->wait_for_alert(lt::milliseconds(200));
+        handleAlerts();
+    }
     saveResume(true);
     for (QDeadlineTimer deadline(5000); m_pendingSaves > 0 && !deadline.hasExpired();) {
         m_session->wait_for_alert(lt::milliseconds(200));
@@ -179,7 +203,7 @@ QString TorrentEngine::addTorrentFile(const QByteArray &data)
 
 QString TorrentEngine::add(lt::add_torrent_params &params)
 {
-    const QString id = hex(params.info_hashes.get_best());
+    const QString id = idOf(params.info_hashes);
     if (m_status.contains(id))
         return tr("That torrent is already in your downloads.");
     if (!QDir().mkpath(m_folder))
@@ -194,6 +218,8 @@ QString TorrentEngine::add(lt::add_torrent_params &params)
                                     {"progress", 0}, {"size", 0}, {"done", 0}, {"down", 0}, {"up", 0}, {"eta", -1},
                                     {"seeds", 0}, {"peers", 0}, {"ratio", 0}, {"path", ""}, {"error", ""}});
     m_order.prepend(id); // newest first
+    ++m_pendingAdds;
+    m_adding.insert(keyOf(params.info_hashes), id);
     m_session->async_add_torrent(std::move(params));
     rebuild();
     return {};
@@ -221,8 +247,10 @@ void TorrentEngine::remove(const QString &id, bool deleteFiles)
     if (!DownloadsData::isTorrentId(id) || !m_status.contains(id))
         return;
     DownloadLog::write(QStringLiteral("remove %1%2").arg(id, deleteFiles ? QStringLiteral(" and its files") : QString()));
-    if (auto h = m_handles.take(id); h.is_valid())
+    if (auto h = m_handles.take(id); h.is_valid()) {
+        m_idOf.remove(h.id());
         m_session->remove_torrent(h, deleteFiles ? lt::session::delete_files : lt::remove_flags_t{});
+    }
     // After any write of it still queued (m_writes keeps their order), or the removed torrent would be back next start.
     queueWrite(m_writes, [path = stateDir() + QLatin1Char('/') + id + QStringLiteral(".resume")] { QFile::remove(path); });
     m_status.remove(id);
@@ -286,7 +314,9 @@ void TorrentEngine::handleAlerts()
         if (DownloadLog::enabled() && !lt::alert_cast<lt::state_update_alert>(a)) // that one comes every second
             DownloadLog::write(QStringLiteral("libtorrent %1: %2").arg(QString::fromLatin1(a->what()), QString::fromStdString(a->message())));
         if (auto *added = lt::alert_cast<lt::add_torrent_alert>(a)) {
-            const QString id = hex(added->params.info_hashes.get_best());
+            m_pendingAdds = std::max(0, m_pendingAdds - 1);
+            const QString given = m_adding.take(keyOf(added->params.info_hashes));
+            const QString id = given.isEmpty() ? idOf(added->params.info_hashes) : given;
             if (added->error) {
                 m_status.remove(id);
                 m_order.removeAll(id);
@@ -296,13 +326,14 @@ void TorrentEngine::handleAlerts()
                 continue;
             }
             m_handles.insert(id, added->handle);
+            m_idOf.insert(added->handle.id(), id);
             if (!QFile::exists(stateDir() + QLatin1Char('/') + id + QStringLiteral(".resume"))) {
                 added->handle.save_resume_data(lt::torrent_handle::save_info_dict); // so a restart keeps it
                 ++m_pendingSaves;
             }
         } else if (auto *update = lt::alert_cast<lt::state_update_alert>(a)) {
             for (const lt::torrent_status &st : update->status) {
-                const QString id = hex(st.info_hashes.get_best());
+                const QString id = m_idOf.value(st.handle.id());
                 if (!m_handles.contains(id))
                     continue; // removed meanwhile
                 const bool paused = bool(st.flags & lt::torrent_flags::paused);
@@ -339,7 +370,7 @@ void TorrentEngine::handleAlerts()
             }
         } else if (auto *saved = lt::alert_cast<lt::save_resume_data_alert>(a)) {
             --m_pendingSaves;
-            const QString id = hex(saved->params.info_hashes.get_best());
+            const QString id = m_idOf.value(saved->handle.id());
             if (m_handles.contains(id)) { // not for one removed meanwhile
                 // Written (and synced) on m_writes, not here: a big torrent's is megabytes, every minute (audit THR-12).
                 queueWrite(m_writes, [path = stateDir() + QLatin1Char('/') + id + QStringLiteral(".resume"),

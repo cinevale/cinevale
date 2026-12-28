@@ -55,6 +55,9 @@ private:
     QString m_folder;
     DownloadsData::Options m_options;
     int m_pendingSaves = 0; // resume data asked for and not in yet
+    int m_pendingAdds = 0; // torrents handed to libtorrent whose add_torrent_alert hasn't come: saved before we go
+    QHash<QString, QString> m_adding; // hashes as handed to libtorrent (keyOf) -> the ID they go by, until their alert
+    QHash<std::uint32_t, QString> m_idOf; // libtorrent's own ID for a torrent -> ours, for good (see idOf)
     QTimer m_poll;
     QThreadPool m_writes; // resume files written off the GUI thread, one at a time, in order
     int m_ticks = 0;
