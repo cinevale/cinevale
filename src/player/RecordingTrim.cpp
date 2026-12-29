@@ -1,4 +1,7 @@
 #include "RecordingTrim.h"
+#ifdef CINEVALE_MEDIA_BOX
+#include "HandleAvio.h"
+#endif
 
 #include <QFile>
 #include <QFileInfo>
@@ -7,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <memory>
 
 extern "C" {
@@ -16,15 +20,37 @@ extern "C" {
 
 namespace {
 struct CloseInput {
-    void operator()(AVFormatContext *c) const { avformat_close_input(&c); }
+    void operator()(AVFormatContext *c) const
+    {
+#ifdef CINEVALE_MEDIA_BOX
+        AVIOContext *io = (c && (c->flags & AVFMT_FLAG_CUSTOM_IO)) ? c->pb : nullptr; // the handle's (HandleAvio)
+        avformat_close_input(&c);
+        HandleAvio::close(io);
+#else
+        avformat_close_input(&c);
+#endif
+    }
 };
 using Input = std::unique_ptr<AVFormatContext, CloseInput>;
 
 Input open(const QString &file)
 {
     AVFormatContext *c = nullptr;
+#ifdef CINEVALE_MEDIA_BOX
+    c = avformat_alloc_context(); // in the box only a handle the app passed opens, never a name
+    if (!c || !HandleAvio::attach(c, QFile::encodeName(file).constData())) {
+        avformat_free_context(c);
+        return {};
+    }
+    AVIOContext *io = c->pb;
+    if (avformat_open_input(&c, "", nullptr, nullptr) < 0) {
+        HandleAvio::close(io);
+        return {};
+    }
+#else
     if (avformat_open_input(&c, QFile::encodeName(file).constData(), nullptr, nullptr) < 0)
         return {};
+#endif
     Input in(c);
     if (avformat_find_stream_info(c, nullptr) < 0) // also sets up the parsers that give packets their decode times,
         return {};                                 // which an .mkv doesn't store and the muxer needs (B-frames)
@@ -57,12 +83,12 @@ int64_t seekIn(void *opaque, int64_t offset, int whence)
 }
 }
 
-void RecordingTrim::waitUntilWritten(const QString &file)
+void RecordingTrim::waitUntilWritten(const QString &file, bool parse)
 {
     qint64 size = -1;
     for (int tick = 0, still = 0; tick < 100 && still < 10; ++tick) {
         AVFormatContext *c = nullptr; // the header only: the .mkv muxer writes the length there as it closes the file
-        if (avformat_open_input(&c, QFile::encodeName(file).constData(), nullptr, nullptr) >= 0) {
+        if (parse && avformat_open_input(&c, QFile::encodeName(file).constData(), nullptr, nullptr) >= 0) {
             const bool done = c->duration != AV_NOPTS_VALUE && c->duration > 0;
             avformat_close_input(&c);
             if (done)
@@ -75,8 +101,58 @@ void RecordingTrim::waitUntilWritten(const QString &file)
     }
 }
 
+namespace {
+// Where the cut copy goes: an AVIOContext to write it through (null if it can't be made), then commit (true once the
+// copy is complete and in place). The app: a QSaveFile over the recording. The box: the handle the app passed.
+struct Output {
+    std::function<AVIOContext *()> open;
+    std::function<bool(AVIOContext *)> commit;
+};
+
+double trim(const QString &file, const Output &output, double from, double to, double endsAt, bool *rewritten);
+} // namespace
+
 double RecordingTrim::toFirstKeyframe(const QString &file, double from, double to, double endsAt)
 {
+    std::unique_ptr<QSaveFile> save;
+    Output output;
+    output.open = [&save, &file]() -> AVIOContext * {
+        save = std::make_unique<QSaveFile>(file);
+        if (!save->open(QIODevice::WriteOnly))
+            return nullptr;
+        constexpr int bufferSize = 1 << 16;
+        auto *buffer = static_cast<unsigned char *>(av_malloc(bufferSize));
+        AVIOContext *io = buffer ? avio_alloc_context(buffer, bufferSize, 1, save.get(), nullptr, writeTo, seekIn) : nullptr;
+        if (!io)
+            av_free(buffer);
+        return io;
+    };
+    output.commit = [&save](AVIOContext *io) {
+        avio_flush(io);
+        return io->error >= 0 && save->commit();
+    };
+    bool rewritten = false;
+    return trim(file, output, from, to, endsAt, &rewritten);
+}
+
+#ifdef CINEVALE_MEDIA_BOX
+double RecordingTrim::toFirstKeyframe(intptr_t in, intptr_t out, double from, double to, double endsAt, bool *rewritten)
+{
+    Output output;
+    output.open = [out]() { return HandleAvio::open(out, true); };
+    output.commit = [](AVIOContext *io) {
+        avio_flush(io);
+        return io->error >= 0;
+    };
+    return trim(QStringLiteral("cinevale-fd:%1").arg(qint64(in)), output, from, to, endsAt, rewritten);
+}
+#endif
+
+namespace {
+double trim(const QString &file, const Output &output, double from, double to, double endsAt, bool *rewritten)
+{
+    using namespace RecordingTrim;
+    *rewritten = false;
     Input in = open(file);
     if (!in)
         return 0;
@@ -130,17 +206,16 @@ double RecordingTrim::toFirstKeyframe(const QString &file, double from, double t
         o->disposition = in->streams[i]->disposition;
         av_dict_copy(&o->metadata, in->streams[i]->metadata, 0); // track languages and names
     }
-    QSaveFile save(file);
-    if (!save.open(QIODevice::WriteOnly))
+    AVIOContext *io = output.open();
+    if (!io)
         return 0;
-    constexpr int bufferSize = 1 << 16;
-    auto *buffer = static_cast<unsigned char *>(av_malloc(bufferSize));
-    AVIOContext *io = buffer ? avio_alloc_context(buffer, bufferSize, 1, &save, nullptr, writeTo, seekIn) : nullptr;
-    if (!io) {
-        av_free(buffer);
-        return 0;
-    }
     std::unique_ptr<AVIOContext, void (*)(AVIOContext *)> ioOwner(io, [](AVIOContext *c) {
+#ifdef CINEVALE_MEDIA_BOX
+        if (c->opaque && c->write_packet == HandleAvio::writeAt) { // the box's: HandleAvio owns its opaque
+            HandleAvio::close(c);
+            return;
+        }
+#endif
         av_freep(&c->buffer);
         avio_context_free(&c);
     });
@@ -175,8 +250,9 @@ double RecordingTrim::toFirstKeyframe(const QString &file, double from, double t
     }
     if (!ok || av_write_trailer(out.get()) < 0)
         return 0;
-    avio_flush(io);
-    if (io->error < 0 || !save.commit())
+    if (!output.commit(io))
         return 0;
+    *rewritten = true;
     return std::max(0.0, std::min(to, length) - cut);
 }
+} // namespace

@@ -60,7 +60,7 @@ NOTARY_PROFILE ?=
 # rooms (p2p/) and web-video (resolver/) run on the Bare runtime; with neither, the app has no Bare inside.
 # make build asks with a checkbox menu (scripts/choose_features.py) when FEATURES isn't given and it runs in a
 # terminal; otherwise it builds with none. make test defaults to all of them.
-KNOWN_FEATURES := rooms web-video cast library movies iptv available requests downloads voa usenet tray extensions hooks
+KNOWN_FEATURES := rooms web-video cast library movies iptv available requests downloads voa usenet tray extensions sandbox hooks
 $(if $(filter-out $(KNOWN_FEATURES),$(FEATURES)),$(error unknown FEATURES: $(filter-out $(KNOWN_FEATURES),$(FEATURES)) (known: $(KNOWN_FEATURES))))
 # -DCINEVALE_<NAME>=ON|OFF for every known feature, ON for those in $(1); web-video -> CINEVALE_WEB_VIDEO
 feature_flags = $(foreach f,$(KNOWN_FEATURES),-DCINEVALE_$(shell echo $(f) | tr a-z- A-Z_)=$(if $(filter $(f),$(1)),ON,OFF))

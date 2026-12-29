@@ -30,6 +30,10 @@ class MpvPlayer : public QQuickFramebufferObject
     Q_PROPERTY(qint64 fileSize READ fileSize NOTIFY loadedChanged)
     Q_PROPERTY(QString videoId READ videoId NOTIFY loadedChanged) // the web video open (loadVideo); empty for a file
     Q_PROPERTY(bool opening READ opening NOTIFY openingChanged) // loadVideo: from the lookup until it plays or fails
+    // What's open is decoded in a sandboxed box (build feature "sandbox"), not in the app: the player's badge says which.
+    // Always false for now: the player itself moves into the box in the sandbox's next stage; until then only casting
+    // files and cutting recordings run there, and the badge must never claim more than is true.
+    Q_PROPERTY(bool sandboxed READ sandboxed NOTIFY loadedChanged)
     // A web video's resolutions (heights, highest first) and the one playing: each viewer's own, never the room's.
     Q_PROPERTY(QVariantList qualities READ qualities NOTIFY qualitiesChanged)
     Q_PROPERTY(int quality READ quality NOTIFY qualitiesChanged)
@@ -109,6 +113,7 @@ public:
     double position() const { return m_position; }
     double duration() const { return m_duration; }
     bool buffering() const { return m_buffering; }
+    bool sandboxed() const { return false; } // the player decodes in the app (see the property)
     QString error() const { return m_error; }
     QUrl errorPage() const { return m_errorPage; }
     bool certificateError() const { return m_certificateError; }

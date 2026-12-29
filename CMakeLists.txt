@@ -57,11 +57,12 @@ option(CINEVALE_DOWNLOADS "The library's download client: torrents, built in (li
 option(CINEVALE_VOA "VOA: movies and series from the user's own indexers (Prowlarr), searched and sent to the download client" OFF)
 option(CINEVALE_TRAY "A tray (menu bar) icon: the app runs on with the window closed, with its status, shortcuts and Quit" OFF)
 option(CINEVALE_USENET "Usenet for VOA: NZB releases from the user's Prowlarr, sent to their own SABnzbd or NZBGet" OFF)
+option(CINEVALE_SANDBOX "Sandbox (experimental): what decodes media runs in a locked-down helper, cinevale-media, with no network and no file access" OFF)
 option(CINEVALE_EXTENSIONS "Extensions from <Cinevale home>/extensions, each turned on in Settings: mpv scripts and video sources (ships the Bare runtime)" OFF)
 # Testing and automation only (src/app/DevHooks.h): a local socket and environment variables that drive the app, and
 # Bare code taken from the environment. Off unless asked for, so no other build runs what the environment points at.
 option(CINEVALE_HOOKS "Hooks: control the app from tests and agents (a local socket with a token, CINEVALE_* variables)" OFF)
-set(CINEVALE_FEATURES ROOMS WEB_VIDEO CAST LIBRARY MOVIES IPTV AVAILABLE REQUESTS DOWNLOADS VOA USENET TRAY EXTENSIONS HOOKS)
+set(CINEVALE_FEATURES ROOMS WEB_VIDEO CAST LIBRARY MOVIES IPTV AVAILABLE REQUESTS DOWNLOADS VOA USENET TRAY EXTENSIONS SANDBOX HOOKS)
 foreach(section IN ITEMS MOVIES IPTV AVAILABLE REQUESTS DOWNLOADS) # each a section of the library
     if(CINEVALE_${section} AND NOT CINEVALE_LIBRARY)
         message(FATAL_ERROR "CINEVALE_${section} is a section of the library: turn on CINEVALE_LIBRARY too")
@@ -81,7 +82,7 @@ if(CINEVALE_USENET AND NOT CINEVALE_VOA)
 endif()
 
 # src/ is grouped by area; headers include each other by name, so every area is on the include path.
-set(CINEVALE_SRC_DIRS src/app src/player src/room src/library src/extensions src/cast src/downloads src/voa src/tray)
+set(CINEVALE_SRC_DIRS src/app src/player src/room src/library src/extensions src/cast src/downloads src/voa src/tray src/sandbox)
 
 qt_add_executable(cinevale src/app/main.cpp)
 
@@ -117,6 +118,14 @@ if(CINEVALE_CAST)
     find_library(SWRESAMPLE_LIBRARY NAMES swresample REQUIRED)
     find_library(SWSCALE_LIBRARY NAMES swscale REQUIRED)
     set(CAST_LIBRARIES ${SWRESAMPLE_LIBRARY} ${SWSCALE_LIBRARY})
+endif()
+if(CINEVALE_SANDBOX)
+    # The app's side: starting boxes, the link to them, and the jobs they do (docs/features.md, Sandbox).
+    list(APPEND app_sources src/sandbox/Wire.h src/sandbox/Channel.h src/sandbox/Channel.cpp src/sandbox/Lockdown.h
+        src/sandbox/Box.h src/sandbox/Box.cpp src/sandbox/MediaJobs.h src/sandbox/MediaJobs.cpp src/sandbox/SandboxStatus.h
+        src/sandbox/SandboxStatus.cpp)
+    list(APPEND app_qml src/qml/sandbox/SandboxSettings.qml)
+    list(APPEND app_icons shield-check shield-warning)
 endif()
 if(CINEVALE_LIBRARY)
     list(APPEND app_qml src/qml/library/LibraryView.qml src/qml/library/LibraryHeader.qml
@@ -240,6 +249,42 @@ if(CINEVALE_TRAY)
     target_link_libraries(cinevale PRIVATE Qt6::Widgets)
 endif()
 target_include_directories(cinevale PRIVATE ${MPV_INCLUDE_DIR} ${AVFORMAT_INCLUDE_DIR})
+
+# The sandbox's box (build feature "sandbox"): a separate program with the media code in it and no Qt but its core,
+# started by the app (Box.cpp) next to its own executable (inside the bundle on macOS).
+if(CINEVALE_SANDBOX)
+    set(box_sources src/sandbox/helper/main.cpp src/sandbox/helper/MediaJobsBox.h src/sandbox/helper/MediaJobsBox.cpp
+        src/sandbox/Wire.h src/sandbox/Channel.h src/sandbox/Channel.cpp src/sandbox/Lockdown.h src/sandbox/Lockdown.cpp
+        src/sandbox/HandleAvio.h src/player/RecordingTrim.h src/player/RecordingTrim.cpp)
+    if(CINEVALE_CAST)
+        list(APPEND box_sources src/cast/CastFormats.h src/cast/CastPipeline.h src/cast/CastPipeline.cpp)
+    endif()
+    qt_add_executable(cinevale-media ${box_sources})
+    set_target_properties(cinevale-media PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+    if(APPLE)
+        set_target_properties(cinevale-media PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/cinevale.app/Contents/MacOS)
+    endif()
+    target_include_directories(cinevale-media PRIVATE src/sandbox/helper ${CINEVALE_SRC_DIRS} ${AVFORMAT_INCLUDE_DIR})
+    target_link_libraries(cinevale-media PRIVATE Qt6::Core ${AV_LIBRARIES} ${CAST_LIBRARIES})
+    target_compile_definitions(cinevale-media PRIVATE CINEVALE_MEDIA_BOX $<$<BOOL:${CINEVALE_CAST}>:CINEVALE_CAST>
+        $<$<BOOL:${CINEVALE_HOOKS}>:CINEVALE_SANDBOX_TESTS>)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux") # seccomp's filters (Debian/Ubuntu: libseccomp-dev; Fedora: libseccomp-devel)
+        find_path(SECCOMP_INCLUDE_DIR seccomp.h REQUIRED)
+        find_library(SECCOMP_LIBRARY NAMES seccomp REQUIRED)
+        target_include_directories(cinevale-media PRIVATE ${SECCOMP_INCLUDE_DIR})
+        target_link_libraries(cinevale-media PRIVATE ${SECCOMP_LIBRARY})
+        target_link_options(cinevale-media PRIVATE -Wl,-z,relro,-z,now)
+    elseif(WIN32)
+        target_link_libraries(cinevale PRIVATE userenv advapi32)
+    endif()
+    if(MSVC)
+        target_compile_options(cinevale-media PRIVATE /W3 /guard:cf)
+    else()
+        target_compile_options(cinevale-media PRIVATE -Wall -Wextra -fstack-protector-strong)
+        target_compile_definitions(cinevale-media PRIVATE $<$<NOT:$<CONFIG:Debug>>:_FORTIFY_SOURCE=2> _GLIBCXX_ASSERTIONS)
+    endif()
+    add_dependencies(cinevale cinevale-media)
+endif()
 
 # The generated QML type registration includes P2PBridge.h by name.
 target_include_directories(cinevale PRIVATE ${CINEVALE_SRC_DIRS})
@@ -475,6 +520,22 @@ if(NOT ANDROID AND NOT IOS)
     target_include_directories(downloads_test PRIVATE ${CINEVALE_SRC_DIRS})
     target_link_libraries(downloads_test PRIVATE Qt6::Core)
     add_test(NAME downloads COMMAND downloads_test)
+    if(CINEVALE_SANDBOX)
+        # The sandbox: its message format and link, and from inside a real locked box, every escape an exploit would try.
+        qt_add_executable(sandbox_test tests/sandbox_test.cpp src/sandbox/Box.h src/sandbox/Box.cpp src/sandbox/Channel.h
+            src/sandbox/Channel.cpp src/sandbox/MediaJobs.h src/sandbox/MediaJobs.cpp)
+        if(CINEVALE_CAST)
+            target_compile_definitions(sandbox_test PRIVATE CINEVALE_CAST)
+        endif()
+        set_target_properties(sandbox_test PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+        target_include_directories(sandbox_test PRIVATE ${CINEVALE_SRC_DIRS})
+        target_link_libraries(sandbox_test PRIVATE Qt6::Core)
+        if(WIN32)
+            target_link_libraries(sandbox_test PRIVATE userenv advapi32)
+        endif()
+        add_dependencies(sandbox_test cinevale-media)
+        add_test(NAME sandbox COMMAND sandbox_test $<TARGET_FILE:cinevale-media> $<$<BOOL:${CINEVALE_HOOKS}>:escapes>)
+    endif()
 
     qt_add_executable(voa_test tests/voa_test.cpp)
     set_target_properties(voa_test PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)

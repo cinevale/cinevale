@@ -39,6 +39,7 @@ ColumnLayout {
                                  ["voa", qsTr("VOA"), Features.voa], ["tray", qsTr("Tray"), Features.tray],
                                  ["interface", qsTr("Interface"), Features.library],
                                  ["extensions", qsTr("Extensions"), Features.extensions],
+                                 ["sandbox", qsTr("Sandbox"), Features.sandbox],
                                  ["advanced", qsTr("Advanced"), Features.hooks]].filter((t) => t[2])
     property string tab: tabs[0][0]
 
@@ -300,6 +301,14 @@ ColumnLayout {
                 active: Features.downloads && page.tab === "downloads"
                 Layout.fillWidth: true
                 source: active ? "../downloads/DownloadsSettings.qml" : ""
+            }
+
+            // Sandbox (build feature): SandboxSettings.qml, only in builds that have it.
+            Loader {
+                visible: page.tab === "sandbox"
+                active: Features.sandbox && page.tab === "sandbox"
+                Layout.fillWidth: true
+                source: active ? "../sandbox/SandboxSettings.qml" : ""
             }
 
             // Tray (build feature): TraySettings.qml, only in builds that have it.

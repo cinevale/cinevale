@@ -11,6 +11,7 @@ you choose when you build it, and a part you leave out isn't in the app at all.
 - [Rooms](#rooms-rooms): watching together
 - [Web videos](#web-videos-web-video)
 - [Extensions](#extensions-extensions)
+- [Sandbox](#sandbox-sandbox-experimental): media opened in a locked-down helper
 - [Hooks](#hooks-hooks-experimental): for tests and AI agents
 - [Where data is stored](#where-data-is-stored)
 - [Security notes](#security-notes)
@@ -401,6 +402,40 @@ sites it names; and **UI** in QML: a control-bar button with its own popup, a pa
   with the whole app's rights (files, network, your rooms): add only those you trust.
 - Lua scripts need mpv's LuaJIT, which a build signed with the hardened runtime (`CODESIGN_ID`, `HARDENED=1`) blocks on
   macOS; JavaScript scripts work in every build.
+
+## Sandbox (`sandbox`, experimental)
+
+Being built, in stages. A media file made to exploit a decoder
+(a crafted video, a subtitle, a font inside an MKV) should end up in a process that can't reach your files, Cinevale's
+data or the network, instead of in Cinevale itself.
+
+- **What's sandboxed so far:** casting a file on this computer (finding out what's in it, its subtitles, converting it
+  for the TV) and cutting a finished recording. The player itself, streams from the network (live TV, web videos, links
+  sent to a TV) and the room and lookup helpers come in the next stages; until then they run as before.
+- **How:** a separate program, `cinevale-media`, next to the app (inside the app on macOS). Cinevale starts one for each
+  job with a link to it and nothing else (no other open files, an empty environment). It finishes starting, locks
+  itself down, checks the lockdown held (reading a system file, listing the root folder, a network connection and
+  starting a process must all fail), and only then reads the file, through a handle Cinevale opened for it: it can't
+  open anything by name. Cinevale reads its answers as untrusted (a fixed format, every length and value checked).
+- **Per system:** macOS: a deny-by-default sandbox profile (`sandbox_init`), with the graphics card allowed for hardware
+  encoding unless Strict. Linux: Landlock (Linux 5.13 or newer) for files, seccomp for system calls (no sockets, no
+  starting or tracing processes, no signals to other processes), no new privileges. Windows: an AppContainer with no
+  capabilities, a job object (one process, 4 GB) and process mitigations. Checked on macOS; Linux and Windows aren't
+  yet checked (Settings says so on Windows).
+- **Limits:** a helper over 4 GB of memory, without a heartbeat for 10 seconds, or whose work stops moving for 30 seconds
+  (a decoder in a loop) is killed; Cinevale says the file was closed safely and carries on.
+- **Settings → Sandbox:** what holds on this computer (found by starting a helper), **Strict: software decoding only**
+  (no graphics card in any helper: more CPU, and converting for a TV then needs a software encoder, libx264 or
+  OpenH264), and **Allow opening media without the sandbox** (off): where no sandbox works (an old Linux kernel),
+  nothing is opened unless this is on. Saved in `config.ini`'s `[sandbox]` (`strict`, `allowUnsandboxed`).
+- **The player's badge:** top left, under the header, while the controls show: **Sandboxed** (a green shield) when
+  what plays is decoded in a helper, **Not sandboxed** otherwise; hover for what that means. For now it always says Not
+  sandboxed, because the player itself isn't in a helper yet; it never claims more than is true.
+- **Recordings:** the cut copy is written beside the recording under a new name each time and put in its place only
+  once complete; the app itself no longer parses a recording.
+- **What a broken-into helper can still do:** use CPU until it's stopped, talk to the graphics driver (not in Strict),
+  and send Cinevale messages, which are checked. A kernel or driver exploit from inside it is beyond what a sandbox
+  stops; Strict mode closes the driver path.
 
 ## Hooks (`hooks`, experimental)
 
